@@ -425,8 +425,10 @@ Path.rename, Path.symlink_to = fail_rename, fail_symlink
     entry = json.loads(state.read_text())["entries"][str(guarded)]
     assert entry["pending"] and Path(entry["backup"]).read_text() == "original agent"
     assert guarded_target.is_file()
+    models.write_text('{"claude":')  # Broken config must not block pending recovery.
     run("--yes", "--uninstall", "--only", "claude")
     assert guarded.read_text() == "original agent" and not guarded_target.exists()
+    models.write_text(json.dumps(config))
     run("--yes", "--only", "claude")
     # Recovery also cleans renders if restoration completed before the manifest save.
     run("--yes", "--uninstall", "--only", "claude")
@@ -481,6 +483,7 @@ Path.rename, Path.symlink_to = fail_rename, fail_symlink
     # Invalid configuration must fail before touching even existing installations.
     invalid = [
         {"codex": {"typo": "model"}}, {"typo": {}},
+        {"claude": {"reviewer": {}}},
         {"claude": {"planner": {"effort": "high"}}},
         {"herdr": {"reviewer": {"effort": "low"}}},
         {"codex": {"planner": "two models"}},
@@ -503,8 +506,43 @@ Path.rename, Path.symlink_to = fail_rename, fail_symlink
         output = run("--yes", "--only", "hc", ok=False)
         assert "ERROR:" in output and "models.json" in output, output
         assert contents() == before, "Validation must precede all writes"
-    models.unlink()
+    # Invalid config must not block normal uninstall or original restoration either.
     run("--yes", "--uninstall")
+    assert original.read_text() == "original reviewer"
+    assert not list(rendered.rglob("*.md")) and not list(rendered.rglob("*.toml"))
+    assert json.loads(state.read_text())["entries"] == {}
+    models.unlink()
+    # Full uninstall cleans orphan renders/temps, even when no link actions remain.
+    models.write_text(json.dumps({"claude": {"reviewer": "haiku"}}))
+    run("--yes", "--only", "claude")
+    guarded_target = Path(os.readlink(guarded))
+    guarded.unlink()
+    guarded.write_text("foreign agent")
+    orphan = rendered / "codex/planner.toml"
+    leftover = rendered / "herdr/aw-planner.md.crash.tmp"
+    root_tmp = rendered / "crash.tmp"
+    empty = rendered / "empty-runtime"
+    unknown = rendered / "keep.txt"
+    for path in (orphan, leftover, root_tmp, unknown):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("synthetic orphan")
+    empty.mkdir()
+    before = contents()
+    run("--uninstall")
+    assert contents() == before, "Dry-run must not clean orphan renders"
+    run("--yes", "--uninstall", "--only", "claude")
+    assert all(path.exists() for path in (orphan, leftover, root_tmp, empty))
+    run("--yes", "--uninstall")
+    assert not any(path.exists() for path in (orphan, leftover, root_tmp, empty))
+    assert not (rendered / "codex").exists() and not (rendered / "herdr").exists()
+    assert guarded_target.is_file() and guarded.read_text() == "foreign agent"
+    assert unknown.read_text() == "synthetic orphan", "Only known renders and temps are removed"
+    assert set(json.loads(state.read_text())["entries"]) == {str(guarded)}
+    guarded.unlink()
+    guarded.symlink_to(guarded_target)
+    unknown.unlink()
+    run("--yes", "--uninstall")
+    assert guarded.read_text() == "original agent" and not rendered.exists()
 print(f"test-install: {count} invocations verified in fake HOME")
 print("test-models: 15 runtime/role overrides, source refresh, validation and recovery verified")
 print("test-install: all five installed Herdr templates launch quiet with tab fallback argv")

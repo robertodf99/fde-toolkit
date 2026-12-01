@@ -60,13 +60,13 @@ The agent installs it as described in [INSTALL.md, step 2](../../INSTALL.md#2-cl
 Pick models per role and runtime in the optional private file
 `~/.config/agent-workflow/models.json`. Without it, these defaults stay in place:
 
-| Role | Claude | Codex (effort) | Herdr |
+| Role | Claude (effort) | Codex (effort) | Herdr |
 |---|---|---|---|
-| planner | opus | gpt-6.1-sol, high | Claude opus |
-| implementer-simple | sonnet | gpt-6-luna, high | Codex gpt-6-luna, high |
-| implementer | opus | gpt-6.1-sol, high | Codex gpt-6.1-sol, high |
-| implementer-sensitive | opus | gpt-6.1-sol, xhigh | Codex gpt-6.1-sol, xhigh |
-| reviewer | opus | gpt-6.1-sol, high | Claude opus |
+| planner | opus, high | gpt-6.1-sol, high | Claude opus |
+| implementer-simple | sonnet, high | gpt-6-luna, high | Codex gpt-6-luna, high |
+| implementer | opus, high | gpt-6.1-sol, high | Codex gpt-6.1-sol, high |
+| implementer-sensitive | opus, xhigh | gpt-6.1-sol, xhigh | Codex gpt-6.1-sol, xhigh |
+| reviewer | opus, high | gpt-6.1-sol, high | Claude opus |
 
 Start with [models.example.json](models.example.json), or use this example:
 
@@ -86,7 +86,8 @@ Claude roles (including Herdr planner/reviewer) accept only `model`.
 Codex roles accept `effort`: `minimal`, `low`, `medium`, `high` or `xhigh`.
 Values must be non-empty strings without whitespace or quotes. Unknown runtimes,
 roles or keys and invalid values stop installation before any files change.
-Check that your CLI supports the model you choose.
+Check that your CLI supports the model you choose. The config key `herdr`
+corresponds to `--only hc`.
 
 Edit the private file, preview with `bash methodology/agent-workflow/install.sh`,
 then rerun `bash methodology/agent-workflow/install.sh --yes` to apply it.
@@ -107,8 +108,9 @@ Then, in any project, ask “use the agent-workflow methodology” or invoke
 ## Local installation
 
 Requires Bash and Python 3.9+, available on macOS/Linux. For Herdr, Core 0.1.22
-(`hc`) and Desktop (`herdr-app`); Claude Code/Codex must support the models and flags
-listed in [roles.md](skills/agent-workflow/references/roles.md).
+(`hc`) and Desktop (`herdr-app`); Claude Code/Codex must support the flags in
+[roles.md](skills/agent-workflow/references/roles.md) and your models: the defaults
+there or your `models.json` choices.
 From a stable checkout, run:
 
 ```sh

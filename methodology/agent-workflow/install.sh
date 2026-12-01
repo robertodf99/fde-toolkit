@@ -47,6 +47,8 @@ def load_models():
                 value = {"model": value}
             if not isinstance(value, dict):
                 raise ValueError(f"{label}: expected a model string or object")
+            if not value:
+                raise ValueError(f"{label}: override must contain model or effort")
             for key, token in value.items():
                 if key not in ("model", "effort"):
                     raise ValueError(f"{label}: unknown key: {key}")
@@ -57,8 +59,7 @@ def load_models():
                     raise ValueError(f"{label} {key}: expected a non-empty string without whitespace or quotes")
                 if key == "effort" and token not in ("minimal", "low", "medium", "high", "xhigh"):
                     raise ValueError(f"{label}: invalid effort: {token}")
-            if value:
-                overrides[(runtime, role)] = value
+            overrides[(runtime, role)] = value
     return overrides
 
 def render(source, runtime, role, override):
@@ -110,7 +111,8 @@ def save():
     temporary.replace(state_path)
 
 try:
-    overrides = load_models()  # Validate all runtimes before planning any writes, even with --only.
+    # Uninstall and pending recovery must work even with a broken model config.
+    overrides = {} if args.uninstall else load_models()
 except (OSError, ValueError) as error:
     sys.exit(f"ERROR: invalid {models_path}: {error}")
 
@@ -217,7 +219,7 @@ if not args.uninstall:
             actions.append((path, entry, source))
 if errors:
     sys.exit("ERROR: " + "\nERROR: ".join(errors))
-if not args.yes or not actions:
+if not args.yes:
     sys.exit(0)
 
 try:
@@ -269,8 +271,22 @@ try:
         save()
         if previous:
             remove_rendered(previous["target"])
+    if args.uninstall and not args.only:
+        referenced = {entry["target"] for entry in entries.values()}
+        for path in rendered_paths:
+            if str(path) not in referenced and (path.is_file() or path.is_symlink()):
+                path.unlink()
+        for path in rendered_dir.rglob("*.tmp"):
+            if path.is_file() or path.is_symlink():
+                path.unlink()
+        for path in sorted(rendered_dir.rglob("*"), key=lambda path: len(path.parts), reverse=True):
+            if path.is_dir() and not path.is_symlink() and not any(path.iterdir()):
+                path.rmdir()
+        if rendered_dir.is_dir() and not any(rendered_dir.iterdir()):
+            rendered_dir.rmdir()
 except OSError as error:
     reason = f"EXDEV (different volumes): {error}" if error.errno == errno.EXDEV else str(error)
     sys.exit(f"ERROR: {reason}. Original and backup are preserved; use --uninstall to recover.")
-print(f"Manifest: {state_path}")
+if actions:
+    print(f"Manifest: {state_path}")
 PY
