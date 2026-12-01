@@ -115,6 +115,7 @@ in every command below; never use `/tmp` or a worktree for methodology symlinks.
    names/files, use `implementador_simple` → `implementer_simple` and
    `implementador_delicado` → `implementer_sensitive`.
    [Installation details](methodology/agent-workflow/README.md#local-installation).
+   To pick models per role and runtime, see [Choosing models](methodology/agent-workflow/README.md#choosing-models).
 
 5. **Personal precedence, only with permission.** This prevents Superpowers
    routing before the methodology loads. Replace the old Spanish line with the

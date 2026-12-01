@@ -8,7 +8,7 @@ keep the same body in all three formats.
 
 Your session is the coordinator: it triages the request, then dispatches only the
 roles that level needs, one at a time, waiting for each result. Models shown are the
-Herdr defaults; native dispatch uses the ones in [roles.md](skills/agent-workflow/references/roles.md).
+Herdr defaults and can be changed; native defaults are in [roles.md](skills/agent-workflow/references/roles.md).
 
 ```mermaid
 flowchart TD
@@ -54,6 +54,48 @@ N0–N2 do not invoke brainstorming or writing-plans. N3 activates them only
 for open design or more than one task, respectively. Superpowers must be
 installed for the selected practices; this package does not vendor or copy it.
 The agent installs it as described in [INSTALL.md, step 2](../../INSTALL.md#2-clone-or-update).
+
+## Choosing models
+
+Pick models per role and runtime in the optional private file
+`~/.config/agent-workflow/models.json`. Without it, these defaults stay in place:
+
+| Role | Claude | Codex (effort) | Herdr |
+|---|---|---|---|
+| planner | opus | gpt-6.1-sol, high | Claude opus |
+| implementer-simple | sonnet | gpt-6-luna, high | Codex gpt-6-luna, high |
+| implementer | opus | gpt-6.1-sol, high | Codex gpt-6.1-sol, high |
+| implementer-sensitive | opus | gpt-6.1-sol, xhigh | Codex gpt-6.1-sol, xhigh |
+| reviewer | opus | gpt-6.1-sol, high | Claude opus |
+
+Start with [models.example.json](models.example.json), or use this example:
+
+```json
+{
+  "claude": {"implementer-simple": "haiku", "reviewer": {"model": "sonnet"}},
+  "codex": {"implementer": {"model": "gpt-6.1-sol", "effort": "xhigh"}},
+  "herdr": {
+    "implementer-simple": {"model": "gpt-6-luna", "effort": "medium"},
+    "reviewer": "sonnet"
+  }
+}
+```
+
+A value is a model string or an object with `model`, `effort`, or both.
+Claude roles (including Herdr planner/reviewer) accept only `model`.
+Codex roles accept `effort`: `minimal`, `low`, `medium`, `high` or `xhigh`.
+Values must be non-empty strings without whitespace or quotes. Unknown runtimes,
+roles or keys and invalid values stop installation before any files change.
+Check that your CLI supports the model you choose.
+
+Edit the private file, preview with `bash methodology/agent-workflow/install.sh`,
+then rerun `bash methodology/agent-workflow/install.sh --yes` to apply it.
+Overridden roles link to copies under `~/.local/share/agent-workflow/rendered/`;
+they refresh from the latest repo text only on reinstall. Other roles stay linked
+to the repo and follow `git pull` directly. Remove an override and reinstall to
+restore its repo link and remove its rendered copy. Uninstall removes rendered
+copies and restores originals using the existing manifest.
+Overrides apply only to script installs; plugin installs do not apply them.
 
 ## Quick start
 

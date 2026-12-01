@@ -1,15 +1,15 @@
 # Native dispatch in Codex
 
 Dispatch and precedence: [SKILL.md](../SKILL.md#default-assignment).
-Explicitly read the TOML from `codex/agents/` in this source (installed under
-`~/.config/agent-workflow/.codex/agents/`). Naming the role does not load it.
+Explicitly read the installed TOML under `~/.config/agent-workflow/.codex/agents/`
+so model overrides apply. Naming the role does not load it.
 
 1. Check the spawn schema, catalogue and supported models/efforts.
 2. Read `developer_instructions`, `model` and `model_reasoning_effort` from the TOML.
    Include the body in the self-contained message along with the brief: absolute path,
    AGENTS.md, base, criteria, approved plan, limits and delivery format.
 3. Use `spawn_agent` with `fork_turns="none"`, `model` and `reasoning_effort` from
-   roles.md. This methodology authorises those overrides. Do not assume support for
+   the installed TOML. This methodology authorises those overrides. Do not assume support for
    `agent_type` or per-agent sandboxing; read-only is a contract, not isolation.
 4. Record the ID and effective model confirmation if available. The catalogue
    or request does not prove which model ran inference.
