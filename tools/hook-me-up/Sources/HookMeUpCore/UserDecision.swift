@@ -11,6 +11,8 @@ public enum UserDecision: Codable, Equatable, Sendable {
     case deny
     /// AskUserQuestion: question text -> answer text, for every question.
     case answer([String: String])
+    /// AskUserQuestion: selections recorded before opening the remaining questions in the terminal.
+    case partialAnswers([String: [String]])
     /// ExitPlanMode: accept the plan and leave plan mode.
     case approvePlan
     /// ExitPlanMode: stay in plan mode; the text goes back to Claude as feedback.
