@@ -10,6 +10,7 @@ Adding or changing modules? See [PLAYBOOK.md](PLAYBOOK.md).
 [Agent Workflow](methodology/agent-workflow/) is a common way of working with agents in
 Claude Code and Codex, orchestrated through Herdr Core and proposed as a shared standard.
 It is a way of working, not a tool.
+Its [personal add-ons](methodology/agent-workflow/addons/README.md) are optional skills, linked individually.
 
 ## Tools
 
