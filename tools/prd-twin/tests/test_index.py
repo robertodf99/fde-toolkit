@@ -1,3 +1,4 @@
+from contextlib import closing
 from pathlib import Path
 import sqlite3
 import subprocess
@@ -26,7 +27,7 @@ class IndexTests(unittest.TestCase):
         self.assertEqual(path, self.root / '.prd-twin/build/twin.sqlite')
         self.assertEqual((path.parent / '.gitignore').read_text().strip(), '*')
         def contents():
-            with sqlite3.connect(path) as db:
+            with closing(sqlite3.connect(path)) as db:
                 self.assertEqual(db.execute('SELECT count(*) FROM node').fetchone()[0], 16)
                 self.assertEqual(db.execute("SELECT core FROM node WHERE id='ingestion.jobs'").fetchone()[0], 'Queue')
                 self.assertEqual(db.execute("SELECT to_id FROM edge WHERE from_id='F1' AND core='part_of'").fetchone()[0], 'M1')

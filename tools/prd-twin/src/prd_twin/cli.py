@@ -7,6 +7,7 @@ import sqlite3
 
 from .index import build
 from .mermaid import render as render_mermaid
+from .view import render as render_view
 
 from .check import check
 from .model import load_model, ManifestError
@@ -28,6 +29,9 @@ def main(argv=None):
     filters = export_parser.add_mutually_exclusive_group()
     filters.add_argument('--requirement')
     filters.add_argument('--module')
+    view_parser = commands.add_parser('view', help='Write an interactive HTML architecture graph')
+    view_parser.add_argument('--root', type=Path, default=Path.cwd())
+    view_parser.add_argument('--out', type=Path)
     args = parser.parse_args(argv)
     try:
         model = load_model(args.root)
@@ -43,6 +47,13 @@ def main(argv=None):
                 args.out.write_text(content, encoding='utf-8')
             else:
                 print(content, end='')
+        elif args.command == 'view':
+            path = args.out if args.out else model.root / '.prd-twin/build/twin.html'
+            path.parent.mkdir(parents=True, exist_ok=True)
+            if path.parent.resolve() == model.root / '.prd-twin/build':
+                (path.parent / '.gitignore').write_text('*\n', encoding='utf-8')
+            path.write_text(render_view(model), encoding='utf-8')
+            print(path)
         elif args.command == 'build':
             print(build(model, args.out))
         else:

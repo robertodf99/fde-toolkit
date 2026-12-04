@@ -1,0 +1,11 @@
+version: 1
+documents:
+  - {id: CQRS-PRD, title: Command processing}
+modules:
+  - {id: CQRS-M1, name: Commands, document: CQRS-PRD}
+requirements:
+  - id: CQRS-F1
+    module: CQRS-M1
+    title: Process commands
+    description: Dispatch commands to a handler through a bus.
+    realized_by: [commands.api, commands.bus, commands.handler]
