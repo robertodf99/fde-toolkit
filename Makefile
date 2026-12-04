@@ -10,3 +10,9 @@ $(HOOK_ME_UP_TARGETS):
 # Guide videos for every module with docs/guides/*.json (recordings are never committed).
 guides:
 	python3 scripts/guide-video/render.py --recordings "$(RECORDINGS)" $(wildcard tools/*/docs/guides/*.json methodology/*/docs/guides/*.json)
+
+.PHONY: prd-twin-test prd-twin-check
+prd-twin-test:
+	$(MAKE) -C tools/prd-twin test
+prd-twin-check:
+	$(MAKE) -C tools/prd-twin check-example

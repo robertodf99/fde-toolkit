@@ -1,0 +1,48 @@
+name: PRD Twin
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'tools/prd-twin/**'
+      - '.github/workflows/prd-twin.yml'
+      - 'Makefile'
+  pull_request:
+    paths:
+      - 'tools/prd-twin/**'
+      - '.github/workflows/prd-twin.yml'
+      - 'Makefile'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prd-twin-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  prd-twin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        python: ['3.9', '3.14']
+    defaults:
+      run:
+        working-directory: tools/prd-twin
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: '0.12.19'
+          python-version: ${{ matrix.python }}
+      - name: Behavior tests
+        run: make test
+      - name: Strict example gate
+        run: make check-example
+      - name: Mermaid export smoke
+        run: make export-example > /dev/null
+      - name: HTML view smoke
+        run: make view-example

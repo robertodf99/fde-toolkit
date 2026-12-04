@@ -11,6 +11,8 @@ To install or configure the methodology or tools, follow [INSTALL.md](INSTALL.md
   `agent-workflow` skill and roles.
 - [Hook Me Up](tools/hook-me-up/): a tool for answering Claude Code and Codex CLI
   from native macOS notifications.
+- [PRD Twin](tools/prd-twin/): a YAML-based PRD and architecture graph with
+  validation, SQLite indexing, an HTML view and Mermaid export.
 
 To work with the methodology, first read
 `methodology/agent-workflow/skills/agent-workflow/SKILL.md` and the relevant
