@@ -85,3 +85,9 @@ class CheckTests(unittest.TestCase):
             self.assertTrue(any(i.level == 'warning' and message in i.msg for i in issues), message)
         self.assertFalse(any(i.level == 'error' for i in issues))
 
+
+    def test_runs_in_to_non_deployable_is_a_warning(self):
+        mutate(self.root, 'components/api.yaml', lambda d: d['relations'][0].update(to='ingestion.jobs'))
+        issues = self.issues()
+        self.assertTrue(any(i.level == 'warning' and i.msg == 'runs_in target ingestion.jobs is not a Deployable' for i in issues))
+        self.assertFalse(any(i.level == 'error' for i in issues))

@@ -106,6 +106,7 @@ if (typeof cytoscape === 'undefined') {
     ...Object.entries(twin.styles).map(([core, style]) => ({selector: 'node[core = "' + core + '"]', style: {'background-color': style.colour, 'shape': style.shape}})),
     {selector: ':parent', style: {'background-opacity': .18, 'border-style': 'dashed', 'text-valign': 'top', 'text-margin-y': -9, 'font-weight': 'bold', 'padding': 30}},
     {selector: 'edge', style: {'label': 'data(kind)', 'width': 1.4, 'line-color': '#8d9eb4', 'target-arrow-color': '#8d9eb4', 'target-arrow-shape': 'triangle', 'curve-style': 'bezier', 'font-size': 9, 'color': '#53647b', 'text-background-color': '#f5f7fb', 'text-background-opacity': .9, 'text-background-padding': 3, 'text-rotation': 'autorotate'}},
+    {selector: 'edge:loop', style: {'control-point-step-size': 100}},
     {selector: ':selected', style: {'border-color': '#2563eb', 'border-width': 3}}
   ];
   cy = cytoscape({container: document.getElementById('graph'), elements: [], style: styles, minZoom: .15, maxZoom: 3, wheelSensitivity: .2});

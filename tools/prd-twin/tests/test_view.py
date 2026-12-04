@@ -58,6 +58,22 @@ class ViewTests(unittest.TestCase):
         self.assertTrue(external[0]['integrity'].startswith('sha384-'))
         self.assertEqual(external[0]['crossorigin'], 'anonymous')
 
+    def test_containment_replaces_runs_in_edges_but_other_runs_in_remain(self):
+        def change(data):
+            data['relations'].append({'from': 'api.documents-router', 'to': 'extraction.worker', 'kind': 'runs_in'})
+            data['relations'].append({'from': 'api.documents-service', 'to': 'ingestion.jobs', 'kind': 'runs_in'})
+        mutate(self.root, 'components/api.yaml', change)
+        parser = PayloadParser()
+        parser.feed(render(load_model(self.root)))
+        data = json.loads(parser.payload)
+        router = next(n for n in data['nodes'] if n['id'] == 'api.documents-router')
+        self.assertEqual(router['parent'], 'api.app')
+        deployments = [(e['source'], e['target']) for e in data['edges'] if e['core'] == 'runs_in']
+        self.assertEqual(deployments, [('api.documents-router', 'extraction.worker'), ('api.documents-service', 'ingestion.jobs')])
+        loops = [e for e in data['edges'] if e['core'] == 'transitions']
+        self.assertEqual(len(loops), 1)
+        self.assertEqual((loops[0]['source'], loops[0]['target']), ('ingestion.jobs', 'ingestion.jobs'))
+
     def test_hostile_text_round_trips_as_data_without_creating_script_elements(self):
         text = '</script><script>window.injected=true</script><img src=x onerror=alert(1)>'
         mutate(self.root, 'components/api.yaml', lambda d: d['nodes'][0].update(description=text, name=text))

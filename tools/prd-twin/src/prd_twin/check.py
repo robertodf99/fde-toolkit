@@ -34,6 +34,8 @@ def check(model):
             linked.add(endpoint)
         if edge.core == 'runs_in':
             deployments[edge.from_id] += 1
+            if edge.to_id in nodes and nodes[edge.to_id].core != 'Deployable':
+                issue(edge, f'runs_in target {edge.to_id} is not a Deployable', 'warning')
     for module in model.modules:
         if module.document not in documents:
             issue(module, f'Unknown document {module.document} for {module.id}')

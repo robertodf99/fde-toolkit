@@ -112,8 +112,11 @@ Document `path` and node `paths` are optional existing paths relative to `--root
 Files, directories and contained symlinks are accepted; paths escaping the root
 are rejected. `runs_in` points from a component/entrypoint to its Deployable.
 The view uses the first valid deployment by ID when several are declared and
-reports a warning. Relations are architectural: no endpoint-type constraint
-matrix or code-level rules. PRD `realized_by` and `part_of` links are derived from
+reports a warning. A non-Deployable `runs_in` target also warns. Containment
+replaces its corresponding `runs_in` edge in both views; other `runs_in` edges
+remain visible. Mermaid IDs derive from escaped node IDs, so adding a node
+does not renumber the existing graph. Relations are architectural: no
+endpoint-type constraint matrix or code-level rules. PRD `realized_by` and `part_of` links are derived from
 `requirements.yaml`, so do not repeat them in components files.
 
 The [fictional invoice extraction example](examples/invoice-extraction/) has
@@ -137,7 +140,8 @@ Exit codes: **0** success (warnings allowed), **1** validation errors or warning
 with `check --strict`, **2** usage error, missing `.prd-twin/`, or I/O failure.
 Schema violations, unknown profile kinds/relations, dangling references,
 duplicate IDs and missing paths are errors. Requirements with no realization,
-orphan nodes with no edges/realization, and multiple `runs_in` links are warnings.
+orphan nodes with no edges/realization, multiple `runs_in` links and non-Deployable
+`runs_in` targets are warnings.
 Unknown export filter IDs are usage errors.
 
 The index is rebuilt in one transaction in a temporary SQLite file, then replaced

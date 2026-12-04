@@ -48,3 +48,10 @@ class CliTests(unittest.TestCase):
     def test_missing_required_file_is_io_failure(self):
         (self.root / '.prd-twin/profile.yaml').unlink()
         self.assertEqual(self.run_cli('check').returncode, 2)
+
+    def test_non_deployable_runs_in_target_only_fails_strict_check(self):
+        mutate(self.root, 'components/api.yaml', lambda d: d['relations'][0].update(to='ingestion.jobs'))
+        result = self.run_cli('check')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(': warning: runs_in target ingestion.jobs is not a Deployable', result.stderr)
+        self.assertEqual(self.run_cli('check', '--strict').returncode, 1)

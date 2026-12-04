@@ -1,5 +1,6 @@
 from pathlib import Path
 import subprocess
+import re
 import sys
 import tempfile
 import unittest
@@ -39,6 +40,35 @@ class MermaidTests(unittest.TestCase):
         self.assertNotIn('extraction_jobs', module)
         with self.assertRaises(ValueError):
             render(model, requirement='missing')
+
+    def test_containment_replaces_runs_in_edges_but_other_runs_in_remain(self):
+        self.assertNotIn('-->|"runs_in"|', render(load_model(self.root)))
+        def change(data):
+            data['relations'].append({'from': 'api.documents-router', 'to': 'extraction.worker', 'kind': 'runs_in'})
+            data['relations'].append({'from': 'api.documents-service', 'to': 'ingestion.jobs', 'kind': 'runs_in'})
+        mutate(self.root, 'components/api.yaml', change)
+        graph = render(load_model(self.root))
+        self.assertEqual(graph.count('-->|"runs_in"|'), 2)
+        self.assertIn('-->|"transitions"|', graph)
+
+    def test_node_ids_stay_stable_when_earlier_or_colliding_ids_are_added(self):
+        def declarations(graph):
+            return {line.strip().split('"')[1]: re.match(r'\s+([A-Za-z0-9_]+)', line).group(1)
+                    for line in graph.splitlines() if ':::' in line}
+        before = declarations(render(load_model(self.root)))
+        def change(data):
+            for id, name in [('0.earlier', 'Earlier service'),
+                             ('api.documents_router', 'Underscore router'),
+                             ('api_documents.router', 'Other router'),
+                             ('api_2edocuments_2drouter', 'Escape-like router')]:
+                data['nodes'].append({'id': id, 'kind': 'service', 'name': name, 'description': ''})
+        mutate(self.root, 'components/api.yaml', change)
+        graph = render(load_model(self.root))
+        after = declarations(graph)
+        for name, id in before.items():
+            self.assertEqual(after[name], id, name)
+        self.assertEqual(len(set(after.values())), 20)
+        self.assertEqual(graph, render(load_model(self.root)))
 
     def test_label_encoding_and_id_sanitizing_prevent_mermaid_injection(self):
         mutate(self.root, 'components/api.yaml', lambda d: d['nodes'][0].update(name='" ]\nend\nclick x "javascript:alert(1)" <script>'))

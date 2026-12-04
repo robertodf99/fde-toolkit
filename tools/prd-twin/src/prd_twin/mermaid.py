@@ -1,5 +1,7 @@
 """Deterministic architecture-only Mermaid with optional PRD filters."""
 
+import re
+
 from .core import STYLES
 
 
@@ -37,7 +39,9 @@ def _label(value):
 def render(model, requirement=None, module=None):
     selected = select_nodes(model, requirement, module)
     nodes = {node.id: node for node in model.nodes}
-    ids = {node_id: f'n{number}' for number, node_id in enumerate(sorted(nodes))}
+    # Escape punctuation, including underscores, so sanitisation is injective and stable.
+    ids = {node_id: 'n_' + re.sub(r'[^A-Za-z0-9]', lambda match: f'_{ord(match.group()):02x}', node_id)
+           for node_id in nodes}
     parents = deployment_parents(model)
     deployables = {node_id for node_id in selected if nodes[node_id].core == 'Deployable'}
     deployables.update(parents[node_id] for node_id in selected if node_id in parents)
@@ -60,6 +64,8 @@ def render(model, requirement=None, module=None):
         if node_id not in parents and node_id not in deployables:
             emit(node_id)
     for edge in sorted(model.edges, key=lambda e: (e.from_id, e.to_id, e.kind)):
+        if edge.core == 'runs_in' and parents.get(edge.from_id) == edge.to_id:
+            continue
         if edge.from_id in selected and edge.to_id in selected:
             lines.append(f'  {ids[edge.from_id]} -->|"{_label(edge.kind)}"| {ids[edge.to_id]}')
     for core, (colour, _, _) in STYLES.items():
