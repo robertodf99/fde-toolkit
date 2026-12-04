@@ -1,0 +1,164 @@
+"""Read versioned YAML; validation always precedes model construction."""
+
+from dataclasses import dataclass, field
+import json
+from pathlib import Path
+from typing import Dict, List, Optional
+
+import yaml
+from jsonschema import Draft202012Validator
+
+
+@dataclass(frozen=True)
+class Issue:
+    level: str
+    file: str
+    msg: str
+
+    def __str__(self):
+        return f"{self.file}: {self.level}: {self.msg}"
+
+
+class ManifestError(Exception):
+    def __init__(self, issues):
+        self.issues = issues
+        super().__init__('\n'.join(str(issue) for issue in issues))
+
+
+@dataclass
+class Profile:
+    name: str
+    node_kinds: Dict[str, dict]
+    relation_kinds: Dict[str, dict]
+    source_file: str
+
+
+@dataclass
+class Document:
+    id: str
+    title: str
+    source_file: str
+    path: Optional[str] = None
+
+
+@dataclass
+class Module:
+    id: str
+    name: str
+    document: str
+    source_file: str
+
+
+@dataclass
+class Requirement:
+    id: str
+    module: str
+    title: str
+    description: str
+    realized_by: List[str]
+    source_file: str
+
+
+@dataclass
+class Node:
+    id: str
+    kind: str
+    core: str
+    name: str
+    description: str
+    domain: str
+    source_file: str
+    paths: List[str] = field(default_factory=list)
+
+
+@dataclass
+class Edge:
+    from_id: str
+    to_id: str
+    kind: str
+    core: str
+    source_file: str
+
+
+@dataclass
+class Model:
+    root: Path
+    profile: Profile
+    documents: List[Document]
+    modules: List[Module]
+    requirements: List[Requirement]
+    nodes: List[Node]
+    edges: List[Edge]
+
+    def derived_edges(self):
+        edges = [Edge(m.id, m.document, 'part_of', 'part_of', m.source_file) for m in self.modules]
+        for requirement in self.requirements:
+            edges.append(Edge(requirement.id, requirement.module, 'part_of', 'part_of', requirement.source_file))
+            edges.extend(Edge(requirement.id, node, 'realized_by', 'realized_by', requirement.source_file)
+                         for node in requirement.realized_by)
+        return edges
+
+
+class UniqueKeyLoader(yaml.SafeLoader):
+    """Safe YAML with duplicate mappings rejected rather than overwritten."""
+
+
+def _mapping(loader, node, deep=False):
+    result = {}
+    for key_node, value_node in node.value:
+        key = loader.construct_object(key_node, deep=deep)
+        try:
+            duplicate = key in result
+        except TypeError as error:
+            raise yaml.constructor.ConstructorError(None, None, 'mapping keys must be scalar', key_node.start_mark) from error
+        if duplicate:
+            raise yaml.constructor.ConstructorError(None, None, f'duplicate key: {key}', key_node.start_mark)
+        result[key] = loader.construct_object(value_node, deep=deep)
+    return result
+
+
+UniqueKeyLoader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _mapping)
+
+
+def load_model(root):
+    root = Path(root).resolve()
+    directory = root / '.prd-twin'
+    if not directory.is_dir():
+        raise OSError(f'No .prd-twin directory in {root}')
+    issues = []
+
+    def read(path, schema_name):
+        source = path.relative_to(root).as_posix()
+        try:
+            data = yaml.load(path.read_text(encoding='utf-8'), Loader=UniqueKeyLoader)
+        except yaml.YAMLError as error:
+            issues.append(Issue('error', source, f'Invalid YAML: {error}'))
+            return None
+        schema_path = Path(__file__).parent / 'schemas' / (schema_name + '.schema.json')
+        schema = json.loads(schema_path.read_text(encoding='utf-8'))
+        errors = sorted(Draft202012Validator(schema).iter_errors(data), key=lambda e: str(list(e.path)))
+        for error in errors:
+            location = '.'.join(str(part) for part in error.path) or '<root>'
+            issues.append(Issue('error', source, f'{location}: {error.message}'))
+        return data
+
+    profile_data = read(directory / 'profile.yaml', 'profile')
+    requirements = read(directory / 'requirements.yaml', 'requirements')
+    components = [(path, read(path, 'components')) for path in sorted((directory / 'components').glob('*.yaml'))]
+    if issues:
+        raise ManifestError(issues)
+    profile = Profile(source_file='.prd-twin/profile.yaml', **{k: v for k, v in profile_data.items() if k != 'version'})
+    source = '.prd-twin/requirements.yaml'
+    documents = [Document(source_file=source, **data) for data in requirements['documents']]
+    modules = [Module(source_file=source, **data) for data in requirements['modules']]
+    required = [Requirement(source_file=source, **data) for data in requirements['requirements']]
+    nodes, edges = [], []
+    for path, data in components:
+        source = path.relative_to(root).as_posix()
+        for node in data['nodes']:
+            core = profile.node_kinds.get(node['kind'], {}).get('core', '')
+            nodes.append(Node(core=core, domain=data['domain'], source_file=source, **node))
+        for edge in data['relations']:
+            core = profile.relation_kinds.get(edge['kind'], {}).get('core', '')
+            edges.append(Edge(edge['from'], edge['to'], edge['kind'], core, source))
+    return Model(root, profile, documents, modules, required, nodes, edges)

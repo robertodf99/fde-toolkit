@@ -1,0 +1,87 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "node_kinds": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "core": {
+            "enum": [
+              "Deployable",
+              "Entrypoint",
+              "Component",
+              "DataStore",
+              "Queue",
+              "External",
+              "Prompt"
+            ]
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "core"
+        ]
+      }
+    },
+    "relation_kinds": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "core": {
+            "enum": [
+              "calls",
+              "enqueues",
+              "consumes",
+              "reads",
+              "writes",
+              "runs_in",
+              "triggers",
+              "transitions",
+              "realized_by",
+              "part_of"
+            ]
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "core"
+        ]
+      }
+    }
+  },
+  "required": [
+    "version",
+    "name",
+    "node_kinds",
+    "relation_kinds"
+  ],
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}
