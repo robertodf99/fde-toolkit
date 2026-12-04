@@ -1,0 +1,62 @@
+"""Cheap semantic and evidence drift checks, without inspecting application code."""
+
+from collections import Counter
+from pathlib import Path
+
+from .model import Issue
+
+
+def check(model):
+    issues = []
+
+    def issue(item, message, level='error'):
+        issues.append(Issue(level, item.source_file, message))
+
+    seen = {}
+    for item in model.documents + model.modules + model.requirements + model.nodes:
+        if item.id in seen:
+            issue(item, f'Duplicate id {item.id} (first declared in {seen[item.id]})')
+        seen[item.id] = item.source_file
+    nodes = {node.id: node for node in model.nodes}
+    modules = {module.id for module in model.modules}
+    documents = {document.id for document in model.documents}
+    linked = set()
+    deployments = Counter()
+    for node in model.nodes:
+        if node.kind not in model.profile.node_kinds:
+            issue(node, f'Unknown node kind {node.kind} for {node.id}')
+    for edge in model.edges:
+        if edge.kind not in model.profile.relation_kinds:
+            issue(edge, f'Unknown relation kind {edge.kind}')
+        for endpoint in [edge.from_id, edge.to_id]:
+            if endpoint not in nodes:
+                issue(edge, f'Unknown relation endpoint {endpoint}')
+            linked.add(endpoint)
+        if edge.core == 'runs_in':
+            deployments[edge.from_id] += 1
+    for module in model.modules:
+        if module.document not in documents:
+            issue(module, f'Unknown document {module.document} for {module.id}')
+    for requirement in model.requirements:
+        if requirement.module not in modules:
+            issue(requirement, f'Unknown module {requirement.module} for {requirement.id}')
+        if not requirement.realized_by:
+            issue(requirement, f'Requirement {requirement.id} has no realization', 'warning')
+        for node in requirement.realized_by:
+            if node not in nodes:
+                issue(requirement, f'Unknown realized_by {node} for {requirement.id}')
+            linked.add(node)
+    for node in model.nodes:
+        if node.id not in linked:
+            issue(node, f'Orphan node {node.id}', 'warning')
+        if deployments[node.id] > 1:
+            issue(node, f'Node {node.id} has more than one runs_in', 'warning')
+    for item in model.nodes + model.documents:
+        paths = item.paths if hasattr(item, 'paths') else ([item.path] if item.path else [])
+        for path in paths:
+            target = (model.root / path).resolve()
+            if Path(path).is_absolute() or not target.is_relative_to(model.root):
+                issue(item, f'Path must be relative to root and remain inside it: {path}')
+            elif not target.exists():
+                issue(item, f'Declared path does not exist: {path}')
+    return issues

@@ -1,0 +1,58 @@
+version: 1
+documents:
+- id: PRD-1
+  title: Invoice extraction PRD
+  path: docs/prd.md
+modules:
+- id: M1
+  name: Ingestion
+  document: PRD-1
+- id: M2
+  name: Extraction
+  document: PRD-1
+- id: M3
+  name: ERP integration
+  document: PRD-1
+requirements:
+- id: F1
+  module: M1
+  title: Upload invoices
+  description: Accept an invoice and queue its extraction.
+  realized_by:
+  - api.documents-router
+  - api.documents-service
+  - ingestion.jobs
+  - ingestion.blobs
+- id: F2
+  module: M1
+  title: Persist job status
+  description: Store job state and track processing transitions.
+  realized_by:
+  - ingestion.jobs
+  - ingestion.documents
+- id: F3
+  module: M2
+  title: Read invoice text
+  description: Extract text through the OCR HTTP service.
+  realized_by:
+  - extraction.worker
+  - extraction.service
+  - extraction.ocr
+  - extraction.ocr-http
+- id: F4
+  module: M2
+  title: Structure invoice fields
+  description: Use a prompt and LLM to produce structured invoice fields.
+  realized_by:
+  - extraction.service
+  - extraction.prompt
+  - extraction.llm
+- id: F5
+  module: M3
+  title: Sync invoices to ERP
+  description: Run a scheduled synchronization against the ERP API.
+  realized_by:
+  - integrations.cron
+  - integrations.script
+  - integrations.service
+  - integrations.erp

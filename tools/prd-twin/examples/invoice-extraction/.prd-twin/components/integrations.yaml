@@ -1,0 +1,40 @@
+version: 1
+domain: integrations
+nodes:
+- id: integrations.cron
+  kind: cron_job
+  name: ERP sync job
+  description: Scheduled deployment that starts an ERP sync.
+  paths:
+  - jobs/sync-erp
+- id: integrations.script
+  kind: script
+  name: Sync ERP script
+  description: Entrypoint for the scheduled job.
+- id: integrations.service
+  kind: service
+  name: ErpSyncService
+  description: Synchronizes structured invoices to the ERP.
+- id: integrations.erp
+  kind: saas_api
+  name: ERP API
+  description: External accounting system.
+relations:
+- from: integrations.script
+  to: integrations.cron
+  kind: runs_in
+- from: integrations.service
+  to: integrations.cron
+  kind: runs_in
+- from: integrations.cron
+  to: integrations.script
+  kind: triggers
+- from: integrations.script
+  to: integrations.service
+  kind: calls
+- from: integrations.service
+  to: ingestion.documents
+  kind: reads
+- from: integrations.service
+  to: integrations.erp
+  kind: http_call

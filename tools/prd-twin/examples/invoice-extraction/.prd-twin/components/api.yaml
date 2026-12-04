@@ -1,0 +1,36 @@
+version: 1
+domain: api
+nodes:
+- id: api.app
+  kind: container_app
+  name: Invoice API
+  description: Container hosting the invoice API.
+  paths:
+  - apps/api
+- id: api.documents-router
+  kind: api_router
+  name: Documents router
+  description: Accepts invoice uploads.
+- id: api.documents-service
+  kind: service
+  name: DocumentService
+  description: Stores uploads and enqueues extraction jobs.
+relations:
+- from: api.documents-router
+  to: api.app
+  kind: runs_in
+- from: api.documents-service
+  to: api.app
+  kind: runs_in
+- from: api.documents-router
+  to: api.documents-service
+  kind: calls
+- from: api.documents-service
+  to: ingestion.jobs
+  kind: enqueues
+- from: api.documents-service
+  to: ingestion.blobs
+  kind: writes
+- from: api.documents-service
+  to: ingestion.documents
+  kind: writes
