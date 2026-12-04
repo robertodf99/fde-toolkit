@@ -4,6 +4,7 @@ Tell your agent: **“Follow https://github.com/robertodf99/fde-toolkit/blob/mai
 
 Set up Agent Workflow, the shared methodology for working with agents, and Hook Me Up,
 a small tool that makes daily work more efficient with macOS notifications you can answer.
+PRD Twin's CLI and agent skills are optional (step 7).
 
 **Agent rules:** ask before installing software or changing user configuration;
 show proposed changes first. Never read, paste or use credentials, buy a plan,
@@ -147,7 +148,31 @@ in every command below; never use `/tmp` or a worktree for methodology symlinks.
    `herdr-app do space.new --name "$(basename "$(git rev-parse --show-toplevel)")" --folder "$(git rev-parse --show-toplevel)"`.
    Optional private `herdr_space` overrides: [Herdr protocol](methodology/agent-workflow/skills/agent-workflow/references/herdr-hc.md).
 
-7. **Verify:** `bash "$HOME/fde-toolkit/scripts/check-setup.sh"` (offline, read-only).
+7. **PRD Twin, optional.** Requires Python 3.9+ and [uv](https://docs.astral.sh/uv/).
+   Ask before installing a missing prerequisite. Preview the skill links:
+
+   ```sh
+   bash "$HOME/fde-toolkit/tools/prd-twin/install.sh"
+   ```
+
+   Show the proposed changes; after explicit approval, install the CLI and links:
+
+   ```sh
+   uv tool install --from "$HOME/fde-toolkit/tools/prd-twin" prd-twin
+   bash "$HOME/fde-toolkit/tools/prd-twin/install.sh" --yes
+   ```
+
+   Links go to `~/.claude/skills/prd-twin-{index,update}` and
+   `~/.codex/skills/prd-twin-{index,update}`; use `--only claude|codex` to select one.
+   Existing non-owned destinations cause refusal before changes; no user files
+   are replaced, so no backup restoration is needed. Keep this stable checkout
+   until uninstall. Restart the runtime to discover the skills, then ask it to
+   use `prd-twin-index` in a clean target repo. For feature PRs with a graph, use
+   `prd-twin-update` with the affected requirement IDs. If the CLI is absent, the
+   skills can run the checkout's locked CLI through uv instead. See
+   [usage and checks](tools/prd-twin/README.md#agent-skills).
+
+8. **Verify:** `bash "$HOME/fde-toolkit/scripts/check-setup.sh"` (offline, read-only).
    Fix each ✗; confirm `claude plugin list` and `codex plugin list` show Superpowers
    enabled. For a smoke test, prepare a disposable project's **own Herdr space
    using step 6**, then ask:
@@ -155,7 +180,7 @@ in every command below; never use `/tmp` or a worktree for methodology symlinks.
    in known files, level N1”. Confirm N1 and a Codex tab in that space.
    A single-value change may be N0 and stay inline.
 
-8. **Update/remove:** repeat step 2, then steps 3–4, including dry-run and consent.
+9. **Update/remove:** repeat step 2, then steps 3–4 (and optional step 7), including dry-run and consent.
    To remove Hook Me Up, after permission, preview hook removal without prompts:
    `env -u HOOK_ME_UP_YES HOOK_ME_UP_NO_TTY=1 bash "$HOME/fde-toolkit/tools/hook-me-up/uninstall.sh"`.
    After explicit yes, run `HOOK_ME_UP_YES=1 bash "$HOME/fde-toolkit/tools/hook-me-up/uninstall.sh"`.
@@ -165,3 +190,8 @@ in every command below; never use `/tmp` or a worktree for methodology symlinks.
    no longer owned are preserved and reported. Missing backups are reported;
    owned links are still removed and unresolved entries stay in the manifest.
    Keep the checkout until its links are removed. [Details](methodology/agent-workflow/README.md#local-installation).
+   To remove PRD Twin, preview `bash "$HOME/fde-toolkit/tools/prd-twin/install.sh" --uninstall`;
+   after approval repeat with `--yes`, then run `uv tool uninstall prd-twin`.
+   Only links targeting this checkout are owned. Foreign links/files, including
+   ones from a moved checkout, are preserved and reported; resolve the conflict
+   explicitly before retrying. Project `.prd-twin/` manifests remain in their repos.

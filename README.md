@@ -19,7 +19,8 @@ more efficient.
 - [Hook Me Up](tools/hook-me-up/): answer Claude Code and Codex CLI from native macOS
   notifications.
 - [PRD Twin](tools/prd-twin/): map versioned PRD requirements to an interactive
-  architecture graph, a SQLite index and Mermaid diagrams.
+  architecture graph, a SQLite index and Mermaid diagrams. Includes bootstrap
+  and incremental-update skills for Claude Code and Codex.
 
 Each module's README links its usage guide video, where it has one.
 

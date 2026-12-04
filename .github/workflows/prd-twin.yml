@@ -40,6 +40,8 @@ jobs:
           python-version: ${{ matrix.python }}
       - name: Behavior tests
         run: make test
+      - name: Skill installer (fake HOME)
+        run: make test-install
       - name: Strict example gate
         run: make check-example
       - name: Mermaid export smoke
