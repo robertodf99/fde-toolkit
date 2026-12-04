@@ -22,6 +22,7 @@ AGENTS.md / Makefile              Contributor instructions / task shortcuts
 - `methodology/<name>/` defines a way of working and owns its practices, runtime
   adapters and validation. [Agent Workflow](methodology/agent-workflow/README.md)
   is the current example.
+- Optional `methodology/<name>/addons/` holds personal skills that each person opts into.
 - Root [scripts](scripts/) cover shared concerns: local setup and guide videos. Keep
   module-specific scripts inside their module.
 - The root [Makefile](Makefile) delegates tool tasks and exposes shared checks.

@@ -99,6 +99,11 @@ It never follows or deletes foreign links; on failure, it preserves originals an
 Keep the checkout path: deleting a worktree breaks the links. The installer
 warns about worktree sources. Do not run two installations at once.
 
+## Personal add-ons
+
+[Personal add-ons](addons/README.md) are optional skills that tune the methodology.
+Each person chooses whether to link them; `install.sh` does not install them.
+
 ## Private state and dispatch
 
 Profiles, runners and overrides stay outside the repository in
@@ -106,6 +111,9 @@ Profiles, runners and overrides stay outside the repository in
 An explicit assignment needs no profile or tracker. A tracker is
 queried through MCP (e.g. Linear). Personal pointers in AGENTS.md / CLAUDE.md
 are maintained separately.
+
+The optional private profile field `context_folder` points to a local documents
+folder or Google Drive folder URL/ID for the [project-context add-on](addons/project-context/SKILL.md).
 
 The optional private profile field `language: es` or `language: en` sets the
 language of deliverables (commits, PRs, tickets, plans, reviews, code comments
