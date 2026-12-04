@@ -1,0 +1,61 @@
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+from helpers import copy_example, mutate
+from prd_twin.model import load_model
+from prd_twin.mermaid import render
+
+
+class MermaidTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = copy_example(Path(temp.name) / 'repo')
+
+    def test_deterministic_grouped_graph_has_labelled_edges_and_core_styles(self):
+        model = load_model(self.root)
+        result = render(model)
+        self.assertEqual(result, render(load_model(self.root)))
+        self.assertTrue(result.startswith('flowchart LR\n'))
+        self.assertEqual(result.count('  subgraph '), 4)
+        self.assertIn('-->|"enqueues"|', result)
+        self.assertIn('classDef Queue', result)
+        self.assertNotIn('api.documents-router[', result)
+
+    def test_requirement_and_module_filters_exclude_unrelated_nodes_and_edges(self):
+        model = load_model(self.root)
+        requirement = render(model, requirement='F1')
+        self.assertIn('Documents router', requirement)
+        self.assertIn('extraction_jobs', requirement)
+        self.assertNotIn('ERP API', requirement)
+        self.assertNotIn('LLM provider', requirement)
+        self.assertIn('enqueues', requirement)
+        module = render(model, module='M3')
+        self.assertIn('ErpSyncService', module)
+        self.assertNotIn('DocumentService', module)
+        self.assertNotIn('extraction_jobs', module)
+        with self.assertRaises(ValueError):
+            render(model, requirement='missing')
+
+    def test_label_encoding_and_id_sanitizing_prevent_mermaid_injection(self):
+        mutate(self.root, 'components/api.yaml', lambda d: d['nodes'][0].update(name='" ]\nend\nclick x "javascript:alert(1)" <script>'))
+        result = render(load_model(self.root))
+        self.assertNotIn('<script>', result)
+        self.assertNotIn('\nclick ', result)
+        self.assertIn('#34;', result)
+
+    def test_export_cli_stdout_file_and_usage(self):
+        command = [sys.executable, '-m', 'prd_twin.cli', 'export', '--root', str(self.root)]
+        output = subprocess.run(command + ['--mermaid', '--requirement', 'F1'], capture_output=True, text=True)
+        self.assertEqual(output.returncode, 0, output.stderr)
+        self.assertTrue(output.stdout.startswith('flowchart LR'))
+        path = self.root / 'diagram.mmd'
+        written = subprocess.run(command + ['--mermaid', '--requirement', 'F1', '--out', str(path)], capture_output=True, text=True)
+        self.assertEqual(written.returncode, 0, written.stderr)
+        self.assertEqual(path.read_text(), output.stdout)
+        self.assertEqual(subprocess.run(command, capture_output=True).returncode, 2)
+        self.assertEqual(subprocess.run(command + ['--mermaid', '--requirement', 'missing'], capture_output=True).returncode, 2)
+        self.assertEqual(subprocess.run(command + ['--mermaid', '--requirement', 'F1', '--module', 'M1'], capture_output=True).returncode, 2)

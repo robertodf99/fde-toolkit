@@ -7,7 +7,7 @@ EXAMPLE = Path(__file__).parents[1] / 'examples/invoice-extraction'
 
 def copy_example(destination):
     shutil.copytree(EXAMPLE, destination, ignore=shutil.ignore_patterns('build'))
-    return destination
+    return destination.resolve()
 
 
 def mutate(root, filename, change):

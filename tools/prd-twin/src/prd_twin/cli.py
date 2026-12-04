@@ -3,6 +3,10 @@
 import argparse
 from pathlib import Path
 import sys
+import sqlite3
+
+from .index import build
+from .mermaid import render as render_mermaid
 
 from .check import check
 from .model import load_model, ManifestError
@@ -14,21 +18,41 @@ def main(argv=None):
     check_parser = commands.add_parser('check', help='Validate the manifest and evidence paths')
     check_parser.add_argument('--root', type=Path, default=Path.cwd(), help='Repository root (default: current directory)')
     check_parser.add_argument('--strict', action='store_true', help='Treat warnings as failures')
+    build_parser = commands.add_parser('build', help='Rebuild the derived SQLite index')
+    build_parser.add_argument('--root', type=Path, default=Path.cwd())
+    build_parser.add_argument('--out', type=Path)
+    export_parser = commands.add_parser('export', help='Export a GitHub-compatible Mermaid graph')
+    export_parser.add_argument('--root', type=Path, default=Path.cwd())
+    export_parser.add_argument('--out', type=Path)
+    export_parser.add_argument('--mermaid', action='store_true', required=True)
+    filters = export_parser.add_mutually_exclusive_group()
+    filters.add_argument('--requirement')
+    filters.add_argument('--module')
     args = parser.parse_args(argv)
     try:
         model = load_model(args.root)
         issues = check(model)
         for issue in issues:
             print(issue, file=sys.stderr)
-        if any(issue.level == 'error' for issue in issues) or (args.strict and issues):
+        if any(issue.level == 'error' for issue in issues) or (getattr(args, 'strict', False) and issues):
             return 1
-        print('PRD Twin: check passed')
+        if args.command == 'export':
+            content = render_mermaid(model, args.requirement, args.module)
+            if args.out:
+                args.out.parent.mkdir(parents=True, exist_ok=True)
+                args.out.write_text(content, encoding='utf-8')
+            else:
+                print(content, end='')
+        elif args.command == 'build':
+            print(build(model, args.out))
+        else:
+            print('PRD Twin: check passed')
         return 0
     except ManifestError as error:
         for issue in error.issues:
             print(issue, file=sys.stderr)
         return 1
-    except (OSError, UnicodeError) as error:
+    except (OSError, UnicodeError, sqlite3.Error, ValueError) as error:
         print(f'{args.root}: error: {error}', file=sys.stderr)
         return 2
 
