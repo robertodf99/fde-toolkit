@@ -11,14 +11,14 @@ requirements:
     module: M1
     title: Accept orders
     description: Accept an order, queue it for enrichment and record a confirmation.
-    realized_by: [api.confirmation, api.order-service, api.orders, data.jobs]
+    realized_by: [api.confirmation, api.order-service, api.orders, data.jobs, data.orders]
   - id: UC06
     module: M2
     title: Enrich orders
     description: Classify queued orders with the model prompt and save the result.
-    realized_by: [external.model, worker.classify, worker.enrichment, worker.jobs]
+    realized_by: [data.jobs, data.orders, external.model, worker.classify, worker.enrichment, worker.jobs]
   - id: M3.R1
     module: M3
     title: Audit accepted orders
     description: Record an audit event when an order is accepted.
-    realized_by: [api.audit]
+    realized_by: [api.audit, data.orders]

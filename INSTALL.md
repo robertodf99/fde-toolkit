@@ -165,7 +165,9 @@ in every command below; never use `/tmp` or a worktree for methodology symlinks.
    Links go to `~/.claude/skills/prd-twin-{index,update}` and
    `~/.codex/skills/prd-twin-{index,update}`; use `--only claude|codex` to select one.
    Existing non-owned destinations cause refusal before changes; no user files
-   are replaced, so no backup restoration is needed. Keep this stable checkout
+   are replaced, so no backup restoration is needed. Symlinked `~/.claude`,
+   `~/.codex` or their `skills/` directories are also refused; configuration
+   parents must be real directories. Keep this stable checkout
    until uninstall. Restart the runtime to discover the skills, then ask it to
    use `prd-twin-index` in a clean target repo. For feature PRs with a graph, use
    `prd-twin-update` with the affected requirement IDs. If the CLI is absent, the

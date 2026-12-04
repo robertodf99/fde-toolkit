@@ -29,7 +29,7 @@
 
 --- a/db/schema.sql
 +++ b/db/schema.sql
-@@ -2,3 +2,4 @@
+@@ -3,3 +3,4 @@
  CREATE TABLE orders (id TEXT PRIMARY KEY, classification TEXT);
  CREATE TABLE jobs (order_id TEXT, claimed_at TEXT, acknowledged_at TEXT);
  CREATE TABLE audit (order_id TEXT);

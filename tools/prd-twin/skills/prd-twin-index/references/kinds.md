@@ -21,7 +21,7 @@ within each core group. Keep these names unchanged across repositories.
 | `database` | DataStore | Other logical database/storage instance |
 | `table_queue` | Queue | Database table used for enqueue/claim/ack |
 | `topic` | Queue | Publish/subscribe topic |
-| `command_bus` | Queue | Command dispatcher with producer/handler evidence |
+| `command_bus` | Queue | Command bus with asynchronous delivery and producer/consumer evidence |
 | `queue` | Queue | Other queue or bus |
 | `llm` | External | Third-party language model service |
 | `external` | External | Other third-party system |
@@ -32,6 +32,12 @@ service, event-driven workers, CQRS, scripts, serverless, or a mixture. A framew
 dependency does not establish a style. Describe the evidence that supports it.
 New concrete kinds need a reason no catalog kind fits, and must map to one of the
 seven architecture core kinds. Keep the closed core and schemas unchanged.
+
+A command bus maps to Queue only when evidence shows asynchronous delivery
+(for example a broker, buffer or persisted pending commands). An in-process
+mediator that synchronously dispatches to handlers is modeled as `calls` between
+the caller and handler; it does not create a Queue node just because it is named
+Bus or Mediator.
 
 Relations use their core names one-to-one: `calls`, `enqueues`, `consumes`,
 `reads`, `writes`, `runs_in`, `triggers`, `transitions`, `realized_by`, `part_of`.

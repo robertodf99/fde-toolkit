@@ -62,8 +62,13 @@ and initially empty `realized_by`. Report assigned IDs with source section ancho
 
 ## 3. Profile
 
-Copy the [profile template](references/profile.yaml), set `name` to the repository
-directory's kebab-case name, and retain its catalog mappings. Select concrete
+Copy the [profile template](references/profile.yaml). Derive `name` from the local
+origin URL (`git remote get-url origin`): strip trailing `/`, take its basename
+(the last `/` segment, or the part after `:` in SCP-style `host:repo` URLs),
+remove a trailing `.git`, then normalize to
+kebab-case. Read the URL locally without fetching or printing credentials. If
+origin is absent or its basename is empty, use the repository directory's
+kebab-case name. Retain the template's catalog mappings. Select concrete
 kinds using [kinds.md](references/kinds.md) and observed evidence, not the framework
 name alone. Keep relation names identical to the core names. Add a concrete kind
 only when no catalog kind fits; map it to an existing core kind and report why.
@@ -83,8 +88,12 @@ repo-relative deployment descriptor path (without extension). If still ambiguous
 stop and report. One unit described in several files remains one Deployable;
 prefer the orchestrator's name over its Docker build directory.
 
-Node IDs are `<domain>.<kebab-slug>` from the declared resource name or module/file
-stem; use the deployable slug for its own node. Resolve same-domain collisions by
+Node IDs are `<domain>.<kebab-slug>`. Choose the first applicable name in this
+precedence: deployment/service name → declared database/table/topic/bucket name
+→ declared client/target-system name → module/file stem. Use evidence declarations,
+not comments or a guessed name stripped from a filename; normalize names with the
+same kebab-case rule above. Use the deployable slug for its own node.
+Resolve same-domain collisions by
 prefixing the resource slug with its normalized relative parent path. If still
 ambiguous, report rather than assign numeric suffixes. Keep IDs after renames in
 incremental work. Shared Component/Prompt nodes live with the alphabetically first
@@ -98,7 +107,7 @@ Apply this granularity:
 | Entrypoint | Router/controller module, consumer adapter or executable script; never a route or function |
 | Component | Service module called by an entrypoint; exclude utilities, repositories, DTOs and individual methods |
 | DataStore | Logical database or bucket; separate tables only when explicitly named by a PRD |
-| Queue | Queue, topic, bus or table used as a queue (classify table queues here) |
+| Queue | Queue, topic, asynchronous bus or table used as a queue (classify table queues here) |
 | External | Third-party system, regardless of number of API operations |
 | Prompt | Versioned prompt file |
 
@@ -118,9 +127,13 @@ processed in bounded sections without skipping PRDs or duplicating shared nodes.
 
 ## 5. Realization
 
-For every requirement, fill `realized_by` with the smallest set of architecture
-nodes directly supported by the requirement and code, sorted by ID. Include
-multiple domains when necessary. Do not assign arbitrary nodes to silence a
+For every requirement, fill `realized_by` with directly realizing Entrypoint,
+Component, Prompt and External nodes supported by the requirement and code.
+Also include Queue/DataStore nodes that the requirement names or that its
+realizing components write (including enqueue/claim/ack). Exclude unmentioned
+read-only stores and never include Deployable nodes; deployment boundaries provide
+context through `runs_in`. Sort the resulting IDs, including multiple domains
+when necessary. Do not assign arbitrary nodes to silence a
 coverage warning. Missing implementation stays an explicit gap with an empty
 list; disconnected evidence stays visible as a diagnostic.
 
