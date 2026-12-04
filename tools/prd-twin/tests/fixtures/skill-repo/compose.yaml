@@ -1,0 +1,7 @@
+services:
+  api:
+    build: apps/api
+    command: python orders.py
+  worker:
+    build: apps/worker
+    command: python jobs.py

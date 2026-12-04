@@ -1,0 +1,4 @@
+interface:
+  display_name: "Update PRD Twin"
+  short_description: "Keep the graph aligned with a feature PR"
+  default_prompt: "Use $prd-twin-update to update this repository's graph for the feature diff and affected requirement IDs."

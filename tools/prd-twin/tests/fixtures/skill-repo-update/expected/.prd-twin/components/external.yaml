@@ -1,0 +1,9 @@
+version: 1
+domain: external
+nodes:
+  - id: external.model
+    kind: llm
+    name: model
+    description: Classify order content using an external language model.
+    paths: [apps/worker/model_client.py]
+relations: []

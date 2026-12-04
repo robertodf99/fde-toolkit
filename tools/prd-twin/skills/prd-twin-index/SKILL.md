@@ -1,0 +1,138 @@
+---
+name: prd-twin-index
+description: Use when bootstrapping a repository's PRD Twin graph from all PRDs and architecture evidence, including a large monorepo without an existing .prd-twin manifest.
+---
+
+# Bootstrap PRD Twin
+
+Produce a reviewable `.prd-twin/` from repository evidence. Apply the same rules
+across domains and languages. The CLI validates YAML; the agent discovers and
+interprets evidence. Read [evidence.md](references/evidence.md),
+[kinds.md](references/kinds.md), and the [profile template](references/profile.yaml)
+before writing. The [manifest reference](../../README.md#manifest) defines fields.
+
+## 0. Preflight
+
+Read the repository's instructions. Resolve its root with `git rev-parse
+--show-toplevel`. If `.prd-twin` already exists, stop and use `prd-twin-update`;
+never bootstrap over it. Require a clean `git status --porcelain` before starting;
+report dirty paths and stop. Read the whole repository, not just the current app.
+Do not install software, read secrets or runtime data, or modify application code.
+
+Use `prd-twin` on PATH. If absent, resolve this skill directory's symlink to its
+physical source, then use `uv run --project <physical-skill-directory>/../..
+--locked prd-twin`. This is the toolkit checkout, not the target repo. If neither
+CLI nor uv is available, report the prerequisite and stop. Always pass `--root
+<repository-root>` to commands. Do not silently run an unlocked dependency install.
+
+## 1. Inventory
+
+Run the fixed tracked-file inventory in [evidence.md](references/evidence.md).
+List every PRD/spec path and every deploy unit, entrypoint, data store, queue,
+external system and prompt with a concrete evidence path. Read all PRDs, including
+linked tracked documents outside conventional folders. Process paths in bytewise
+order (`LC_ALL=C`). Exclude generated, vendored and credential files as specified
+in the reference. Report inaccessible or ambiguous evidence as a gap. If no PRD
+or no identifiable deploy unit exists, stop with the missing inputs; invent none.
+
+## 2. Requirements
+
+Write `requirements.yaml` with `version: 1`, `documents`, `modules`, `requirements`.
+Walk documents by sorted repo-relative path, sections and requirements in source
+order. Preserve valid explicit document/module/requirement IDs verbatim (for
+example `F1`, `F12`, `UC06`). For missing IDs:
+
+- Documents: `PRD-1`, `PRD-2`, … by sorted path.
+- Modules: `M1`, `M2`, … globally by document then top-level content section
+  (Markdown `##`; the document title is not a section). Use one module named after
+  the document if it has no content sections.
+- Requirements: `<module-id>.R1`, `<module-id>.R2`, … within each module.
+
+Reserve all explicit IDs before allocating new IDs, skipping reserved numbers.
+IDs are globally unique across documents, modules, requirements and architecture
+nodes. Explicit document IDs must be unique; otherwise stop and report. If
+explicit module/requirement IDs collide between documents, prefix each colliding
+ID with its document ID plus `.`; update references and report the mapping. If
+the resulting IDs still collide, IDs collide within a document, or any explicit
+ID violates `[A-Za-z0-9][A-Za-z0-9_.-]*`, stop and report the ambiguity instead of
+guessing. Do not renumber established IDs on later runs.
+Capture independently testable requirements, not every explanatory sentence.
+Keep the source meaning, a short title, a one-sentence description, document path,
+and initially empty `realized_by`. Report assigned IDs with source section anchors.
+
+## 3. Profile
+
+Copy the [profile template](references/profile.yaml), set `name` to the repository
+directory's kebab-case name, and retain its catalog mappings. Select concrete
+kinds using [kinds.md](references/kinds.md) and observed evidence, not the framework
+name alone. Keep relation names identical to the core names. Add a concrete kind
+only when no catalog kind fits; map it to an existing core kind and report why.
+Never add a core kind, schema field, or relation kind to make validation pass.
+
+## 4. Architecture, domain by domain
+
+Use `components/data.yaml` for DataStore and Queue nodes, `external.yaml` for
+External nodes, and one `<deployable-slug>.yaml` per deployment unit for its
+Deployable, Entrypoint, Component and Prompt nodes. Omit empty domains.
+
+Derive deployable slugs from deployment service/job names; if absent, use the
+repo-relative directory containing the runtime start command. Lowercase ASCII,
+replace runs of non-alphanumerics with `-`, trim `-`. For duplicate slugs or
+reserved `data`/`external`, prefix the slug with the similarly normalized
+repo-relative deployment descriptor path (without extension). If still ambiguous,
+stop and report. One unit described in several files remains one Deployable;
+prefer the orchestrator's name over its Docker build directory.
+
+Node IDs are `<domain>.<kebab-slug>` from the declared resource name or module/file
+stem; use the deployable slug for its own node. Resolve same-domain collisions by
+prefixing the resource slug with its normalized relative parent path. If still
+ambiguous, report rather than assign numeric suffixes. Keep IDs after renames in
+incremental work. Shared Component/Prompt nodes live with the alphabetically first
+consuming deployable; reference that one node from other domains.
+
+Apply this granularity:
+
+| Core kind | One node per |
+| --- | --- |
+| Deployable | Independently deployed service, worker, function bundle or scheduled job |
+| Entrypoint | Router/controller module, consumer adapter or executable script; never a route or function |
+| Component | Service module called by an entrypoint; exclude utilities, repositories, DTOs and individual methods |
+| DataStore | Logical database or bucket; separate tables only when explicitly named by a PRD |
+| Queue | Queue, topic, bus or table used as a queue (classify table queues here) |
+| External | Third-party system, regardless of number of API operations |
+| Prompt | Versioned prompt file |
+
+Use `version: 1`, `domain`, `nodes`, `relations` in each file. Every node has a
+short name, one-sentence description and the narrowest existing repo-relative
+`paths` that support its architectural role. Connect observed interactions only;
+`runs_in` goes from Entrypoint/Component to its Deployable. Store each relation in
+the source node's file; sort by `(from, kind, to)` and deduplicate. Do not repeat
+derived `realized_by` or `part_of` relations in component files.
+
+Write data, then external, then deployment domains alphabetically; sort nodes by
+ID. Run `prd-twin check --root <repository-root>` after each file. During this
+staged pass, record forward references and empty-realization warnings until their
+owning domain is written. Fix schema/path mistakes immediately. Keep a domain
+inventory and an ID ledger in the working context so a large monorepo can be
+processed in bounded sections without skipping PRDs or duplicating shared nodes.
+
+## 5. Realization
+
+For every requirement, fill `realized_by` with the smallest set of architecture
+nodes directly supported by the requirement and code, sorted by ID. Include
+multiple domains when necessary. Do not assign arbitrary nodes to silence a
+coverage warning. Missing implementation stays an explicit gap with an empty
+list; disconnected evidence stays visible as a diagnostic.
+
+## 6. Validate and deliver
+
+Run `prd-twin check --root <repository-root> --strict`. Correct evidenced manifest
+mistakes and repeat, at most five repair rounds. If warnings/errors remain, stop
+and report each unresolved diagnostic, assumption and missing input; strict
+failure is an incomplete graph. Do not weaken the gate or fabricate evidence.
+After strict success run `prd-twin view --root <repository-root>` and report the
+HTML path. Generated `.prd-twin/build/` is ignored, never committed as source.
+
+Deliver: PRDs/domains covered; assigned or disambiguated IDs and source sections;
+profile choices and any added concrete kinds; gaps and assumptions with evidence;
+changed YAML paths; exact validation result and HTML path. Show the diff for review.

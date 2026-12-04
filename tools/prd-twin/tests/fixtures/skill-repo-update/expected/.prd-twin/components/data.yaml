@@ -1,0 +1,14 @@
+version: 1
+domain: data
+nodes:
+  - id: data.jobs
+    kind: table_queue
+    name: jobs
+    description: Retain order IDs until consumers acknowledge enrichment.
+    paths: [db/schema.sql, apps/worker/jobs.py]
+  - id: data.orders
+    kind: database
+    name: orders
+    description: Store orders and their audit records.
+    paths: [db/schema.sql]
+relations: []
