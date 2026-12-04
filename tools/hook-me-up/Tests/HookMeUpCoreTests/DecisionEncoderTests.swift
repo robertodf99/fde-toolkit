@@ -51,7 +51,7 @@ private func collect(_ value: JSONValue, destinations: inout [String], types: in
 
 private let allDecisions: [UserDecision] = [
     .approve, .approveForSession, .deny, .answer([q1: "Blue"]), .approvePlan,
-    .requestChanges("Add a test step."), .openInTerminal,
+    .requestChanges("Add a test step."), .openInTerminal, .partialAnswers([q1: ["Blue"]]),
 ]
 
 @Suite struct DecisionEncoderTests {
@@ -74,6 +74,57 @@ private let allDecisions: [UserDecision] = [
     @Test func openInTerminalProducesNil() throws {
         for input in [try bashInput(), try parse(askUserQuestionInput), try parse(exitPlanModeInput)] {
             #expect(DecisionEncoder.output(for: .openInTerminal, input: input) == nil)
+        }
+    }
+
+    @Test func partialAnswersDenyWithRecordedSelectionsAndRemainingQuestions() throws {
+        let input = try parse(askUserQuestionInput)
+        let json = try #require(try outputJSON(.partialAnswers([q1: ["Blue", "Other: \"teal\"\nplease"]]), input))
+        #expect(json["hookSpecificOutput"]?["hookEventName"] == "PermissionRequest")
+        let decision = try #require(json["hookSpecificOutput"]?["decision"])
+        #expect(decision["behavior"] == "deny")
+        #expect(decision["updatedInput"] == nil)
+        #expect(decision["updatedPermissions"] == nil)
+        let message = try #require(decision["message"]?.stringValue)
+        #expect(message.contains("\(q1) -> Blue, Other: \"teal\"\nplease"))
+        #expect(message.contains(q2))
+        #expect(message.contains("only the remaining questions"))
+        #expect(message.contains("terminal"))
+        let remaining = try #require(
+            message.components(separatedBy: "Ask only the remaining questions again in the terminal:\n").last)
+        #expect(remaining.contains(q2))
+        #expect(!remaining.contains(q1))
+    }
+
+    @Test func partialAnswersIgnoreUnknownQuestionsAndBlankSelections() throws {
+        let input = try parse(askUserQuestionInput)
+        let json = try #require(
+            try outputJSON(.partialAnswers([q2: ["", "Green", "  "], "Injected?": ["secret"]]), input))
+        let message = try #require(json["hookSpecificOutput"]?["decision"]?["message"]?.stringValue)
+        #expect(message.contains("\(q2) -> Green"))
+        #expect(message.contains(q1))
+        #expect(!message.contains("Injected?"))
+        #expect(!message.contains("secret"))
+        for answers: [String: [String]] in [[:], ["Injected?": ["x"]], [q1: ["  \n", ""]], [q1: []]] {
+            #expect(DecisionEncoder.output(for: .partialAnswers(answers), input: input) == nil)
+        }
+    }
+
+    @Test func partialAnswersRequireUniqueReadableQuestionsAndSomeRemaining() throws {
+        for questions in [
+            #"[]"#, #"[{"question":"Q?"},{"question":"Q?"}]"#,
+            #"[{"question":"Q?"},{}]"#, #"[{"question":"Q?"},{"question":""}]"#,
+            #"[{"question":"Q?"}]"#,
+        ] {
+            let input = try parse(
+                """
+                {"session_id":"s","cwd":"/tmp","hook_event_name":"PermissionRequest","tool_name":"AskUserQuestion",
+                 "tool_input":{"questions":\(questions)}}
+                """)
+            #expect(DecisionEncoder.output(for: .partialAnswers(["Q?": ["A"]]), input: input) == nil)
+        }
+        for input in [try bashInput(), try parse(exitPlanModeInput)] {
+            #expect(DecisionEncoder.output(for: .partialAnswers([q1: ["Blue"]]), input: input) == nil)
         }
     }
 
@@ -372,6 +423,7 @@ private let allDecisions: [UserDecision] = [
         let decisions: [UserDecision] =
             allDecisions + [
                 .answer([q1: "line\nbreak", q2: "Blue"]),
+                .partialAnswers([q1: ["line\nbreak", "\"quoted\""]]),
                 .requestChanges("First line\nSecond \"line\""),
             ]
         var produced = 0

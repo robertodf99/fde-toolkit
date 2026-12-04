@@ -156,9 +156,10 @@ stays outside quiet mode and delivers the final summary once the whole task is d
   terminal if it has it). The editor keeps its list of windows up to date with a delay,
   so right after you close windows a click may just bring the editor to the front. Zed and
   other apps come to the front.
-  The click hands the request to Claude Code's terminal dialog: nothing is
-  approved or answered from it. In a multi-question flow, the answers given so far are
-  dropped and the terminal asks all the questions again.
+  The click hands the request to Claude Code's terminal dialog when no answers have
+  been recorded. Partway through several questions, it instead ends the tool call with
+  a deny message giving Claude the answers so far and asking it to re-ask only the
+  remaining questions in the terminal.
 - macOS shows the **first action as a button** and the others under **Options** when
   you hover the notification, so the most likely answer comes first.
 - Several questions arrive one at a time; Claude gets all the answers after the last.

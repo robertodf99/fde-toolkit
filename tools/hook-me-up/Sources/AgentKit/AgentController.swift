@@ -425,6 +425,7 @@ public final class AgentController: ObservableObject {
         case .approveForSession: "approveForSession"
         case .deny: "deny"
         case .answer: "answer"
+        case .partialAnswers: "partialAnswers"
         case .approvePlan: "approvePlan"
         case .requestChanges: "requestChanges"
         case .openInTerminal: "openInTerminal"
