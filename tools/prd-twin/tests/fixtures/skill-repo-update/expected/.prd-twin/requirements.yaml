@@ -1,0 +1,24 @@
+version: 1
+documents:
+  - {id: PRD-1, title: Orders PRD, path: docs/01-orders.md}
+  - {id: PRD-2, title: Audit specification, path: docs/02-audit.md}
+modules:
+  - {id: M1, name: Order intake, document: PRD-1}
+  - {id: M2, name: Enrichment, document: PRD-1}
+  - {id: M3, name: Audit, document: PRD-2}
+requirements:
+  - id: F1
+    module: M1
+    title: Accept orders
+    description: Accept an order, queue it for enrichment and record a confirmation.
+    realized_by: [api.confirmation, api.order-service, api.orders, data.jobs]
+  - id: UC06
+    module: M2
+    title: Enrich orders
+    description: Classify queued orders with the model prompt and save the result.
+    realized_by: [external.model, worker.classify, worker.enrichment, worker.jobs]
+  - id: M3.R1
+    module: M3
+    title: Audit accepted orders
+    description: Record an audit event when an order is accepted.
+    realized_by: [api.audit]

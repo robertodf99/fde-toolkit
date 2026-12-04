@@ -1,0 +1,35 @@
+version: 1
+name: repository-slug
+node_kinds:
+  scheduled_job: {core: Deployable}
+  function_app: {core: Deployable}
+  worker: {core: Deployable}
+  service: {core: Deployable}
+  router: {core: Entrypoint}
+  consumer: {core: Entrypoint}
+  script: {core: Entrypoint}
+  entrypoint: {core: Entrypoint}
+  command_handler: {core: Component}
+  query_handler: {core: Component}
+  component: {core: Component}
+  bucket: {core: DataStore}
+  table: {core: DataStore}
+  database: {core: DataStore}
+  table_queue: {core: Queue}
+  topic: {core: Queue}
+  command_bus: {core: Queue}
+  queue: {core: Queue}
+  llm: {core: External}
+  external: {core: External}
+  prompt: {core: Prompt}
+relation_kinds:
+  calls: {core: calls}
+  enqueues: {core: enqueues}
+  consumes: {core: consumes}
+  reads: {core: reads}
+  writes: {core: writes}
+  runs_in: {core: runs_in}
+  triggers: {core: triggers}
+  transitions: {core: transitions}
+  realized_by: {core: realized_by}
+  part_of: {core: part_of}

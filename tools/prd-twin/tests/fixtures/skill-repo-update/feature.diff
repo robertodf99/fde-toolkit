@@ -1,0 +1,36 @@
+--- /dev/null
++++ b/apps/api/confirmation.py
+@@ -0,0 +1,3 @@
++# Synthetic service called by the order router.
++def record(payload):
++    database.insert("confirmations", {"order_id": payload["id"]})
+--- a/apps/api/orders.py
++++ b/apps/api/orders.py
+@@ -1,7 +1,8 @@
+ # Synthetic router module; no runtime or credentials required.
+-from . import audit, order_service
++from . import audit, confirmation, order_service
+
+
+ def post_order(payload):
+     order_service.create(payload)
+     audit.record(payload)
++    confirmation.record(payload)
+--- a/docs/01-orders.md
++++ b/docs/01-orders.md
+@@ -2,7 +2,7 @@
+
+ ## Order intake
+
+-F1: Accept an order and queue it for enrichment.
++F1: Accept an order, queue it for enrichment and record a confirmation.
+
+ ## Enrichment
+
+--- a/db/schema.sql
++++ b/db/schema.sql
+@@ -2,3 +2,4 @@
+ CREATE TABLE orders (id TEXT PRIMARY KEY, classification TEXT);
+ CREATE TABLE jobs (order_id TEXT, claimed_at TEXT, acknowledged_at TEXT);
+ CREATE TABLE audit (order_id TEXT);
++CREATE TABLE confirmations (order_id TEXT);
