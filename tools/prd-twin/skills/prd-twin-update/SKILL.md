@@ -78,9 +78,11 @@ run the strict gate, and report a no-op with the inspected diff/IDs.
 ## 3. Edit only owning files
 
 Use textual patches. Preserve unrelated bytes, comments, key order and line
-endings. Append new nodes to the owning domain; create a domain only for a new
-owner. Keep relation records with their source node and avoid duplicates. Remove
-a node only when its architectural role is gone, not merely because one path was
+endings. Insert new nodes by ID and new relations by `(from, kind, to)` at their
+sorted positions, using the same order as bootstrap. Create a domain only for a
+new owner. Keep relation records with their source node and avoid duplicates;
+preserve existing records rather than reserializing or sorting unrelated content.
+Remove a node only when its architectural role is gone, not merely because one path was
 deleted; update every affected incoming relation and requirement reference. If a
 node moves domains, keep its stable ID and report that historical prefix.
 If removal affects requirement IDs outside the supplied set, report those IDs
@@ -89,6 +91,9 @@ as a scope decision and stop before editing; do not leave dangling references.
 Edit `requirements.yaml` only for the supplied IDs and explicit PRD changes;
 preserve other requirements. For new requirements follow the bootstrap skill's
 [ID allocation rules](../prd-twin-index/SKILL.md#2-requirements); never renumber.
+Apply the bootstrap skill's [realization rules](../prd-twin-index/SKILL.md#5-realization):
+link directly realizing Entrypoint/Component/Prompt/External nodes and named or
+written Queue/DataStore nodes, never Deployable nodes.
 Add/remove `realized_by` links based on evidence; leave missing implementation as
 a reported gap. Do not introduce fake links to pass strict checks. Keep derived
 `realized_by`/`part_of` out of component relations. Do not clean up unrelated YAML.

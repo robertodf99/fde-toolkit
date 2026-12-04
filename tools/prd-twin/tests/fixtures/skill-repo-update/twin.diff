@@ -1,24 +1,30 @@
 --- a/.prd-twin/components/api.yaml
 +++ b/.prd-twin/components/api.yaml
-@@ -21,6 +21,11 @@
-     name: orders
-     description: Accept orders through the order router.
-     paths: [apps/api/orders.py]
+@@ -11,6 +11,11 @@
+     name: audit
+     description: Record accepted-order audit events.
+     paths: [apps/api/audit.py]
 +  - id: api.confirmation
 +    kind: component
 +    name: confirmation
 +    description: Record confirmations for accepted orders.
 +    paths: [apps/api/confirmation.py]
+   - id: api.order-service
+     kind: component
+     name: order_service
+@@ -24,9 +29,12 @@
  relations:
    - {from: api.audit, to: api.api, kind: runs_in}
    - {from: api.audit, to: data.orders, kind: writes}
-@@ -30,3 +35,6 @@
-   - {from: api.orders, to: api.audit, kind: calls}
-   - {from: api.orders, to: api.order-service, kind: calls}
-   - {from: api.orders, to: api.api, kind: runs_in}
-+  - {from: api.orders, to: api.confirmation, kind: calls}
 +  - {from: api.confirmation, to: api.api, kind: runs_in}
 +  - {from: api.confirmation, to: data.orders, kind: writes}
+   - {from: api.order-service, to: data.jobs, kind: enqueues}
+   - {from: api.order-service, to: api.api, kind: runs_in}
+   - {from: api.order-service, to: data.orders, kind: writes}
+   - {from: api.orders, to: api.audit, kind: calls}
++  - {from: api.orders, to: api.confirmation, kind: calls}
+   - {from: api.orders, to: api.order-service, kind: calls}
+   - {from: api.orders, to: api.api, kind: runs_in}
 --- a/.prd-twin/requirements.yaml
 +++ b/.prd-twin/requirements.yaml
 @@ -10,8 +10,8 @@
@@ -26,9 +32,9 @@
      module: M1
      title: Accept orders
 -    description: Accept an order and queue it for enrichment.
--    realized_by: [api.order-service, api.orders, data.jobs]
+-    realized_by: [api.order-service, api.orders, data.jobs, data.orders]
 +    description: Accept an order, queue it for enrichment and record a confirmation.
-+    realized_by: [api.confirmation, api.order-service, api.orders, data.jobs]
++    realized_by: [api.confirmation, api.order-service, api.orders, data.jobs, data.orders]
    - id: UC06
      module: M2
      title: Enrich orders

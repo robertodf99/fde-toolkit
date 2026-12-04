@@ -97,6 +97,8 @@ bash /path/to/fde-toolkit/tools/prd-twin/install.sh --yes
 
 The installer links `skills/prd-twin-{index,update}` into both `~/.claude/skills/`
 and `~/.codex/skills/`. Add `--only claude` or `--only codex` for one runtime.
+The installer refuses symlinked `~/.claude`, `~/.codex` or their `skills/`
+directories; configuration parents must be real directories.
 Restart the runtime to discover skills. Links require the checkout to stay at
 that path; do not install from a disposable worktree. The installer does not
 install the CLI or dependencies. Without a CLI on PATH, skills use uv with the

@@ -52,9 +52,11 @@ class SkillPackagingTests(unittest.TestCase):
         fixture = yaml.safe_load((FIXTURES / 'skill-repo/.prd-twin/profile.yaml').read_text())
         self.assertEqual(profile['node_kinds'], fixture['node_kinds'])
         self.assertEqual(profile['relation_kinds'], fixture['relation_kinds'])
-        catalog = template.with_name('kinds.md').read_text()
-        for name in profile['node_kinds']:
-            self.assertIn('`' + name + '`', catalog)
+        rows = re.findall(r'^\|\s*`([^`]+)`\s*\|\s*([^|]+?)\s*\|',
+                          template.with_name('kinds.md').read_text(), re.MULTILINE)
+        catalog = dict(rows)
+        self.assertEqual(len(rows), len(catalog), 'Duplicate catalog names')
+        self.assertEqual(catalog, {name: mapping['core'] for name, mapping in profile['node_kinds'].items()})
         for name, mapping in profile['relation_kinds'].items():
             self.assertEqual(name, mapping['core'])
 
@@ -76,6 +78,26 @@ class SkillFixtureTests(unittest.TestCase):
             self.assertIn('{"orders"}:::Entrypoint', self.cli(root, 'export', '--mermaid', '--requirement', 'F1'))
             output = Path(self.cli(root, 'view').strip())
             self.assertTrue(output.is_file())
+
+    def test_bootstrap_realizations_include_written_stores_and_exclude_deployables(self):
+        root = FIXTURES / 'skill-repo/.prd-twin'
+        requirements = yaml.safe_load((root / 'requirements.yaml').read_text())
+        self.assertEqual({r['id']: r['realized_by'] for r in requirements['requirements']}, {
+            'F1': ['api.order-service', 'api.orders', 'data.jobs', 'data.orders'],
+            'UC06': ['data.jobs', 'data.orders', 'external.model', 'worker.classify',
+                     'worker.enrichment', 'worker.jobs'],
+            'M3.R1': ['api.audit', 'data.orders'],
+        })
+
+    def test_incremental_nodes_and_relations_use_bootstrap_order(self):
+        root = FIXTURES / 'skill-repo-update/expected/.prd-twin/components'
+        for path in root.glob('*.yaml'):
+            with self.subTest(path=path.name):
+                domain = yaml.safe_load(path.read_text())
+                ids = [node['id'] for node in domain['nodes']]
+                self.assertEqual(ids, sorted(ids))
+                relations = [(r['from'], r['kind'], r['to']) for r in domain['relations']]
+                self.assertEqual(relations, sorted(relations))
 
     def test_incremental_example_patch_preserves_unrelated_files(self):
         source = FIXTURES / 'skill-repo'
