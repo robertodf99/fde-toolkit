@@ -11,8 +11,10 @@ $(HOOK_ME_UP_TARGETS):
 guides:
 	python3 scripts/guide-video/render.py --recordings "$(RECORDINGS)" $(wildcard tools/*/docs/guides/*.json methodology/*/docs/guides/*.json)
 
-.PHONY: prd-twin-test prd-twin-check
+.PHONY: prd-twin-test prd-twin-test-install prd-twin-check
 prd-twin-test:
 	$(MAKE) -C tools/prd-twin test
+prd-twin-test-install:
+	$(MAKE) -C tools/prd-twin test-install
 prd-twin-check:
 	$(MAKE) -C tools/prd-twin check-example

@@ -3,8 +3,8 @@
 Map PRD requirements and modules to an architecture graph: APIs, deployables,
 workers, queues, data stores, external services and prompts. Version the YAML
 specification with the repository; rebuild the SQLite index and views whenever
-needed. Evidence paths are optional. PRD Twin does not inspect application logic
-or discover architecture from code.
+needed. Evidence paths are optional in the manifest format. The CLI validates
+YAML; the included agent skills discover architecture and maintain evidence links.
 
 ## Run
 
@@ -37,6 +37,14 @@ manifest vocabulary. SQLite and the CLI use the Python standard library; the mai
 `unittest`.
 To remove a pip installation: `python3 -m pip uninstall prd-twin`. With uv, the
 local `.venv/` and generated `.prd-twin/build/` can simply be deleted.
+
+For a CLI on PATH from a stable toolkit checkout, after installation approval:
+
+```sh
+uv tool install --from /path/to/fde-toolkit/tools/prd-twin prd-twin
+```
+
+Remove it with `uv tool uninstall prd-twin`. This is separate from skill links.
 
 ## View levels
 
@@ -81,6 +89,60 @@ view still includes the whole graph. Expansion and filtering happen before
 Overview lifting and aggregation. Use `export --mermaid --overview`, optionally
 with `--requirement` or `--module`, for the same Overview projection.
 
+## Agent skills
+
+Two repo-agnostic skills support both Claude Code and Codex:
+
+- [prd-twin-index](skills/prd-twin-index/SKILL.md) reads all PRDs and architecture
+  evidence, assigns stable IDs where absent, maps concrete kinds to the closed
+  core, and writes the graph domain by domain. It checks strictly before viewing.
+- [prd-twin-update](skills/prd-twin-update/SKILL.md) reviews a feature PR's diff
+  and requirement IDs, patches only affected YAML, validates, and suggests a
+  Mermaid excerpt and [CI gate](skills/prd-twin-update/references/ci.md).
+
+From a **stable clone**, preview installation; after approval repeat with `--yes`:
+
+```sh
+bash /path/to/fde-toolkit/tools/prd-twin/install.sh
+bash /path/to/fde-toolkit/tools/prd-twin/install.sh --yes
+```
+
+The installer links `skills/prd-twin-{index,update}` into both `~/.claude/skills/`
+and `~/.codex/skills/`. Add `--only claude` or `--only codex` for one runtime.
+Restart the runtime to discover skills. Links require the checkout to stay at
+that path; do not install from a disposable worktree. The installer does not
+install the CLI or dependencies. Without a CLI on PATH, skills use uv with the
+physical checkout's locked project, resolving installed skill symlinks first.
+
+Example requests in the target repo:
+
+```text
+Use prd-twin-index to map all PRDs and the whole repository's architecture.
+Use prd-twin-update for this feature PR against origin/main, requirement F1.
+```
+
+Bootstrap requires a clean repo and no `.prd-twin/`; it preserves existing IDs
+such as `F1` and `UC06`, reports generated IDs, and never fabricates links to
+silence validation. The fixed [inventory](skills/prd-twin-index/references/evidence.md),
+[catalog](skills/prd-twin-index/references/kinds.md), deployable-based domains and
+architecture-level granularity make runs comparable. Interpretation still needs
+review; a strict pass proves manifest consistency, not requirement implementation.
+Missing PRDs, unsupported evidence or unresolved gaps are reported as incomplete.
+
+Update accepts an explicit base; otherwise it uses the local remote default
+branch's merge-base. Provide requirement IDs in the request. Purely internal
+changes can be a no-op; architecture changes and renames keep existing IDs and
+unrelated YAML bytes. The skills do not modify application code, install CI, or
+publish changes.
+
+Preview removal with `bash /path/to/fde-toolkit/tools/prd-twin/install.sh --uninstall`;
+after approval repeat with `--yes`. Only symlinks whose target exactly matches
+this checkout's source are owned. Any foreign file, directory or link causes
+refusal before changes, including during removal. Originals are never replaced,
+so removal needs no backups to restore. Other skills and configuration directories
+are retained. Keep the checkout until owned links are removed; report and resolve
+conflicts explicitly instead of deleting foreign content.
+
 ## Manifest
 
 The source of truth is `<repository>/.prd-twin/`:
@@ -95,6 +157,9 @@ build/                     Generated, ignored SQLite and HTML (never source)
 Every file has `version: 1`. IDs are globally unique across documents, modules,
 requirements and nodes, and match `[A-Za-z0-9][A-Za-z0-9_.-]*`. A dotted domain
 prefix (for example `ingestion.jobs`) is a convention, not a requirement.
+The bootstrap skill uses one domain per deployable slug, plus `data` and
+`external`, with IDs `<domain>.<kebab-slug>`. Existing manifests, including the
+invoice example, may use another valid convention; incremental updates preserve it.
 Unknown fields and duplicate YAML mapping keys are rejected. Schemas live in
 [src/prd_twin/schemas](src/prd_twin/schemas/).
 
@@ -214,14 +279,14 @@ inline JSON. No server, customer data or credentials are required.
 From the toolkit root:
 
 ```sh
-make prd-twin-test prd-twin-check
+make prd-twin-test prd-twin-test-install prd-twin-check
 make -C tools/prd-twin view-example export-example
 ```
 
 From this directory:
 
 ```sh
-make test check-example
+make test test-install check-example
 uv run --python 3.9 python -m unittest discover -s tests -v
 ```
 
@@ -250,12 +315,26 @@ levels and filters, and checks finite positions and non-overlapping Overview
 nodes. Playwright is a transient test dependency; no browser is installed by the
 script. `make clean` removes generated example outputs.
 
-[The module CI workflow](../../.github/workflows/prd-twin.yml) runs tests and
-example check/export/view smoke checks on Python 3.9 and 3.14. For a repository
+Skill packaging checks validate metadata, local reference links, catalog/schema
+agreement and privacy patterns. Set `PRD_TWIN_PRIVATE_TERMS` to a comma-separated
+list to additionally scan for private terms (keep that list outside the repo).
+Synthetic [bootstrap and update fixtures](tests/fixtures/README.md) exercise strict
+validation, view/export and an incremental patch that preserves unrelated YAML
+byte-for-byte. The installer suite uses a disposable HOME exclusively, including
+preview/conflict/removal tests and a checkout path containing spaces.
+
+These are deterministic fixture checks, not an LLM evaluation. An optional manual
+evaluation procedure is in the [fixture guide](tests/fixtures/README.md#manual-skill-evaluation).
+It is not run in CI and requires no customer repository or data.
+
+[The module CI workflow](../../.github/workflows/prd-twin.yml) runs tests,
+fake-HOME skill installation and example check/export/view smoke checks on
+Python 3.9 and 3.14. For a repository
 using this tool, the gate after checking out the toolkit is:
 
 ```sh
 uv run --project /path/to/fde-toolkit/tools/prd-twin --locked prd-twin check --root . --strict
 ```
 
-Bootstrap and incremental-update agent skills are a later module change.
+The update skill's [workflow snippet](skills/prd-twin-update/references/ci.md)
+pins the toolkit by reviewed commit SHA and covers PRs changing code or manifests.
