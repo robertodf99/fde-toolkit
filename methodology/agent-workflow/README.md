@@ -10,7 +10,7 @@ the five roles keep the same body in all three formats.
 
 Your session is the coordinator: it triages the request, then dispatches only the
 roles that level needs, one at a time, waiting for each result. Models shown are the
-Herdr defaults; native dispatch uses the ones in [roles.md](skills/agent-workflow/references/roles.md).
+Herdr defaults and can be changed; native defaults are in [roles.md](skills/agent-workflow/references/roles.md).
 
 ```mermaid
 flowchart TD
@@ -57,6 +57,49 @@ for open design or more than one task, respectively. Superpowers must be
 installed for the selected practices; this package does not vendor or copy it.
 The agent installs it as described in [INSTALL.md, step 2](../../INSTALL.md).
 
+## Choosing models
+
+Pick models per role and runtime in the optional private file
+`~/.config/agent-workflow/models.json`. Without it, these defaults stay in place:
+
+| Role | Claude (effort) | Codex (effort) | Herdr |
+|---|---|---|---|
+| planner | opus, high | gpt-6.1-sol, high | Claude opus |
+| implementer-simple | sonnet, high | gpt-6-luna, high | Codex gpt-6-luna, high |
+| implementer | opus, high | gpt-6.1-sol, high | Codex gpt-6.1-sol, high |
+| implementer-sensitive | opus, xhigh | gpt-6.1-sol, xhigh | Codex gpt-6.1-sol, xhigh |
+| reviewer | opus, high | gpt-6.1-sol, high | Claude opus |
+
+Start with [models.example.json](models.example.json), or use this example:
+
+```json
+{
+  "claude": {"implementer-simple": "haiku", "reviewer": {"model": "sonnet"}},
+  "codex": {"implementer": {"model": "gpt-6.1-sol", "effort": "xhigh"}},
+  "herdr": {
+    "implementer-simple": {"model": "gpt-6-luna", "effort": "medium"},
+    "reviewer": "sonnet"
+  }
+}
+```
+
+A value is a model string or an object with `model`, `effort`, or both.
+Claude roles (including Herdr planner/reviewer) accept only `model`.
+Codex roles accept `effort`: `minimal`, `low`, `medium`, `high` or `xhigh`.
+Values must be non-empty strings without whitespace or quotes. Unknown runtimes,
+roles or keys and invalid values stop installation before any files change.
+Check that your CLI supports the model you choose. The config key `herdr`
+corresponds to `--only hc`.
+
+Edit the private file, preview with `bash methodology/agent-workflow/install.sh`,
+then rerun `bash methodology/agent-workflow/install.sh --yes` to apply it.
+Overridden roles link to copies under `~/.local/share/agent-workflow/rendered/`;
+they refresh from the latest repo text only on reinstall. Other roles stay linked
+to the repo and follow `git pull` directly. Remove an override and reinstall to
+restore its repo link and remove its rendered copy. Uninstall removes rendered
+copies and restores originals using the existing manifest.
+Overrides apply only to script installs; plugin installs do not apply them.
+
 ## Quick start
 
 Follow [INSTALL.md](../../INSTALL.md) to set up the methodology, tools, dependencies,
@@ -67,8 +110,9 @@ Then, in any project, ask “use the Agent Workflow methodology” or invoke
 ## Local installation
 
 Requires Bash and Python 3.9+, available on macOS/Linux. For Herdr, Core 0.1.22
-(`hc`) and Desktop (`herdr-app`); Claude Code/Codex must support the models and flags
-listed in [roles.md](skills/agent-workflow/references/roles.md).
+(`hc`) and Desktop (`herdr-app`); Claude Code/Codex must support the flags in
+[roles.md](skills/agent-workflow/references/roles.md) and your models: the defaults
+there or your `models.json` choices.
 From a stable checkout, run:
 
 ```sh

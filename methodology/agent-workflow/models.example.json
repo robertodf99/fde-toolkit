@@ -1,0 +1,13 @@
+{
+  "claude": {
+    "implementer-simple": "haiku",
+    "reviewer": {"model": "sonnet"}
+  },
+  "codex": {
+    "implementer": {"model": "gpt-6.1-sol", "effort": "xhigh"}
+  },
+  "herdr": {
+    "implementer-simple": {"model": "gpt-6-luna", "effort": "medium"},
+    "reviewer": "sonnet"
+  }
+}

@@ -8,8 +8,10 @@ supports the requested model. Use the filename under `~/.claude/agents/`.
    Do not copy .env or inherit data from another environment.
 2. Prepare a self-contained brief: role, absolute path, applicable instructions,
    scope, base, criteria, approved plan, validation, limits and delivery.
-3. For planner/reviewer, make a fresh Agent call with the role's `subagent_type`
-   and an explicit `model` from roles.md. Do not fork or use an earlier session.
+3. For planner/reviewer, make a fresh Agent call with the role's `subagent_type`.
+   Read the model from the installed frontmatter (`~/.claude/agents/<role>.md`).
+   Pass `model` only for `sonnet`, `opus`, `haiku` or `fable`; otherwise omit it
+   so the installed agent definition applies. Do not fork or use an earlier session.
 4. Save the implementer's ID. Send feedback with SendMessage to the same ID;
    at most two rounds. A fresh reviewer for each stable SHA after repairs.
 5. At N1 the coordinator reads the diff and verifies, without a reviewer. N0 is inline.

@@ -2,9 +2,11 @@
 
 Dispatch and precedence: [SKILL.md](../SKILL.md#default-assignment).
 
-Models are dispatch preferences, not promises of cost or quality.
-Check the runtime catalogue and schema; record the requested and confirmed model
-separately. If a required capability is missing, report a blocker.
+The table lists defaults. Override them in `~/.config/agent-workflow/models.json`
+with `install.sh` ([Choosing models](../../../README.md#choosing-models)). Models are
+dispatch preferences, not promises of cost or quality. Check the runtime catalogue
+and schema; the coordinator reads installed role files and records requested and
+confirmed models separately. If a required capability is missing, report a blocker.
 Do not change global configuration to force it.
 
 | Role | Native Claude | Native Codex (effort) | Herdr (CLI, model) |
@@ -15,7 +17,7 @@ Do not change global configuration to force it.
 | implementer-sensitive | opus, xhigh | gpt-6.1-sol, xhigh | Codex gpt-6.1-sol, xhigh |
 | reviewer | opus, high | gpt-6.1-sol, high | Claude opus, dontAsk |
 
-Planner and reviewer use Opus in all Claude dispatches.
+Planner and reviewer default to Opus in all Claude dispatches.
 Public names use hyphens; Codex TOML files/names use
 `implementer_simple` and `implementer_sensitive` for local compatibility.
 All three formats keep the same body, checked by `tests/check-roles.sh`.

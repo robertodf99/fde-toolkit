@@ -6,6 +6,7 @@ python3 -B - "$root" <<'PY'
 import json
 import os
 import re
+import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -18,9 +19,9 @@ with tempfile.TemporaryDirectory(prefix="aw-test-") as temporary:
     home = Path(temporary) / "home with spaces"
     home.mkdir()
     env = dict(os.environ, HOME=str(home))
-    def run(*args, ok=True, extra_env=None):
+    def run(*args, ok=True, extra_env=None, source_root=None):
         global count
-        result = subprocess.run(["bash", str(root / "install.sh"), *args],
+        result = subprocess.run(["bash", str((source_root or root) / "install.sh"), *args],
                                 env=dict(env, **(extra_env or {})), text=True, capture_output=True)
         assert (result.returncode == 0) == ok, (args, result.stdout, result.stderr)
         assert "Traceback" not in result.stderr, result.stderr
@@ -327,7 +328,223 @@ Path.rename, Path.symlink_to = fail_rename, fail_symlink
                    for path in precedence_files), (result.stdout, result.stderr)
     state.write_text('{"version": 1, "entries": {"invalid": {"target": 123}}}')
     assert "manifest" in run("--yes", ok=False)
+    # Model configuration is private; all runtime/role combinations render only tokens.
+    home = Path(temporary) / "models home"
+    home.mkdir()
+    env = dict(os.environ, HOME=str(home))
+    state = home / ".local/share/agent-workflow/install-manifest.json"
+    rendered = state.parent / "rendered"
+    models = home / ".config/agent-workflow/models.json"
+    paths = role_paths(english_roles)
+    def source_for(runtime, path):
+        return root / {"claude": "agents", "codex": "codex/agents", "hc": "hc/templates"}[runtime] / path.name
+    def contents():
+        return [(str(p.relative_to(home)), "link", os.readlink(p)) if p.is_symlink()
+                else (str(p.relative_to(home)), "file", p.read_bytes()) if p.is_file()
+                else (str(p.relative_to(home)), "directory", None)
+                for p in sorted(home.rglob("*"))]
+    run("--yes")
+    assert all(os.readlink(p) == str(source_for(r, p)) for r, p in paths)
+    assert not rendered.exists(), "Defaults must keep direct source symlinks"
+    run("--yes", "--uninstall")
+    models.parent.mkdir(parents=True, exist_ok=True)
+    config = {
+        "claude": {role: "haiku" for role in english_roles},
+        "codex": {role: {"model": "synthetic-codex", "effort": "low"} for role in english_roles},
+        "herdr": {role: "sonnet" if role in ("planner", "reviewer")
+                  else {"model": "synthetic-herdr", "effort": "medium"} for role in english_roles},
+    }
+    models.write_text(json.dumps(config))
+    before = contents()
+    output = run()
+    assert contents() == before and not rendered.exists()
+    assert output.count("OVERRIDE ") == 15, output
+    assert "OVERRIDE claude implementer-simple: sonnet -> haiku" in output
+    output = run("--yes", "--only", "claude")
+    assert output.count("OVERRIDE ") == 5
+    assert not (rendered / "codex").exists() and not (rendered / "herdr").exists()
+    # Back up an original before installing an overridden role.
+    original = home / ".config/herdr-core/templates/aw-reviewer.md"
+    original.parent.mkdir(parents=True, exist_ok=True)
+    original.write_text("original reviewer")
+    run("--yes")
+    for runtime, path in paths:
+        source = source_for(runtime, path).read_text()
+        if runtime == "claude":
+            expected = re.sub(r"^model: .+$", "model: haiku", source, count=1, flags=re.M)
+        elif runtime == "codex":
+            expected = re.sub(r'^model = ".+"$', 'model = "synthetic-codex"', source, count=1, flags=re.M)
+            expected = re.sub(r'^model_reasoning_effort = ".+"$', 'model_reasoning_effort = "low"', expected, count=1, flags=re.M)
+        elif path.name in ("aw-planner.md", "aw-reviewer.md"):
+            expected = source.replace("--model opus", "--model sonnet", 1)
+        else:
+            expected = re.sub(r" -m [^ ]+", " -m synthetic-herdr", source, count=1)
+            expected = re.sub(r"model_reasoning_effort=[^ \n]+", "model_reasoning_effort=medium", expected, count=1)
+        target = rendered / ("herdr" if runtime == "hc" else runtime) / path.name
+        assert os.readlink(path) == str(target), path
+        assert path.read_text() == expected, path
+        assert json.loads(state.read_text())["entries"][str(path)]["target"] == str(target)
+    before = contents()
+    run("--yes")
+    assert contents() == before, "Reinstall must be idempotent"
+    # Re-render even when the link is already owned and points at the rendered path.
+    installed = home / ".claude/agents/planner.md"
+    installed.write_text("stale role text")
+    run("--yes")
+    assert installed.read_text() == (root / "agents/planner.md").read_text().replace("model: opus", "model: haiku", 1)
+    # Simulate git pull: reinstall uses new source text beneath the same overrides.
+    updated_source = Path(temporary) / "updated source"
+    shutil.copytree(root, updated_source, ignore=shutil.ignore_patterns(".env", ".env.*"))
+    for runtime, path in paths:
+        updated = updated_source / source_for(runtime, path).relative_to(root)
+        updated.write_text(updated.read_text() + "\n# Synthetic source update\n")
+    run("--yes", source_root=updated_source)
+    assert all(path.read_text().endswith("# Synthetic source update\n") for _, path in paths)
+    run("--yes")
+    assert all("# Synthetic source update" not in path.read_text() for _, path in paths)
+    # Foreign destinations preserve their rendered file and original ownership record.
+    guarded = home / ".claude/agents/reviewer.md"
+    guarded_target = Path(os.readlink(guarded))
+    guarded.unlink()
+    guarded.write_text("user replacement")
+    before = contents()
+    assert "foreign destination" in run("--yes", ok=False)
+    assert contents() == before
+    assert "foreign destination" in run("--yes", "--uninstall", "--only", "claude")
+    assert guarded.read_text() == "user replacement" and guarded_target.is_file()
+    assert str(guarded) in json.loads(state.read_text())["entries"]
+    guarded.unlink()
+    guarded.symlink_to(guarded_target)
+    run("--yes", "--only", "claude")
+    # Fail after rendering but before linking: pending state still restores the original.
+    run("--yes", "--uninstall", "--only", "claude")
+    guarded.write_text("original agent")
+    output = run("--yes", "--only", "claude", ok=False, extra_env={
+        "PYTHONPATH": str(injection), "AW_TEST_PATH": str(guarded), "AW_TEST_FAIL": "link"})
+    assert "simulated link failure" in output
+    entry = json.loads(state.read_text())["entries"][str(guarded)]
+    assert entry["pending"] and Path(entry["backup"]).read_text() == "original agent"
+    assert guarded_target.is_file()
+    models.write_text('{"claude":')  # Broken config must not block pending recovery.
+    run("--yes", "--uninstall", "--only", "claude")
+    assert guarded.read_text() == "original agent" and not guarded_target.exists()
+    models.write_text(json.dumps(config))
+    run("--yes", "--only", "claude")
+    # Recovery also cleans renders if restoration completed before the manifest save.
+    run("--yes", "--uninstall", "--only", "claude")
+    output = run("--yes", "--only", "claude", ok=False, extra_env={
+        "PYTHONPATH": str(injection), "AW_TEST_PATH": str(guarded), "AW_TEST_FAIL": "link"})
+    assert "simulated link failure" in output
+    entry = json.loads(state.read_text())["entries"][str(guarded)]
+    Path(entry["backup"]).rename(guarded)
+    run("--yes", "--uninstall", "--only", "claude")
+    assert guarded.read_text() == "original agent" and not guarded_target.exists()
+    run("--yes", "--only", "claude")
+    # Effort-only and model-only objects leave the other token alone.
+    models.write_text(json.dumps({"codex": {"planner": {"effort": "minimal"}, "implementer": "model-only"},
+                                 "herdr": {"implementer": {"effort": "xhigh"},
+                                           "implementer-simple": {"model": "model-only"}},
+                                 "claude": {"reviewer": {"model": "sonnet"}}}))
+    run("--yes")
+    assert (home / ".config/agent-workflow/.codex/agents/planner.toml").read_text() == (root / "codex/agents/planner.toml").read_text().replace('model_reasoning_effort = "high"', 'model_reasoning_effort = "minimal"', 1)
+    assert (home / ".config/herdr-core/templates/aw-implementer.md").read_text() == (root / "hc/templates/aw-implementer.md").read_text().replace("model_reasoning_effort=high", "model_reasoning_effort=xhigh", 1)
+    assert (home / ".config/agent-workflow/.codex/agents/implementer.toml").read_text() == (root / "codex/agents/implementer.toml").read_text().replace('model = "gpt-6.1-sol"', 'model = "model-only"', 1)
+    assert (home / ".config/herdr-core/templates/aw-implementer-simple.md").read_text() == (root / "hc/templates/aw-implementer-simple.md").read_text().replace("-m gpt-6-luna", "-m model-only", 1)
+    assert (home / ".claude/agents/reviewer.md").read_text() == (root / "agents/reviewer.md").read_text().replace("model: opus", "model: sonnet", 1)
+    assert not (rendered / "claude/planner.md").exists()
+    assert os.readlink(installed) == str(root / "agents/planner.md")
+    models.unlink()
+    run("--yes")
+    assert all(os.readlink(p) == str(source_for(r, p)) for r, p in paths)
+    assert not list(rendered.rglob("*.md")) and not list(rendered.rglob("*.toml"))
+    models.write_text(json.dumps(config))
+    run("--yes")
+    before = contents()
+    run("--uninstall")
+    assert contents() == before
+    run("--yes", "--uninstall")
+    assert original.read_text() == "original reviewer"
+    assert not list(rendered.rglob("*.md")) and not list(rendered.rglob("*.toml"))
+    assert json.loads(state.read_text())["entries"] == {}
+    # Missing backups still remove owned links and renders, retaining recovery records.
+    run("--yes")
+    models.write_text(json.dumps({"herdr": {"reviewer": "sonnet"}}))
+    run("--yes")
+    missing_target = Path(os.readlink(original))
+    backup = Path(json.loads(state.read_text())["entries"][str(original)]["backup"])
+    parked = backup.with_name("parked-model-original")
+    backup.rename(parked)
+    assert "missing backup" in run("--yes", "--uninstall", "--only", "hc")
+    assert not os.path.lexists(original) and not missing_target.exists()
+    assert str(original) in json.loads(state.read_text())["entries"]
+    parked.rename(backup)
+    run("--yes", "--uninstall")
+    assert original.read_text() == "original reviewer"
+    # Invalid configuration must fail before touching even existing installations.
+    invalid = [
+        {"codex": {"typo": "model"}}, {"typo": {}},
+        {"claude": {"reviewer": {}}},
+        {"claude": {"planner": {"effort": "high"}}},
+        {"herdr": {"reviewer": {"effort": "low"}}},
+        {"codex": {"planner": "two models"}},
+        {"herdr": {"implementer": "bad\tmodel"}},
+        {"claude": {"planner": 'bad"model'}},
+        {"codex": {"planner": "bad'model"}},
+        {"codex": {"planner": {"effort": "max"}}},
+        {"codex": {"planner": {"effort": ""}}},
+        {"codex": {"planner": {"unknown": "value"}}},
+        {"claude": {"planner": ""}}, {"claude": {"planner": 123}},
+        {"codex": {"planner": {"model": None}}},
+        {"codex": {"planner": {"effort": False}}},
+        {"claude": []}, [], None,
+    ]
+    models.write_text(json.dumps(config))
+    run("--yes")
+    for value in [json.dumps(item) for item in invalid] + ['{"claude":']:
+        models.write_text(value)
+        before = contents()
+        output = run("--yes", "--only", "hc", ok=False)
+        assert "ERROR:" in output and "models.json" in output, output
+        assert contents() == before, "Validation must precede all writes"
+    # Invalid config must not block normal uninstall or original restoration either.
+    run("--yes", "--uninstall")
+    assert original.read_text() == "original reviewer"
+    assert not list(rendered.rglob("*.md")) and not list(rendered.rglob("*.toml"))
+    assert json.loads(state.read_text())["entries"] == {}
+    models.unlink()
+    # Full uninstall cleans orphan renders/temps, even when no link actions remain.
+    models.write_text(json.dumps({"claude": {"reviewer": "haiku"}}))
+    run("--yes", "--only", "claude")
+    guarded_target = Path(os.readlink(guarded))
+    guarded.unlink()
+    guarded.write_text("foreign agent")
+    orphan = rendered / "codex/planner.toml"
+    leftover = rendered / "herdr/aw-planner.md.crash.tmp"
+    root_tmp = rendered / "crash.tmp"
+    empty = rendered / "empty-runtime"
+    unknown = rendered / "keep.txt"
+    for path in (orphan, leftover, root_tmp, unknown):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("synthetic orphan")
+    empty.mkdir()
+    before = contents()
+    run("--uninstall")
+    assert contents() == before, "Dry-run must not clean orphan renders"
+    run("--yes", "--uninstall", "--only", "claude")
+    assert all(path.exists() for path in (orphan, leftover, root_tmp, empty))
+    run("--yes", "--uninstall")
+    assert not any(path.exists() for path in (orphan, leftover, root_tmp, empty))
+    assert not (rendered / "codex").exists() and not (rendered / "herdr").exists()
+    assert guarded_target.is_file() and guarded.read_text() == "foreign agent"
+    assert unknown.read_text() == "synthetic orphan", "Only known renders and temps are removed"
+    assert set(json.loads(state.read_text())["entries"]) == {str(guarded)}
+    guarded.unlink()
+    guarded.symlink_to(guarded_target)
+    unknown.unlink()
+    run("--yes", "--uninstall")
+    assert guarded.read_text() == "original agent" and not rendered.exists()
 print(f"test-install: {count} invocations verified in fake HOME")
+print("test-models: 15 runtime/role overrides, source refresh, validation and recovery verified")
 print("test-install: all five installed Herdr templates launch quiet with tab fallback argv")
 print("test-setup: 4 precedence cases verified with the real checker and repeated documented migration")
 PY

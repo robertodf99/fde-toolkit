@@ -11,12 +11,12 @@ orchestrate agents.
 
 ## Default assignment
 
-The coordinator is the user's session. The planner and reviewer use **Claude Opus**; implementers use
+The coordinator is the user's session. By default, planner/reviewer use **Claude Opus**; implementers use
 **Codex**: gpt-6-luna/high for mechanical work, gpt-6.1-sol/high for normal work and gpt-6.1-sol/xhigh for
-sensitive work. The canonical dispatch is [Herdr](references/herdr-hc.md): run the roles required by triage
-in order, one per phase, waiting for each result before the next. Native dispatch uses a single runtime as a
-non-interactive fallback: `claude -p`, `codex exec` or unattended mode ("Herdr does not apply"). In an
-interactive session, Herdr missing or unresponsive = report a blocker, with no automatic fallback.
+sensitive work. Private `~/.config/agent-workflow/models.json` overrides apply via `install.sh`.
+[Herdr](references/herdr-hc.md) runs required roles in order, waiting for each result. Native dispatch is a
+non-interactive single-runtime fallback: `claude -p`, `codex exec` or unattended mode ("Herdr does not apply").
+In interactive sessions, Herdr missing or unresponsive = report a blocker, with no automatic fallback.
 
 In Claude Code, the coordinator asks the user only with AskUserQuestion; plan approval offers
 "Approve" / "Request changes". Other runtimes use their own structured question prompt when available.
@@ -99,15 +99,15 @@ With a ticket, read criteria, relationships and blockers from the tracker via MC
 project identity. Tracker changes require user instructions or an explicit repo rule and are carried out by
 the coordinator.
 
-Read [roles.md](references/roles.md) for models, contracts and permissions. In interactive sessions follow
+Read [roles.md](references/roles.md) for default models, contracts and permissions. In interactive sessions follow
 [Herdr](references/herdr-hc.md) and the optional overrides in `~/.config/agent-workflow/HERDR.md`. Each role
 appears under its parent in the sidebar agent list; inspect it with `terminal.peek` and convert it to a tab
 with `terminal.keep` if requested. If required Herdr is unavailable, report a blocker, with no native
 substitution.
 
 Native references: [Claude Code](references/claude-code.md) and [Codex](references/codex.md). This
-methodology authorises the models in roles.md for that dispatch. If you cannot delegate, declare the
-limitation; an inline review is not independent.
+methodology authorises installed role models (roles.md defaults plus `models.json` overrides). If you cannot
+delegate, declare the limitation; an inline review is not independent.
 
 ## Delivery and records
 

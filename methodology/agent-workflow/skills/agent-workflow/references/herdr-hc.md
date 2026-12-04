@@ -2,7 +2,8 @@
 
 Dispatch and precedence: [SKILL.md](../SKILL.md#default-assignment).
 Protocol for Core 0.1.22 (`hc` or `herdr-core`) and Desktop (`herdr-app`).
-Models, flags and permissions: [roles.md](roles.md); optional private overrides in
+Default models, flags and permissions: [roles.md](roles.md); installed templates
+include `models.json` overrides applied by `install.sh`. Optional dispatch overrides in
 `~/.config/agent-workflow/HERDR.md`.
 
 ## Before launching
