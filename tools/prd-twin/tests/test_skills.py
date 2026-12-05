@@ -61,13 +61,15 @@ class SkillPackagingTests(unittest.TestCase):
             self.assertEqual(name, mapping['core'])
 
 
-class SkillFixtureTests(unittest.TestCase):
+class SkillCliMixin:
     def cli(self, root, *args):
         result = subprocess.run([sys.executable, '-m', 'prd_twin.cli', *args, '--root', str(root)],
                                 text=True, capture_output=True)
         self.assertEqual(result.returncode, 0, result.stderr)
         return result.stdout
 
+
+class SkillFixtureTests(SkillCliMixin, unittest.TestCase):
     def test_bootstrap_expected_manifest_and_outputs(self):
         source = FIXTURES / 'skill-repo'
         self.assertTrue((source / '.prd-twin/requirements.yaml').is_file())
@@ -85,7 +87,7 @@ class SkillFixtureTests(unittest.TestCase):
         self.assertEqual({r['id']: r['realized_by'] for r in requirements['requirements']}, {
             'F1': ['api.order-service', 'api.orders', 'data.jobs', 'data.orders'],
             'UC06': ['data.jobs', 'data.orders', 'external.model', 'worker.classify',
-                     'worker.enrichment', 'worker.jobs'],
+                     'worker.enrichment'],
             'M3.R1': ['api.audit', 'data.orders'],
         })
 
@@ -98,6 +100,41 @@ class SkillFixtureTests(unittest.TestCase):
                 self.assertEqual(ids, sorted(ids))
                 relations = [(r['from'], r['kind'], r['to']) for r in domain['relations']]
                 self.assertEqual(relations, sorted(relations))
+
+    def test_incremental_unsorted_lists_append_and_preserve_existing_order(self):
+        source = FIXTURES / 'skill-repo'
+        update = FIXTURES / 'skill-repo-update'
+        self.assertTrue((update / 'unsorted-api.yaml').is_file())
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / 'repo'
+            shutil.copytree(source, root)
+            target = root / '.prd-twin/components/api.yaml'
+            shutil.copyfile(update / 'unsorted-api.yaml', target)
+            before_text = target.read_text()
+            before = yaml.safe_load(before_text)
+            unrelated = {p.relative_to(root): p.read_bytes() for p in (root / '.prd-twin').rglob('*.yaml')
+                         if p.name not in ('api.yaml', 'requirements.yaml')}
+            for name in ('feature.diff', 'unsorted-twin.diff'):
+                result = subprocess.run(['git', 'apply', str(update / name)], cwd=root,
+                                        text=True, capture_output=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+            self.cli(root, 'check', '--strict')
+            after_text = target.read_text()
+            after = yaml.safe_load(after_text)
+            old_nodes, old_relations = before_text.split('relations:\n', 1)
+            new_nodes, new_relations = after_text.split('relations:\n', 1)
+            self.assertTrue(new_nodes.startswith(old_nodes))
+            self.assertTrue(new_relations.startswith(old_relations))
+            self.assertEqual(after['nodes'][:-1], before['nodes'])
+            self.assertEqual(after['nodes'][-1]['id'], 'api.confirmation')
+            self.assertEqual(after['relations'][:-3], before['relations'])
+            self.assertEqual(after['relations'][-3:], [
+                {'from': 'api.confirmation', 'to': 'api.api', 'kind': 'runs_in'},
+                {'from': 'api.confirmation', 'to': 'data.orders', 'kind': 'writes'},
+                {'from': 'api.orders', 'to': 'api.confirmation', 'kind': 'calls'},
+            ])
+            for path, content in unrelated.items():
+                self.assertEqual((root / path).read_bytes(), content)
 
     def test_incremental_example_patch_preserves_unrelated_files(self):
         source = FIXTURES / 'skill-repo'
@@ -126,3 +163,58 @@ class SkillFixtureTests(unittest.TestCase):
                 self.assertEqual(path.read_bytes(), (root / '.prd-twin' / path.relative_to(expected)).read_bytes())
             diagram = self.cli(root, 'export', '--mermaid', '--requirement', 'F1')
             self.assertIn('("confirmation"):::Component', diagram)
+
+
+class MonorepoSkillFixtureTests(SkillCliMixin, unittest.TestCase):
+    # These are acceptance examples for the skills, not a code-discovery engine.
+    def monorepo(self):
+        root = FIXTURES / 'skill-monorepo'
+        self.assertTrue((root / '.prd-twin/requirements.yaml').is_file())
+        from prd_twin.model import load_model
+        return root, load_model(root)
+
+    def test_components_are_trimmed_and_shared_packages_have_no_deployment(self):
+        root, model = self.monorepo()
+        self.cli(root, 'check', '--strict')
+        components = {n.id: n for n in model.nodes if n.core == 'Component'}
+        self.assertEqual(set(components), {'api.invoicing-email-intake',
+                                          'services.invoice-extraction', 'web.receipt-dispatch'})
+        realized = {node for r in model.requirements for node in r.realized_by}
+        entrypoints = {n.id for n in model.nodes if n.core == 'Entrypoint'}
+        direct_calls = {e.to_id for e in model.edges if e.core == 'calls' and e.from_id in entrypoints}
+        self.assertTrue(set(components) <= realized | direct_calls)
+        self.assertIn('web.receipt-dispatch', direct_calls - realized)
+        self.assertIn('services.invoice-extraction', realized - direct_calls)
+        for node_id in ('api.invoicing-email-intake', 'services.invoice-extraction'):
+            self.assertFalse(any(e.core == 'runs_in' and e.from_id == node_id for e in model.edges))
+            node = components[node_id]
+            self.assertEqual(node.source_file, '.prd-twin/components/' + node.domain + '.yaml')
+        intake_callers = {e.from_id for e in model.edges if e.core == 'calls'
+                         and e.to_id == 'api.invoicing-email-intake'}
+        self.assertEqual(intake_callers, {'jobs.email-poller', 'web.email-webhook'})
+        excluded = {'invoice-helper', 'invoice-utils', 'invoice-repository', 'invoice-dto',
+                    'invoice-mapper', 'model-client', 'invoice-formatter', 'invoice-validator'}
+        self.assertFalse(excluded & {n.id.split('.')[-1] for n in model.nodes})
+        self.assertTrue(any(e.from_id == 'services.invoice-extraction' and e.to_id == 'external.model'
+                            and e.core == 'calls' for e in model.edges))
+
+    def test_deployable_names_and_kind_collisions_keep_semantic_ids(self):
+        _, model = self.monorepo()
+        self.assertEqual({n.id for n in model.nodes if n.core == 'Deployable'}, {'jobs.jobs', 'web.web'})
+        self.assertEqual({n.id: n.core for n in model.nodes if n.domain == 'data'}, {
+            'data.docuseal-bucket': 'DataStore', 'data.docuseal-database': 'DataStore'})
+        self.assertEqual({n.id: n.kind for n in model.nodes if n.domain == 'data'}, {
+            'data.docuseal-bucket': 'bucket', 'data.docuseal-database': 'database'})
+        self.assertFalse(any('packages-' in n.id or 'apps-' in n.id or '${' in n.id or '{{' in n.id
+                             for n in model.nodes))
+        # A datastore's own name wins over the web service name in its descriptor.
+        self.assertNotIn('data.web', {n.id for n in model.nodes})
+
+    def test_two_documents_for_one_use_case_only_prefix_real_requirement_collisions(self):
+        _, model = self.monorepo()
+        self.assertEqual([d.id for d in model.documents], ['PRD-1', 'PRD-2'])
+        self.assertTrue(all(d.title.startswith('UC02 ') for d in model.documents))
+        self.assertEqual({r.id for r in model.requirements}, {'PRD-1.F1', 'F2', 'PRD-2.F1', 'T1'})
+        by_id = {r.id: r for r in model.requirements}
+        self.assertIn('web.email-webhook', by_id['PRD-1.F1'].realized_by)
+        self.assertFalse({'web.email-webhook', 'jobs.email-poller'} & set(by_id['F2'].realized_by))

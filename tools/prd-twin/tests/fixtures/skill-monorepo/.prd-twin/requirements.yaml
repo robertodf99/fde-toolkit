@@ -1,0 +1,49 @@
+version: 1
+documents:
+- id: PRD-1
+  title: UC02 Invoice intake — functional
+  path: docs/01-UC02-functional.md
+- id: PRD-2
+  title: UC02 Invoice intake — technical
+  path: docs/02-UC02-technical.md
+modules:
+- id: M1
+  name: Intake
+  document: PRD-1
+- id: M2
+  name: Processing
+  document: PRD-2
+requirements:
+- id: PRD-1.F1
+  module: M1
+  title: Accept emailed invoices
+  description: Accept invoices from the email intake.
+  realized_by:
+  - api.invoicing-email-intake
+  - jobs.email-poller
+  - web.email-webhook
+- id: F2
+  module: M1
+  title: Extract fields
+  description: Extract invoice fields.
+  realized_by:
+  - data.docuseal-bucket
+  - data.docuseal-database
+  - external.model
+  - services.invoice-extraction
+- id: PRD-2.F1
+  module: M2
+  title: Persist extracted fields
+  description: Persist extracted invoice fields in the docuseal database.
+  realized_by:
+  - data.docuseal-bucket
+  - data.docuseal-database
+  - services.invoice-extraction
+- id: T1
+  module: M2
+  title: Retain attachments
+  description: Retain original attachments in the docuseal bucket.
+  realized_by:
+  - data.docuseal-bucket
+  - data.docuseal-database
+  - services.invoice-extraction

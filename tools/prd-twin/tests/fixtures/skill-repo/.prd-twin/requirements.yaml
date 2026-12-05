@@ -16,7 +16,7 @@ requirements:
     module: M2
     title: Enrich orders
     description: Classify queued orders with the model prompt and save the result.
-    realized_by: [data.jobs, data.orders, external.model, worker.classify, worker.enrichment, worker.jobs]
+    realized_by: [data.jobs, data.orders, external.model, worker.classify, worker.enrichment]
   - id: M3.R1
     module: M3
     title: Audit accepted orders

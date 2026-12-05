@@ -1,0 +1,37 @@
+version: 1
+domain: web
+nodes:
+- id: web.email-webhook
+  kind: router
+  name: email-webhook
+  description: Accept relayed email invoices.
+  paths:
+  - apps/web/email-webhook.ts
+- id: web.receipt-dispatch
+  kind: component
+  name: receipt-dispatch
+  description: Send an intake receipt through the mail provider.
+  paths:
+  - apps/web/receipt-dispatch.ts
+- id: web.web
+  kind: service
+  name: web
+  description: Deploy the email webhook service.
+  paths:
+  - deploy/runtimes.yaml
+relations:
+- from: web.email-webhook
+  to: api.invoicing-email-intake
+  kind: calls
+- from: web.email-webhook
+  to: web.receipt-dispatch
+  kind: calls
+- from: web.email-webhook
+  to: web.web
+  kind: runs_in
+- from: web.receipt-dispatch
+  to: external.mailer
+  kind: calls
+- from: web.receipt-dispatch
+  to: web.web
+  kind: runs_in

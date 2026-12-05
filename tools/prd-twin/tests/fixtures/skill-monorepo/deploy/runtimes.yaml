@@ -1,0 +1,12 @@
+# Synthetic deployment evidence; no environment expansion is needed.
+settings:
+  project_prefix: demo
+  environment: preview
+services:
+  - name: "${var.project_prefix}-${var.environment}-web"
+    equivalent_name: 'join("-", [local.project_prefix, var.environment, "web"])'
+    entrypoint: apps/web/email-webhook.ts
+    database: {name: docuseal}
+    bucket: {name: docuseal}
+  - name: "demo-preview-{{region}}-jobs"
+    entrypoint: apps/jobs/email-poller.ts
