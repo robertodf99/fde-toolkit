@@ -336,12 +336,22 @@ class MonorepoSkillFixtureTests(SkillCliMixin, unittest.TestCase):
         self.assertEqual((model.documents, model.modules), ([], []))
         self.assertEqual({r.id for r in model.requirements},
                          {'cap.manage-items', 'cap.transfer-items', 'cap.observe-events'})
+        interfaces = {
+            'cap.manage-items': ['apps/web/routes/items.tsx', 'contracts/Items.sol', 'sdk/src/index.ts'],
+            'cap.transfer-items': ['apps/web/routes/items.tsx', 'contracts/Transfers.sol', 'sdk/src/index.ts'],
+            'cap.observe-events': ['sdk/src/index.ts'],
+        }
+        nodes = {node.id: node for node in model.nodes}
         for requirement in model.requirements:
             self.assertEqual(requirement.source, 'inferred')
             self.assertRegex(requirement.id, r'^cap\.[a-z0-9-]+$')
             self.assertTrue(requirement.paths)
             self.assertTrue(requirement.realized_by)
             self.assertIsNone(requirement.module)
+            self.assertEqual(requirement.paths, interfaces[requirement.id])
+            entrypoints = {node_id for node_id in requirement.realized_by if nodes[node_id].core == 'Entrypoint'}
+            expected = {'sdk.public'} if requirement.id == 'cap.observe-events' else {'sdk.public', 'web.items'}
+            self.assertEqual(entrypoints, expected)
         kinds = {node.kind for node in model.nodes}
         self.assertTrue({'contract', 'facet', 'frontend', 'library', 'public_api', 'blockchain'} <= kinds)
         for node in model.nodes:

@@ -112,6 +112,15 @@ class InferredTests(unittest.TestCase):
             issues = check(load_model(self.root))
             self.assertTrue(any('source document but no document; mark it inferred' in i.msg for i in issues))
 
+    def test_inferred_requirement_rejects_module_membership(self):
+        self.inferred(module='M-1')
+        data = yaml.safe_load((self.manifest / 'requirements.yaml').read_text())
+        data['modules'] = [{'id': 'M-1', 'name': 'Grouping'}]
+        self.write('requirements.yaml', data)
+        issues = check(load_model(self.root))
+        self.assertTrue(any(i.level == 'error' and 'inferred requirement must not have a module' in i.msg
+                            for i in issues))
+
     def test_index_stores_source_paths_nullable_membership_and_new_schema_version(self):
         self.inferred()
         with closing(sqlite3.connect(build(load_model(self.root)))) as db:
@@ -131,7 +140,7 @@ class InferredTests(unittest.TestCase):
             self.assertEqual(db.execute('SELECT document_id FROM module').fetchall(), [(None,)])
 
     def test_view_and_filtered_mermaid_identify_source_and_sanitize_title(self):
-        self.inferred(title='Manage: items\n---\n<script>')
+        self.inferred(title='Gérer: éléments\n"été" #`安全` \'ação\'')
         model = load_model(self.root)
         parser = PayloadParser()
         parser.feed(view(model))
@@ -139,7 +148,8 @@ class InferredTests(unittest.TestCase):
         self.assertEqual((requirement['source'], requirement['paths']), ('inferred', ['entry.py']))
         output = mermaid(model, requirement='cap.manage-items')
         self.assertTrue(output.startswith('---\ntitle: '))
-        title = output.splitlines()[1].removeprefix('title: ')
-        self.assertRegex(title, r'^[A-Za-z0-9 ._-]+$')
-        self.assertIn('inferred', title)
-        self.assertNotIn('<script>', output)
+        frontmatter = output.split('---\n')[1]
+        title = yaml.safe_load(frontmatter)['title']
+        self.assertEqual(title, 'cap.manage-items · Gérer éléments été 安全 ação (inferred)')
+        self.assertEqual(len(frontmatter.splitlines()), 1)
+        self.assertNotRegex(title, r'''[:'"#`]''')

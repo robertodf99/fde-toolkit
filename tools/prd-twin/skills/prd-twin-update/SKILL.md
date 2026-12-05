@@ -160,8 +160,8 @@ reported. Keep unimplemented gaps and pure UI/superseded requirements unlinked.
 When evidence implements a gap, restore architecture scope and evidenced links.
 If the CLI/schema does not support scope, report that prerequisite rather than
 dropping tags or editing the schema. Do not silently reclassify unrelated records.
-Inferred records allow architecture/ui only, with source and evidence paths
-preserved and the exposing Entrypoint included.
+Inferred records allow architecture/ui only, with source and evidence preserved
+according to the [code-only procedure](../prd-twin-index/SKILL.md#2b-capabilities-from-code).
 Apply the bootstrap skill's [realization rules](../prd-twin-index/SKILL.md#5-realization):
 link directly realizing Entrypoint/Component/Prompt/External nodes. Also link
 Queue/DataStore nodes named by the requirement or written directly by its realizing Components through

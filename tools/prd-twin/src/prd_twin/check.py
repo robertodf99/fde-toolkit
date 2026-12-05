@@ -45,6 +45,8 @@ def check(model):
         owner = modules.get(requirement.module)
         if requirement.source == 'document' and (owner is None or owner.document not in documents):
             issue(requirement, f'Requirement {requirement.id} has source document but no document; mark it inferred')
+        if requirement.source == 'inferred' and requirement.module is not None:
+            issue(requirement, f'Requirement {requirement.id}: inferred requirement must not have a module')
         if requirement.scope == 'architecture' and not requirement.realized_by:
             issue(requirement, f'Requirement {requirement.id} has no realization', 'warning')
         for node in requirement.realized_by:

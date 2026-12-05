@@ -20,7 +20,8 @@ uv run --project tools/prd-twin --locked prd-twin export --mermaid --requirement
 
 Open the printed HTML path. Choose Overview or Detail, filter a selection and
 select nodes for their evidence. Paste Mermaid into a fenced `mermaid` block.
-Requirement-filtered exports have a sanitized title marking document/inferred source.
+Requirement-filtered Mermaid output starts with a frontmatter title marking
+document/inferred source; sanitization preserves Unicode text and title separators.
 
 To install the CLI from a stable checkout, after approval:
 
@@ -193,7 +194,7 @@ Use your repository's actual IDs and existing evidence paths. IDs are globally
 unique and match `[A-Za-z0-9][A-Za-z0-9_.-]*`. Inferred paths are required/nonempty;
 node/document evidence is optional. Paths must be relative and stay inside the root.
 Document requirements must have a module linked to a document; inferred requirements
-need no module. Modules may omit document membership. Derived `part_of` links skip
+must omit module membership. Modules may omit document membership. Derived `part_of` links skip
 missing membership; write realization in `requirements.yaml`, not duplicate edges.
 
 Requirement scope defaults to `architecture`; document records also allow `ui`,

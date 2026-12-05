@@ -92,16 +92,17 @@ Recheck excess granularity and report counts and justified exceptions.
 
 For each capability write: `id: cap.<kebab-slug>` from a stable verb-object/resource
 title (for example `cap.manage-items`, `cap.transfer-items`), one factual description
-sentence from code, `source: inferred`, nonempty narrowest evidence `paths` sorted
+sentence from code, `source: inferred`, nonempty interface evidence `paths` sorted
 bytewise, and evidenced `realized_by`. Use `scope: architecture` by default, or `ui`
 only for a pure-presentation frontend feature; never `gap` or `superseded` for an
 inference. Omit `module`; inferred capabilities have no PRD modules. Reserve the
 `cap` domain, keep established slugs and report collisions rather than suffixing
 paths or guessing intent. Never call inferred capabilities PRD requirements.
 
-Apply the realization rules in step 5, except the exposing Entrypoint **is**
-included for an inferred capability. Report missing evidence instead of inventing
-a capability. Continue with strict validation and the view in step 6.
+Apply the realization rules in step 5, with this capability-specific rule: `paths`
+lists the files defining the capability's interface(s) along the exposure chain;
+`realized_by` includes every Entrypoint in that chain. Report missing evidence
+instead of inventing a capability. Continue with strict validation and the view in step 6.
 
 ## 3. Profile
 
@@ -195,7 +196,7 @@ coverage warning. Mark missing architecture implementation `scope: gap`, keep
 requirements unlinked rather than creating architecture nodes for them. Recheck
 scope against [requirements.md](references/requirements.md) after evidence review;
 classification does not prove implementation or excuse unresolved diagnostics.
-For inferred capabilities include the exposing Entrypoint and retain `source`/`paths`;
+For inferred capabilities follow [step 2b](#2b-capabilities-from-code) and retain `source`/`paths`;
 never turn missing inferred evidence into a gap record.
 
 ## 6. Validate and deliver

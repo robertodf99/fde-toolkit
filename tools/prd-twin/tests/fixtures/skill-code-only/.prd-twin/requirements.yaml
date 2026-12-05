@@ -7,6 +7,7 @@ requirements:
   paths:
   - apps/web/routes/items.tsx
   - contracts/Items.sol
+  - sdk/src/index.ts
   realized_by:
   - sdk.public
   - system.items
@@ -18,6 +19,7 @@ requirements:
   paths:
   - apps/web/routes/items.tsx
   - contracts/Transfers.sol
+  - sdk/src/index.ts
   realized_by:
   - sdk.public
   - system.transfers
