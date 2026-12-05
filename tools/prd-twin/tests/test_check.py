@@ -110,7 +110,8 @@ class CheckTests(unittest.TestCase):
                 {'id': 'PRD-1', 'title': 'Requirements', 'uri': uri}]))
         for uri in ('file:///fictional/prd.md', r'gdrive:docs\prd.md',
                     'local:docs/../prd.md', '~/prd.md', 'C:/fictional/prd.md',
-                    'local:/fictional/prd.md', 'gdrive:~/prd.md'):
+                    'local:/fictional/prd.md', 'gdrive:~/prd.md',
+                    'file://host/prd.md', 'gdrive:///x', 'local://x'):
             with self.subTest(uri=uri):
                 document(uri)
                 issues = self.issues()
