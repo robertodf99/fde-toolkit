@@ -1,12 +1,12 @@
 ---
 name: prd-twin-update
-description: Use when a feature PR changes a repository with an existing .prd-twin graph and its requirement IDs need incremental architecture and realization updates.
+description: Use when a feature PR changes an existing PRD Twin graph, maintaining selected PRDs, code-inferred capabilities or a pure architecture map with minimal edits.
 ---
 
 # Update PRD Twin for a feature PR
 
-Make the smallest evidenced YAML diff for the supplied code diff and requirement
-IDs. Read the repo instructions, existing `.prd-twin/`, the
+Make the smallest evidenced YAML diff for the code change and applicable
+requirements or capabilities. Read the repo instructions, existing `.prd-twin/`, the
 [manifest reference](../../README.md#manifest), and the bootstrap skill's
 [kind catalog](../prd-twin-index/references/kinds.md). Keep established IDs,
 profile aliases, domains, formatting and ordering. Never regenerate the manifest
@@ -31,9 +31,11 @@ For a supplied ref, also compute its merge-base with HEAD. Record that SHA as
 Record `git status --porcelain` and any pre-existing YAML changes first. If an
 uncommitted change overlaps an owning YAML file you need to edit, stop and report
 the conflict; preserve it. Otherwise leave dirty files alone and state that the
-analysis covers committed `<base>...HEAD`, not uncommitted code. Require the
-affected requirement IDs from the brief or unambiguous PRD changes. If ambiguous,
-report which IDs need confirmation and stop; never invent the PR's intent.
+analysis covers committed `<base>...HEAD`, not uncommitted code. In document mode,
+require affected IDs from the brief or unambiguous PRD changes; report ambiguity
+rather than inventing intent. In code-only mode do not demand IDs: derive affected
+capabilities from diff overlap with requirement `paths` and realizing-node paths.
+An absent/version-only requirements file is a pure map: make no requirement edits.
 
 Run `prd-twin check --root <repository-root> --strict` before edits and record any
 baseline diagnostics. Existing unrelated failures stay reported, not silently
@@ -44,6 +46,15 @@ the PR clearly adds a PRD/spec or the human explicitly requests it; report
 ambiguous additions as candidates for the human. Update an existing
 record's path for a rename rather than creating a new document. Follow the
 [document and scope rules](../prd-twin-index/references/requirements.md).
+
+In code-only mode, retain `source: inferred` and stable `cap.<slug>` IDs. A new
+Entrypoint/public-interface group can add one cohesive capability following the
+[code-only procedure](../prd-twin-index/SKILL.md#2b-capabilities-from-code); merge
+CRUD and keep narrow sorted evidence for new records. Remove a capability only
+when its evidence is gone, checking renamed/moved paths first, and report it.
+Never infer a gap or superseded capability. Mixed mode needs explicit request;
+do not switch a code-only or pure map to documents/mixed merely because a new
+PRD was found. Report that candidate unless the caller requests the mode change.
 
 ## 2. Map paths and decide whether architecture changed
 
@@ -110,7 +121,7 @@ Report existing table-level DataStores as granularity findings instead of automa
 consolidating unrelated nodes or creating more of them.
 
 Internal logic, tests, refactors or dependency bumps without an architectural
-trigger normally need no graph edit. Check the supplied IDs' `realized_by` before
+trigger normally need no graph edit. Check the affected IDs' `realized_by` before
 declaring no-op: a requirement may now be implemented by an existing node.
 If neither architecture nor realization changed, leave all YAML byte-identical,
 run the strict gate, and report a no-op with the inspected diff/IDs.
@@ -131,32 +142,35 @@ deleted; update every affected incoming relation and requirement reference. If a
 human has explicitly approved a scoped ownership move, keep stable IDs and report
 their historical prefixes. Without approval, report the proposed move and retain
 the existing ownership as described above.
-If removal affects requirement IDs outside the supplied set, report those IDs
+If removal affects requirement IDs outside the affected set, report those IDs
 as a scope decision and stop before editing; do not leave dangling references.
 
-Edit `requirements.yaml` only for the supplied IDs and explicit PRD changes;
+Edit `requirements.yaml` only for affected capabilities, supplied requirement IDs
+and explicit PRD changes;
 preserve other requirements. For new requirements follow the bootstrap skill's
-[ID allocation rules](../prd-twin-index/SKILL.md#2-requirements); never renumber.
-Multiple PRDs for the same use case stay separate documents; allocate new ones
+[ID allocation rules](../prd-twin-index/SKILL.md#2-document-requirements); never renumber.
+Multiple PRDs for the same feature stay separate documents; allocate new ones
 the next available unique `PRD-n` IDs without renumbering existing documents.
-Keep the use-case code in titles. Prefix requirement IDs with their document
-ID only on actual collisions, not merely because the use case has several PRDs.
-Reclassify affected requirements only, using `scope: architecture` (or omit it
-for the default), `ui`, `superseded` or `gap`. Pure UI/copy is `ui`; explicitly
+Keep the feature code in titles. Prefix requirement IDs with their document
+ID only on actual collisions, not merely because the feature has several PRDs.
+For document-sourced requirements, reclassify affected records only, using
+`scope: architecture` (or omit it for the default), `ui`, `superseded` or `gap`. Pure UI/copy is `ui`; explicitly
 replaced history is `superseded`; architecture without evidence is `gap` and is
 reported. Keep unimplemented gaps and pure UI/superseded requirements unlinked.
 When evidence implements a gap, restore architecture scope and evidenced links.
 If the CLI/schema does not support scope, report that prerequisite rather than
 dropping tags or editing the schema. Do not silently reclassify unrelated records.
+Inferred records allow architecture/ui only, with source and evidence paths
+preserved and the exposing Entrypoint included.
 Apply the bootstrap skill's [realization rules](../prd-twin-index/SKILL.md#5-realization):
 link directly realizing Entrypoint/Component/Prompt/External nodes. Also link
 Queue/DataStore nodes named by the requirement or written directly by its realizing Components through
 excluded plumbing only, never by traversing other Components' writes; never link
-Deployable nodes. Include an Entrypoint only
+Deployable nodes. For document-sourced requirements, include an Entrypoint only
 when the requirement describes that trigger/intake, not just because it reaches
 the implementing service.
 Add/remove `realized_by` links based on evidence; leave missing implementation as
-a reported gap. Do not introduce fake links to pass strict checks. Keep derived
+a reported gap for document requirements. Do not introduce fake links to pass strict checks. Keep derived
 `realized_by`/`part_of` out of component relations. Do not clean up unrelated YAML.
 
 ## 4. Verify and report
@@ -174,7 +188,7 @@ IDs rather than exporting them. A no-op needs only the validation summary.
 Suggest the [CI gate](references/ci.md) when one is absent; do not install CI or
 publish a PR without a separate request.
 
-Deliver: base SHA and requirement IDs; architecture triggers/no-op evidence;
+Deliver: base SHA, mode and affected IDs; architecture triggers/no-op evidence;
 changed YAML files/nodes/links; gaps/assumptions and baseline diagnostics; exact
 checks/results; proposed ownership moves and pending approvals; unrelated-file
 preservation result; counts per core kind and

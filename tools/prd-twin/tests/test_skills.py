@@ -36,7 +36,7 @@ class SkillPackagingTests(unittest.TestCase):
                     if not path.is_file():
                         continue
                     text = path.read_text()
-                    self.assertNotRegex(text, r'/Users/|[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}')
+                    self.assertNotRegex(text, r'/(?:Users|home)/[^/\s]+|[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}')
                     for term in os.environ.get('PRD_TWIN_PRIVATE_TERMS', '').split(','):
                         if term.strip():
                             self.assertNotIn(term.strip().lower(), text.lower())
@@ -51,11 +51,12 @@ class SkillPackagingTests(unittest.TestCase):
         profile = yaml.safe_load(template.read_text())
         schema = json.loads((MODULE / 'src/prd_twin/schemas/profile.schema.json').read_text())
         jsonschema.validate(profile, schema)
-        fixture = yaml.safe_load((FIXTURES / 'skill-repo/.prd-twin/profile.yaml').read_text())
-        self.assertEqual(profile['node_kinds'], fixture['node_kinds'])
-        self.assertEqual(profile['relation_kinds'], fixture['relation_kinds'])
+        for directory in ('skill-repo', 'skill-monorepo', 'skill-code-only', 'skill-repo-update/expected'):
+            fixture = yaml.safe_load((FIXTURES / directory / '.prd-twin/profile.yaml').read_text())
+            self.assertEqual(profile['node_kinds'], fixture['node_kinds'], directory)
+            self.assertEqual(profile['relation_kinds'], fixture['relation_kinds'], directory)
         self.assertEqual({name for name, mapping in profile['node_kinds'].items()
-                          if mapping['core'] == 'DataStore'}, {'database', 'bucket'})
+                          if mapping['core'] == 'DataStore'}, {'database', 'bucket', 'cache'})
         rows = re.findall(r'^\|\s*`([^`]+)`\s*\|\s*([^|]+?)\s*\|',
                           template.with_name('kinds.md').read_text(), re.MULTILINE)
         catalog = dict(rows)
@@ -326,3 +327,26 @@ class MonorepoSkillFixtureTests(SkillCliMixin, unittest.TestCase):
             block = original.split('- id: web.notice-dispatch\n', 1)[1].split('- id: ', 1)[0]
             self.assertIn('- id: web.notice-dispatch\n' + block, (root / receipt.source_file).read_text())
             self.assertTrue((update / 'ownership-notes.md').is_file())
+
+    def test_code_only_fixture_has_evidenced_capabilities_and_closed_core_kinds(self):
+        root = FIXTURES / 'skill-code-only'
+        self.assertTrue((root / '.prd-twin/requirements.yaml').is_file())
+        model = load_model(root)
+        self.cli(root, 'check', '--strict')
+        self.assertEqual((model.documents, model.modules), ([], []))
+        self.assertEqual({r.id for r in model.requirements},
+                         {'cap.manage-items', 'cap.transfer-items', 'cap.observe-events'})
+        for requirement in model.requirements:
+            self.assertEqual(requirement.source, 'inferred')
+            self.assertRegex(requirement.id, r'^cap\.[a-z0-9-]+$')
+            self.assertTrue(requirement.paths)
+            self.assertTrue(requirement.realized_by)
+            self.assertIsNone(requirement.module)
+        kinds = {node.kind for node in model.nodes}
+        self.assertTrue({'contract', 'facet', 'frontend', 'library', 'public_api', 'blockchain'} <= kinds)
+        for node in model.nodes:
+            if node.kind == 'facet':
+                self.assertTrue(any(e.from_id == node.id and e.to_id == 'system.system'
+                                    and e.kind == 'runs_in' for e in model.edges))
+        self.cli(root, 'view')
+        self.assertIn('inferred', self.cli(root, 'export', '--mermaid', '--requirement', 'cap.manage-items'))

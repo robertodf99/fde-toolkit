@@ -1,13 +1,13 @@
 ---
 name: prd-twin-index
-description: Use when bootstrapping a repository's PRD Twin graph from a confirmed or caller-supplied PRD list and architecture evidence, including a large monorepo without an existing .prd-twin manifest.
+description: Use when bootstrapping PRD Twin from selected PRDs or code-inferred capabilities, or mapping architecture alone, including repositories and monorepos without a PRD.
 ---
 
 # Bootstrap PRD Twin
 
 Produce a reviewable `.prd-twin/` from repository evidence. Apply the same rules
 across domains and languages. The CLI validates YAML; the agent discovers and
-interprets evidence. Read [evidence.md](references/evidence.md),
+analyzes evidence. Read [evidence.md](references/evidence.md),
 [kinds.md](references/kinds.md), and the [profile template](references/profile.yaml)
 before writing; apply [naming.md](references/naming.md) to names and collisions.
 The [manifest reference](../../README.md#manifest) defines fields. Aim for roughly
@@ -29,68 +29,79 @@ physical source, then use `uv run --project <physical-skill-directory>/../..
 CLI nor uv is available, report the prerequisite and stop. Always pass `--root
 <repository-root>` to commands. Do not silently run an unlocked dependency install.
 
-## 1. Select the PRDs before extraction
+## 1. Select the mode and documents
 
-Run the fixed tracked-file inventory in [evidence.md](references/evidence.md).
-If the caller supplies an explicit document list or repo-relative globs, resolve
-them against tracked files with `git ls-files -- <paths-or-globs>`, deduplicate
-and sort bytewise (`LC_ALL=C`). Apply the [selection filter](references/requirements.md)
-and use eligible documents without asking again;
-it overrides default document-discovery heuristics. Report missing/unreadable
-inputs or empty glob matches and stop rather than substituting another list.
+Run the tracked-file inventory in [evidence.md](references/evidence.md). An
+explicit request for **architecture only** skips extraction and inference: write
+`requirements.yaml` with only `version: 1` (or omit it), then build the map.
 
-Otherwise propose the complete PRD/spec list as paths with one-line inclusion
-reasons. Exclude drafts, notes, ADRs and READMEs unless their content states
-requirements; show exclusions and reasons so the boundary is reviewable.
-**STOP and ask the human to confirm or revise the proposed list. Wait for their
-answer before extracting requirements, assigning IDs or writing any manifest.**
-Do not treat silence or continued inventory as confirmation. A revised explicit
-list from the human is the confirmed selection and needs no second approval.
+For explicit document paths/globs, expand tracked files with `git ls-files --
+<paths-or-globs>`, apply the [selection filter](references/requirements.md), sort
+bytewise and use the eligible list without asking again. Report invalid paths
+and unmatched explicit globs rather than silently changing the requested list.
 
-After selection, read every selected document and inventory every deploy unit,
-entrypoint, store, queue, external and prompt with evidence paths. Linked files
-can support interpretation, but do not silently add them as PRDs. The confirmed
-or eligible explicit list becomes exactly `requirements.yaml` → `documents`, the source
-of truth for document scope. Report inaccessible/ambiguous evidence and missing
-deploy units; invent none. Keep excluded generated, vendored and credential files
-outside the inventory as specified in the reference.
+Otherwise propose candidate PRD/spec paths with one-line reasons; exclude drafts,
+notes, ADRs and READMEs unless they state requirements. If candidates exist,
+**STOP and ask the human to confirm/revise the list or choose "none: code-only"**.
+Wait before extracting, allocating IDs or writing manifests. If there are zero
+candidates, proceed in **code-only** mode without stopping and report that choice.
+Non-PRD feature prose remains evidence for capabilities, not another document.
 
-## 2. Requirements
+The selected paths become exactly `requirements.yaml` → `documents`, the source
+of truth. Document mode never supplements them with inferred capabilities unless
+the caller explicitly requests **mixed mode**. Code-only mode has no document or
+module records. Read the whole repository's architecture evidence in every mode.
 
-Write `requirements.yaml` with `version: 1`, `documents`, `modules`, `requirements`.
-Use only the selected document paths from step 1. Walk documents by sorted repo-relative path, sections and requirements in source
-order. Preserve valid explicit module/requirement IDs verbatim (for example `F1`,
-`F12`, `UC06` when used as a requirement ID). Allocate document identities by file:
+## 2. Document requirements
 
-- Documents: unique `PRD-1`, `PRD-2`, … by sorted path, even when several documents
-  describe the same use case. Keep a use-case code such as `UC02` in the title;
-  a functional and a technical document are separate documents, not one identity.
-- Modules: `M1`, `M2`, … globally by document then top-level content section
-  (Markdown `##`; the document title is not a section). Use one module named after
-  the document if it has no content sections.
-- Requirements: `<module-id>.R1`, `<module-id>.R2`, … within each module.
+In document/mixed mode, use [Common PRD structure](references/requirements.md#common-prd-structure)
+to identify requirement items, module boundaries and excluded sections. Preserve
+explicit IDs such as `FR-1`, `REQ-12` and `US-3`. Allocate `PRD-n` by sorted document
+path and `M-n` modules in source order; missing requirement IDs use `<module>.R<n>`.
+A shared feature code stays in both document titles, not in their document IDs.
+Reserve explicit IDs before allocating new ones. Only distinct requirement/module
+records with a real ID collision across documents receive a document-ID prefix;
+repeated mentions are not new records. Invalid/remaining ambiguous IDs are reported,
+not guessed or renumbered. Keep titles short and descriptions factual.
 
-Reserve all explicit IDs before allocating new IDs, skipping reserved numbers.
-IDs are globally unique across documents, modules, requirements and architecture
-nodes. Repeated mentions or cross-references are not new requirements. Only
-distinct module/requirement records with the same explicit ID are real collisions
-between documents; prefix each colliding
-ID with its document ID plus `.`; update references and report the mapping. If
-the resulting IDs still collide, IDs collide within a document, or any explicit
-ID violates `[A-Za-z0-9][A-Za-z0-9_.-]*`, stop and report the ambiguity instead of
-guessing. Do not renumber established IDs on later runs.
-Capture independently testable requirements, not every explanatory sentence.
-Keep the source meaning, a short title, a one-sentence description, document path,
-and initially empty `realized_by`. Report assigned IDs with source section anchors.
-Classify each requirement with optional `scope`, using only `architecture`
-(default when omitted), `ui`, `superseded` or `gap`, following the
-[scope rules](references/requirements.md). Pure UI/copy rules are `ui`; explicitly
-replaced historical rules are `superseded`. Initially architectural requirements
-with no implementation evidence become `gap` after the evidence pass, and are
-reported individually. Do not invent a fifth scope or fake architecture links.
-Explicit scope fields require a scope-capable CLI/schema; if unavailable, report
-the prerequisite before writing scoped requirements. Do not edit the CLI/schema
-or silently discard classifications to get a pass.
+Use only scopes `architecture` (default), `ui`, `superseded` and `gap` according to
+[requirements.md](references/requirements.md). Pure UI/copy is `ui`; explicitly
+replaced history is `superseded`; architecture lacking evidence becomes `gap`
+and is reported. Never fabricate links to satisfy coverage. These fields require
+PRD Twin 0.2.0 or a compatible schema; do not extend the CLI/schema or drop metadata.
+
+## 2b. Capabilities from code
+
+In code-only mode, or explicitly requested mixed mode, first complete the
+architecture inventory and manifests in steps 3–4. Then infer capabilities in
+this evidence order:
+
+1. README/docs feature lists that are not PRDs.
+2. Entrypoint groups: router/controller resource groups, GraphQL/RPC services,
+   CLI command modules, scheduled jobs, consumers, serverless handlers and
+   frontend/mobile route or screen groups.
+3. Smart-contract facets and public interfaces.
+4. Public SDK/library export groups.
+
+Group one cohesive resource/concern into a user-meaningful feature area; merge
+CRUD operations. Never create one capability per route, function or ABI method.
+Exclude health checks, metrics, migrations, development/test tooling, internal
+admin scaffolding and auth plumbing; a user-facing sign-in flow is a capability.
+Aim for roughly one capability per Entrypoint group, tens per repository at most.
+Recheck excess granularity and report counts and justified exceptions.
+
+For each capability write: `id: cap.<kebab-slug>` from a stable verb-object/resource
+title (for example `cap.manage-items`, `cap.transfer-items`), one factual description
+sentence from code, `source: inferred`, nonempty narrowest evidence `paths` sorted
+bytewise, and evidenced `realized_by`. Use `scope: architecture` by default, or `ui`
+only for a pure-presentation frontend feature; never `gap` or `superseded` for an
+inference. Omit `module`; inferred capabilities have no PRD modules. Reserve the
+`cap` domain, keep established slugs and report collisions rather than suffixing
+paths or guessing intent. Never call inferred capabilities PRD requirements.
+
+Apply the realization rules in step 5, except the exposing Entrypoint **is**
+included for an inferred capability. Report missing evidence instead of inventing
+a capability. Continue with strict validation and the view in step 6.
 
 ## 3. Profile
 
@@ -115,7 +126,7 @@ from deployable Entrypoints, per package: a package reached from exactly one
 deployable belongs to that deployable; one reached from several is shared.
 For qualifying modules in such a shared package, use `components/<package-slug>.yaml`
 and IDs `<package-slug>.<module-slug>` (for example
-`services.invoice-extraction`, `api.invoicing-email-intake`). These shared nodes
+`services.processing`, `api.intake`). These shared nodes
 have no `runs_in`; reach them through calls starting at the deployables'
 Entrypoints. For code or prompts outside a declared workspace package, assess
 consumers per containing code/prompt directory: exactly one means deployment
@@ -126,10 +137,10 @@ consumer or duplicate it.
 Omit empty domains. Resolve ownership from consumers before allocating IDs.
 
 Apply the exact [naming rules](references/naming.md): the node's own declared name
-has precedence; strip deployment interpolation and evidenced environment/prefix
+has precedence; strip deployment template and evidenced environment/prefix
 tokens before slugging; use compact semantic names, never flattened full paths.
 Different concrete kinds sharing a name use the concrete-kind suffix, e.g.
-`data.docuseal-database` and `data.docuseal-bucket`. Keep established IDs after
+`data.assets-database` and `data.assets-bucket`. Keep established IDs after
 renames in incremental work.
 
 Apply this granularity:
@@ -168,7 +179,7 @@ processed in bounded sections without skipping PRDs or duplicating shared nodes.
 
 ## 5. Realization
 
-For architectural requirements, fill `realized_by` with directly realizing Entrypoint,
+For document-sourced architectural requirements, fill `realized_by` with directly realizing Entrypoint,
 Component, Prompt and External nodes supported by the requirement and code.
 Include an Entrypoint only when the requirement describes that trigger or intake;
 an entrypoint that merely reaches the implementation is context, not realization.
@@ -184,6 +195,8 @@ coverage warning. Mark missing architecture implementation `scope: gap`, keep
 requirements unlinked rather than creating architecture nodes for them. Recheck
 scope against [requirements.md](references/requirements.md) after evidence review;
 classification does not prove implementation or excuse unresolved diagnostics.
+For inferred capabilities include the exposing Entrypoint and retain `source`/`paths`;
+never turn missing inferred evidence into a gap record.
 
 ## 6. Validate and deliver
 
@@ -195,7 +208,7 @@ After strict success run `prd-twin view --root <repository-root>` and report the
 HTML path. Generated `.prd-twin/build/` is ignored, never committed as source.
 
 Deliver: PRDs/domains covered; assigned or disambiguated IDs and source sections;
-document-selection mode and confirmed paths; requirement counts by scope and each
+mode and confirmed paths (if any); document/inferred counts, scope counts and each
 gap/superseded decision with evidence;
 profile choices and any added concrete kinds; counts per core kind and Component
 counts per deployable/shared package or directory; gaps and assumptions with evidence;

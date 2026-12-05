@@ -5,8 +5,8 @@ From the repository root, collect this inventory before reading domains:
 ```sh
 git ls-files | LC_ALL=C sort
 git ls-files -- '*.md' '*.mdx' '*.rst' '*.txt' '*.adoc' '*.pdf' '*.docx' | LC_ALL=C sort
-git ls-files -- '*Dockerfile*' '*compose*.yml' '*compose*.yaml' '*.tf' '*.tf.json' '*cron*' '*Procfile*' '*Chart.yaml' '*values*.yaml' '*deployment*.yaml' '*deployment*.yml' '*serverless*' '*vercel.json' '*package.json' '*pyproject.toml' '*Cargo.toml' '*go.mod' '*.csproj' '*pom.xml' | LC_ALL=C sort
-git ls-files -- '*.yaml' '*.yml' '*.json' '*.toml' '*.sql' '*.py' '*.ts' '*.tsx' '*.js' '*.go' '*.rs' '*.java' '*.kt' '*.cs' '*.rb' '*.php' '*.sh' '*prompt*' | LC_ALL=C sort
+git ls-files -- '*Dockerfile*' '*compose*.yml' '*compose*.yaml' '*.tf' '*.tf.json' '*cron*' '*Procfile*' '*Chart.yaml' '*values*.yaml' '*deployment*.yaml' '*deployment*.yml' '*serverless*' '*vercel.json' '*package.json' '*pyproject.toml' '*Cargo.toml' '*go.mod' '*.csproj' '*pom.xml' 'hardhat.config.*' '*foundry.toml' '*serverless.yml' '*template.yaml' '*cdk.json' '*app.json' '*AndroidManifest.xml' '*Info.plist' '*pubspec.yaml' | LC_ALL=C sort
+git ls-files -- '*.yaml' '*.yml' '*.json' '*.toml' '*.sql' '*.py' '*.ts' '*.tsx' '*.js' '*.go' '*.rs' '*.java' '*.kt' '*.cs' '*.rb' '*.php' '*.sh' '*.sol' '*.vy' '*.move' '*.swift' '*.dart' '*.kt' '*prompt*' | LC_ALL=C sort
 ```
 
 Git pathspec `*` spans directories here. The first, complete list is the coverage
@@ -19,8 +19,10 @@ Read applicable repo instructions and ignore rules before opening candidates.
 Never execute application code or deployment commands to discover architecture.
 
 Identify candidate PRDs from filenames, titles and content: PRD, product
-requirements, specification, use cases, acceptance criteria. Propose paths with
-one-line reasons across apps/packages/docs, not just the first PRD. Exclude
+requirements, specification, features, acceptance criteria. Propose paths with
+one-line reasons across apps/packages/docs, not just the first PRD. With no
+candidates, continue code-only and report it; a feature-list README is capability
+evidence, not automatically a PRD. Exclude
 drafts, notes, ADRs and READMEs unless they state requirements. Follow the
 [selection gate](requirements.md): stop for confirmation unless the caller gave
 an explicit list/globs, then extract only from that selection. Do not silently add
@@ -44,7 +46,7 @@ shared nodes under each consumer. Traverse helpers/repositories/clients
 to understand the interaction, but do not promote that plumbing into Components.
 Read logical resource labels and tracked prefix/environment definitions before
 normalizing deployment names; never expand templates from real environment data.
-Two functional/technical documents headed with the same use-case code remain two
+Two functional/technical documents sharing a feature code remain two
 document records; distinguish a repeated reference from a distinct requirement
 before deciding whether its explicit ID really collides.
 
@@ -52,3 +54,13 @@ Before writing, keep a compact ledger: sorted PRD paths and their modules/IDs,
 deploy units and descriptors, node ID → evidence paths → owner domain, and
 unresolved cross-domain links. Revisit the full inventory at the end for coverage.
 When evidence disagrees, describe the mismatch instead of choosing silently.
+
+For code-only capabilities, consult non-PRD README/docs feature lists first, then
+Entrypoint groups, contract facets/public interfaces and SDK/library exports.
+Frontend/mobile routes are architectural entry modules, not every UI component.
+Trace serverless deployment descriptors to function handlers. For contract systems,
+read deployment scripts and proxy/diamond/facet wiring; omit factory-created runtime
+instances. Off-chain code calls in-repository facets directly; use a blockchain
+External for out-of-repository contracts, raw RPC/indexing and event reads.
+Published package exports and CLI command modules provide boundaries even without
+a long-running server. Do not execute builds, deployment scripts or chain calls.

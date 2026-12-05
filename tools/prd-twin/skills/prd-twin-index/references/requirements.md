@@ -6,7 +6,7 @@ to propose paths with one-line reasons. Drafts, notes, ADRs and READMEs are excl
 by default; include them in the proposal when they actually state requirements.
 Linked technical evidence may inform the graph without becoming another PRD.
 
-Without caller-supplied paths/globs, stop after the proposal and ask for human
+When candidates exist without caller-supplied paths/globs, stop after the proposal and ask for human
 confirmation. Do not extract requirements, allocate IDs or write `.prd-twin/`
 until the answer arrives. An explicit list or globs already authorizes that
 selection; expand repo-relative Git pathspecs over tracked files, sort and
@@ -25,6 +25,45 @@ A rename updates the existing document path and keeps its ID. A previously
 unindexed document merely discovered or modified by the PR is a reported candidate,
 not permission to add it. Requirements added to an already selected PRD remain
 within that document, without creating a new document identity.
+
+## Common PRD structure
+
+Requirement items are explicit-ID lines, list items, headings or table rows with
+an ID column matching `[A-Z]{1,6}[-_]?\d+(\.\d+)*` (for example `FR-1`, `REQ-12`,
+`US-3`); user stories ("As a … I want … so that …"); or numbered shall/must items
+inside Requirements sections. Preserve explicit IDs verbatim. Fold acceptance
+criteria into the parent's description unless they have their own explicit ID.
+Nonfunctional requirements are records too: link only nodes they explicitly
+constrain; otherwise mark gap and report it, rather than broadly linking everything.
+
+Overview, Background, Problem, Goals, Non-goals, Out of scope, Metrics, Milestones,
+Open questions, Glossary and Appendix are not requirement sections; an explicit
+requirement ID on an item overrides that exclusion. Do not treat every explanatory
+sentence or heading as a requirement.
+
+A module is the lowest heading directly containing requirement items within a
+requirement-bearing section, in source order. A flat list under Requirements uses
+"Functional requirements"; with no headings use one module named after the document.
+Document IDs are `PRD-n` by sorted path; module IDs are `M-n`; missing requirement
+IDs are `<module>.R<n>`. Reserve explicit IDs first and retain the collision rules
+in the skill. Two documents may share a feature code in their titles while keeping
+unique document IDs.
+
+## Modes without documents
+
+No candidate PRDs means code-only inference without a confirmation stop; report
+the mode. When candidates exist, the proposal offers "none: code-only". Mixed
+inference alongside selected documents requires an explicit request. An explicit
+architecture-only request uses no requirements (`requirements.yaml` may be absent
+or contain just `version: 1`).
+
+Code-inferred capabilities have `source: inferred`, `cap.<slug>` IDs, nonempty
+validated `paths`, no module and scope architecture or ui only. Their purpose is
+to describe evidenced behavior, never to claim product intent or missing features.
+Document records default to `source: document` and require a module linked to a
+real document. For document requirements, evidence paths are optional.
+
+## Document requirement scopes
 
 Use only these optional requirement `scope` values:
 
@@ -45,6 +84,6 @@ only scoped/affected requirements; report ambiguity rather than changing unrelat
 records. Schema acceptance does not waive validation errors or warnings.
 
 Explicit scope fields require a CLI/schema that supports this optional field.
-With an older CLI, report the version/schema prerequisite; never extend its schema,
+With an older CLI, report the 0.2.0/schema prerequisite; never extend its schema,
 drop a scope tag or substitute an unlisted value to force validation. The
 architecture default can be represented by omission.

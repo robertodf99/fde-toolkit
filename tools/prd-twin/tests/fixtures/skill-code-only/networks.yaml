@@ -1,0 +1,2 @@
+network: local-chain
+rpc: supplied-by-operator

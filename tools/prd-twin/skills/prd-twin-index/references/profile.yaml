@@ -3,21 +3,31 @@ name: repository-slug
 node_kinds:
   scheduled_job: {core: Deployable}
   function_app: {core: Deployable}
+  frontend: {core: Deployable}
+  mobile_app: {core: Deployable}
+  cli: {core: Deployable}
+  library: {core: Deployable}
+  contract: {core: Deployable}
   worker: {core: Deployable}
   service: {core: Deployable}
+  function_handler: {core: Entrypoint}
+  public_api: {core: Entrypoint}
   router: {core: Entrypoint}
   consumer: {core: Entrypoint}
   script: {core: Entrypoint}
   entrypoint: {core: Entrypoint}
+  facet: {core: Component}
   command_handler: {core: Component}
   query_handler: {core: Component}
   component: {core: Component}
   bucket: {core: DataStore}
+  cache: {core: DataStore}
   database: {core: DataStore}
   table_queue: {core: Queue}
   topic: {core: Queue}
   command_bus: {core: Queue}
   queue: {core: Queue}
+  blockchain: {core: External}
   llm: {core: External}
   external: {core: External}
   prompt: {core: Prompt}

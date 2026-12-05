@@ -16,7 +16,7 @@ Prefer the orchestrator's logical service/job name over its generated runtime
 name or Docker build-directory name. If only a physical name is available,
 before normalization:
 
-1. Remove whole `${...}` and `{{...}}` interpolation expressions and bare
+1. Remove whole `${...}` and `{{...}}` template expressions and bare
    `var.<identifier>` / `local.<identifier>` references. Do not evaluate templates
    or read runtime settings to expand them.
 2. Remove separate environment/prefix tokens whose role is established by tracked
@@ -58,8 +58,8 @@ basename. Outside a declared workspace package, aggregate usage per containing
 code/prompt directory and use its basename when shared: `common/` → `common`,
 `prompts/extract.md` → `prompts.extract`. These shared nodes have no `runs_in`.
 Use the qualifying module's own name as the node slug. Package paths
-such as `packages/services/src/invoices/extraction.ts` belong in `paths`, never
-flattened into `packages-services-src-invoices-extraction` IDs. Shared ownership
+such as `packages/services/src/items/extraction.ts` belong in `paths`, never
+flattened into `packages-services-src-items-extraction` IDs. Shared ownership
 does not override the [Component rules](kinds.md). If two owners produce
 the same domain filename, report the ownership collision before writing it.
 
@@ -75,8 +75,8 @@ Resolve same-domain node-name collisions in this order:
    keeps `<domain>.<domain>`; a colliding Component gets the suffix instead.
    The short name is the concrete profile key
    with `_` replaced by `-`, without invented abbreviations: `database`, `bucket`,
-   `table-queue`, etc. Thus database and bucket both named `docuseal` become
-   `data.docuseal-database` and `data.docuseal-bucket`, not path-prefixed IDs.
+   `table-queue`, etc. Thus database and bucket both named `assets` become
+   `data.assets-database` and `data.assets-bucket`, not path-prefixed IDs.
 
 Reserve `data` and `external` as shared resource domains. After resolving genuine
 deployment duplicates with the descriptor prefix above, other domain collisions
@@ -88,3 +88,9 @@ pending human approval, preserve existing nodes and place new siblings in their
 existing domain instead of applying an automatic ownership migration. New siblings
 in a now-shared package/directory have no `runs_in`, despite that historical
 prefix; preserve the existing nodes' legacy `runs_in` until the move is approved.
+
+Reserve `cap` for inferred capability IDs. Derive a stable kebab-case verb-object
+or resource title (`cap.manage-items`, `cap.transfer-items`), not a route, function
+signature, ABI method or full path. Merge CRUD operations into one feature area.
+Report collisions and keep established slugs on updates; inferred capabilities
+have no document/module IDs and never masquerade as PRD requirements.

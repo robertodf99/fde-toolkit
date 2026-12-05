@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import shutil
 from pathlib import Path
 import tempfile
 import time
@@ -145,6 +146,31 @@ def main():
         assert 'Scope: superseded' in page.locator('#requirements').inner_text()
         if args.screenshots:
             screenshot('view-scope.png')
+        # A document-free capability is identified in both selector and details.
+        inferred_root = root / 'code-only'
+        shutil.copytree(Path(__file__).parent / 'fixtures/skill-code-only', inferred_root,
+                        ignore=shutil.ignore_patterns('build'))
+        inferred = load_model(inferred_root)
+        html.write_text(render(inferred))
+        page.goto(html.as_uri())
+        page.wait_for_function("typeof cy !== 'undefined' && cy && cy.nodes().length > 0")
+        assert not page.get_by_label('Module', exact=True).is_visible()
+        page.get_by_label('Requirement', exact=True).select_option('cap.manage-items')
+        label = page.locator('#requirement option:checked').inner_text()
+        assert 'inferred' in label
+        assert 'Source: inferred' in page.locator('#detail-kind').inner_text()
+        assert 'Scope: architecture' in page.locator('#detail-kind').inner_text()
+        assert 'contracts/Items.sol' in page.locator('#paths').inner_text()
+        parity(inferred, requirement='cap.manage-items')
+        if args.screenshots:
+            screenshot('view-inferred.png')
+        inferred.requirements = []
+        html.write_text(render(inferred))
+        page.goto(html.as_uri())
+        page.wait_for_function("typeof cy !== 'undefined' && cy && cy.nodes().length > 0")
+        assert not page.get_by_label('Requirement', exact=True).is_visible()
+        assert not page.get_by_label('Module', exact=True).is_visible()
+        print('Inferred marking, evidence details and empty-control visibility passed.')
         # Same hand-checked fixture as the CI-safe Python contract test.
         fixture = json.loads((Path(__file__).parent / 'fixtures/projection.json').read_text())
         for case in [fixture] + fixture['flow_cases']:

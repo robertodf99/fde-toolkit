@@ -1,0 +1,33 @@
+version: 1
+requirements:
+- id: cap.manage-items
+  title: Manage items
+  description: Create, update and list item records through the public lifecycle interface.
+  source: inferred
+  paths:
+  - apps/web/routes/items.tsx
+  - contracts/Items.sol
+  realized_by:
+  - sdk.public
+  - system.items
+  - web.items
+- id: cap.transfer-items
+  title: Transfer items
+  description: Transfer items through the public transfer interface.
+  source: inferred
+  paths:
+  - apps/web/routes/items.tsx
+  - contracts/Transfers.sol
+  realized_by:
+  - sdk.public
+  - system.transfers
+  - web.items
+- id: cap.observe-events
+  title: Observe events
+  description: Read item events through the SDK network provider.
+  source: inferred
+  paths:
+  - sdk/src/index.ts
+  realized_by:
+  - external.chain
+  - sdk.public

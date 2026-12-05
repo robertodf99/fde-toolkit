@@ -1,0 +1,10 @@
+version: 1
+domain: external
+nodes:
+- id: external.chain
+  kind: blockchain
+  name: local-chain
+  description: Provide raw event reads from the network.
+  paths:
+  - networks.yaml
+relations: []
