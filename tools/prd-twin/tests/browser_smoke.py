@@ -47,7 +47,7 @@ def main():
                     const source = edge.source().position(), target = edge.target().position(), middle = edge.midpoint();
                     return Math.abs((target.x - source.x) * (middle.y - source.y)
                       - (target.y - source.y) * (middle.x - source.x)) > 1;
-                })"""), 'Overview edges are straight through the column rows'
+                })"""), 'Overview edges must be curved; routing may cross intermediate nodes'
                 boxes = page.evaluate("cy.nodes().map(n => n.renderedBoundingBox({includeLabels: false}))")
                 assert not any(a['x1'] < b['x2'] and b['x1'] < a['x2'] and a['y1'] < b['y2'] and b['y1'] < a['y2']
                                for i, a in enumerate(boxes) for b in boxes[i + 1:]), 'Overview nodes overlap'

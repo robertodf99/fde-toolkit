@@ -45,13 +45,18 @@ local `.venv/` and generated `.prd-twin/build/` can simply be deleted.
   grid fallback if a force layout returns invalid positions.
 - **Overview** shows Deployable, Queue, DataStore and External nodes, arranged
   in columns by core kind with curved connections. Queue, DataStore and External
-  nodes remain visible even when hosted by a Deployable. Hosted Component,
+  nodes remain visible even when hosted by a Deployable. Their hosting
+  (`runs_in`) is shown only in Detail. Hosted Component,
   Entrypoint and Prompt nodes collapse into their deployment; unhosted nodes of
   those kinds are omitted.
   Endpoints of collapsed nodes are lifted to their Deployables; connections
   are aggregated by directed source/target pair. Labels list distinct profile
   relation names and the total original edge count, for example `calls, reads (3)`. Self-edges after lifting
   are omitted; Detail retains genuine self-loops such as job transitions.
+
+Known limitation: Overview curves only clear adjacent cells. Edges spanning
+several columns can pass under intermediate nodes. Use filters or Detail to
+read their endpoints.
 
 An unfiltered graph with more than 150 nodes opens in Overview; smaller graphs
 open in Detail. Selecting a module or requirement switches to Detail. You can
