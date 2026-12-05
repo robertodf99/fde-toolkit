@@ -40,7 +40,8 @@ baseline diagnostics. Existing unrelated failures stay reported, not silently
 repaired. A successful baseline is useful evidence for a no-op.
 Treat `requirements.yaml` → `documents` as the document source of truth. Never
 add documents by rediscovery during an ordinary feature PR. Add one only when
-the PR adds a PRD/spec or the human explicitly requests it; update an existing
+the PR clearly adds a PRD/spec or the human explicitly requests it; report
+ambiguous additions as candidates for the human. Update an existing
 record's path for a rename rather than creating a new document. Follow the
 [document and scope rules](../prd-twin-index/references/requirements.md).
 
@@ -62,7 +63,7 @@ Inspect newly added paths even when no existing node covers them:
 | New/removed requirement-realizing service or service called directly by an Entrypoint | Qualifying Component and observed calls |
 | Package or shared code/prompt directory outside packages gains/loses deployable consumers | Report proposed ownership moves; preserve existing nodes pending approval |
 | Queue/topic or migration introducing/removing a table queue | Queue and producer/consumer relations |
-| New/removed logical database or bucket | DataStore and reads/writes; ordinary tables remain in the database description |
+| New/removed logical database or bucket | DataStore and reads/writes |
 | New/removed external client integration | External and caller relations |
 | New/removed prompt file or prompt consumer | Prompt and caller relations |
 | Renamed/moved evidence path | Paths and references, retaining existing node IDs |
@@ -91,26 +92,21 @@ even when bootstrap would now choose a shared domain. Preserve existing IDs.
 New siblings in that now-shared package/directory have no `runs_in`; the retained
 historical domain does not assign them to its deployable. Existing `runs_in`
 relations remain untouched while the move is pending approval.
+If a shared owner loses consumers down to one, report the move back; new siblings
+retain the existing shared domain without `runs_in` pending approval.
 If siblings have conflicting existing domains, report the ambiguity before
 adding nodes rather than silently choosing a migration. A wholly new owner with
 no modeled siblings follows the bootstrap ownership rules.
 
-A Component must realize a requirement OR be called directly by an Entrypoint.
-Never add helpers, utilities, repositories, DTOs, mappers, clients, formatters or
-validators as Components. Trace through that plumbing to its architectural effect;
-client wrappers map to caller → External relations. A qualifying module with its own
-service behavior plus an External call is a Component; a pure forwarding wrapper
-is an excluded client. Do not expand an import graph
-into hundreds of Components. Recheck the affected owner if its Component count
+Apply [Component eligibility/exclusions and store granularity](../prd-twin-index/references/kinds.md),
+tracing excluded plumbing to its architectural effect. Recheck the affected owner
+if its Component count
 exceeds roughly tens; report necessary exceptions rather than dropping coverage.
 Report affected existing nodes that fail eligibility as granularity findings;
 never delete them for eligibility alone. Preserve their IDs and references, and
 leave unrelated owners intact. Removal requires evidence that the architectural
 role is gone, not just the stricter new rule.
-DataStore nodes are logical databases or buckets only, never ordinary tables even
-when a PRD names them. A table used as a queue is a Queue (`table_queue`), not a
-DataStore. Mention other tables in the database description if useful. Report
-existing table-level DataStores as granularity findings instead of automatically
+Report existing table-level DataStores as granularity findings instead of automatically
 consolidating unrelated nodes or creating more of them.
 
 Internal logic, tests, refactors or dependency bumps without an architectural

@@ -33,8 +33,7 @@ and prompt loading sites. Search those tracked files with `rg` as needed.
 Distinguish a database table queue from an ordinary table by enqueue/claim/ack
 or equivalent producer/consumer behavior. Record paths and observed interactions;
 dependencies in a package manifest alone do not prove a running integration.
-Ordinary tables, including PRD-named ones, remain inside their logical database
-description. Only a queue table is a separate node, with core Queue.
+Apply the [store granularity rules](kinds.md) to database evidence.
 
 For monorepos, read tracked workspace/package manifests and trace actual consumers
 of qualifying service modules. Trace usage transitively from deployable Entrypoints

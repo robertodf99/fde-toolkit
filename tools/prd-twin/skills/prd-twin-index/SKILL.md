@@ -34,7 +34,8 @@ CLI nor uv is available, report the prerequisite and stop. Always pass `--root
 Run the fixed tracked-file inventory in [evidence.md](references/evidence.md).
 If the caller supplies an explicit document list or repo-relative globs, resolve
 them against tracked files with `git ls-files -- <paths-or-globs>`, deduplicate
-and sort bytewise (`LC_ALL=C`). Use exactly that selection without asking again;
+and sort bytewise (`LC_ALL=C`). Apply the [selection filter](references/requirements.md)
+and use eligible documents without asking again;
 it overrides default document-discovery heuristics. Report missing/unreadable
 inputs or empty glob matches and stop rather than substituting another list.
 
@@ -49,7 +50,7 @@ list from the human is the confirmed selection and needs no second approval.
 After selection, read every selected document and inventory every deploy unit,
 entrypoint, store, queue, external and prompt with evidence paths. Linked files
 can support interpretation, but do not silently add them as PRDs. The confirmed
-or explicit list becomes exactly `requirements.yaml` → `documents`, the source
+or eligible explicit list becomes exactly `requirements.yaml` → `documents`, the source
 of truth for document scope. Report inaccessible/ambiguous evidence and missing
 deploy units; invent none. Keep excluded generated, vendored and credential files
 outside the inventory as specified in the reference.
@@ -137,24 +138,16 @@ Apply this granularity:
 | --- | --- |
 | Deployable | Independently deployed service, worker, function bundle or scheduled job |
 | Entrypoint | Router/controller module, consumer adapter or executable script; never a route or function |
-| Component | Service module that realizes a requirement OR is called directly by an Entrypoint, subject to the exclusions below |
-| DataStore | Logical database or bucket; never a separate table, even when a PRD names it |
+| Component | Service module qualifying under the [Component rules](references/kinds.md) |
+| DataStore | Logical database or bucket; apply the [store rules](references/kinds.md) |
 | Queue | Queue, topic, asynchronous bus or table used as a queue (classify table queues here) |
 | External | Third-party system, regardless of number of API operations |
 | Prompt | Versioned prompt file |
 
-A Component must satisfy that inclusion rule. Never create Component nodes for
-helpers, utilities, repositories, DTOs, mappers, clients, formatters or validators,
-even when called directly. Represent a client by the observed relation from its
-architectural caller to the target External, not by a client-wrapper Component.
-Classify behavior rather than filenames: a qualifying module with its own service
-behavior (for example building a receipt) plus an External call is a Component;
-a pure forwarding/transport wrapper without that behavior is an excluded client.
+Use [kinds.md](references/kinds.md) as the single source for Component eligibility,
+exclusions and DataStore/table granularity.
 Trace through excluded plumbing to retain the meaningful call/read/write relation.
 Do not recursively turn every imported or called module into a Component.
-Ordinary tables belong to their logical database; mention PRD-named tables in
-its description when useful. Only a table used as a queue gets its own node,
-with core Queue (`table_queue`), never core DataStore.
 
 Use `version: 1`, `domain`, `nodes`, `relations` in each file. Every node has a
 short name, one-sentence description and the narrowest existing repo-relative

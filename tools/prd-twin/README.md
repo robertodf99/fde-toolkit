@@ -139,9 +139,8 @@ of truth. Discovery excludes drafts, notes, ADRs and READMEs unless they state
 requirements; the caller's explicit selection overrides that heuristic. Update
 adds documents only for PR-added PRDs/specs or an explicit human request.
 
-DataStores represent logical databases or buckets. PRD-named ordinary tables stay
-inside the database description; only a table used as a queue has its own node,
-mapped to Queue. Requirement `scope` is optional and uses only `architecture`
+Architecture nodes follow the [Component and store rules](skills/prd-twin-index/references/kinds.md).
+Requirement `scope` is optional and uses only `architecture`
 (the default), `ui`, `superseded` or `gap`. UI/copy and superseded history stay
 unlinked; missing architectural evidence is an explicitly reported gap. Explicit
 scope fields require a compatible CLI/schema; the skills report that prerequisite

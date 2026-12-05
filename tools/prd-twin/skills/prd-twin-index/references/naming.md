@@ -60,7 +60,7 @@ code/prompt directory and use its basename when shared: `common/` → `common`,
 Use the qualifying module's own name as the node slug. Package paths
 such as `packages/services/src/invoices/extraction.ts` belong in `paths`, never
 flattened into `packages-services-src-invoices-extraction` IDs. Shared ownership
-does not override the Component inclusion/exclusion rules. If two owners produce
+does not override the [Component rules](kinds.md). If two owners produce
 the same domain filename, report the ownership collision before writing it.
 
 Resolve same-domain node-name collisions in this order:

@@ -33,7 +33,7 @@ and stays outside its realization list.
 a table in the existing logical database, and updates F1's source text. The
 affected requirement ID is F1. `twin.diff` is the minimal expected manifest patch;
 `expected/.prd-twin/` holds the entire resulting manifest for byte comparison.
-The table is not a separate DataStore: the PRD does not name it. Existing profile,
+Ordinary tables never become DataStores; this table stays in `data.orders`' description. Existing profile,
 data, external and worker files stay byte-identical. New nodes/relations are
 inserted at their sorted positions, matching bootstrap order;
 unrelated requirement records remain unchanged.

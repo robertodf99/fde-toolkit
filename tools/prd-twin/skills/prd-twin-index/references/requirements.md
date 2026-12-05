@@ -12,14 +12,16 @@ until the answer arrives. An explicit list or globs already authorizes that
 selection; expand repo-relative Git pathspecs over tracked files, sort and
 deduplicate, and proceed without asking. Respect explicit selection even when
 discovery would otherwise exclude a document. Report unreadable/missing paths
-and unmatched globs instead of silently changing the list. Never read credentials
-or runtime data because a broad glob happened to match them.
+and unmatched globs instead of silently changing the list. Drop and report
+non-document or credential/runtime-data matches without reading sensitive files;
+if no eligible documents remain, stop.
 
 `requirements.yaml` → `documents` must contain exactly the confirmed/explicit
-paths, one unique document ID per path. Incremental work uses those records as
+eligible paths, one unique document ID per path. Incremental work uses those records as
 the source of truth. Do not rediscover extra documents for an ordinary feature
-PR. Add a document only when the PR adds a PRD/spec or the human explicitly asks;
-a rename updates the existing document path and keeps its ID. A previously
+PR. Add only a clearly identifiable PR-added PRD/spec or an explicitly requested
+document; report ambiguous additions as candidates for the human.
+A rename updates the existing document path and keeps its ID. A previously
 unindexed document merely discovered or modified by the PR is a reported candidate,
 not permission to add it. Requirements added to an already selected PRD remain
 within that document, without creating a new document identity.

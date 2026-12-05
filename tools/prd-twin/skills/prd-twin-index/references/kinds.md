@@ -32,6 +32,7 @@ dependency does not establish a style. Describe the evidence that supports it.
 New concrete kinds need a reason no catalog kind fits, and must map to one of the
 seven architecture core kinds. Keep the closed core and schemas unchanged.
 
+A Component must realize a requirement OR be called directly by an Entrypoint.
 All Component kinds obey the same trimming rule: never helpers, utilities,
 repositories, DTOs, mappers, clients, formatters or validators, even if directly
 called. Model a client integration as a relation from the architectural caller
