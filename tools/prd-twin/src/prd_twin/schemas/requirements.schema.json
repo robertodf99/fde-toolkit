@@ -22,8 +22,21 @@
           "path": {
             "type": "string",
             "minLength": 1
+          },
+          "uri": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[A-Za-z][A-Za-z0-9+.-]*://[^\\s/?#][^\\s]*$"
+          },
+          "revision": {
+            "type": "string"
           }
         },
+        "oneOf": [
+          {"required": ["path"]},
+          {"required": ["uri"]}
+        ],
+        "dependentRequired": {"revision": ["uri"]},
         "required": [
           "id",
           "title"

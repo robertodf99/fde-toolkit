@@ -1,6 +1,6 @@
 ---
 name: prd-twin-index
-description: Use when bootstrapping PRD Twin from selected PRDs or code-inferred capabilities, or mapping architecture alone, including repositories and monorepos without a PRD.
+description: Use when bootstrapping PRD Twin from selected repo or external PRDs, code-inferred capabilities, or architecture alone, including repositories and monorepos without a PRD.
 ---
 
 # Bootstrap PRD Twin
@@ -41,16 +41,31 @@ For explicit document paths/globs, expand tracked files with `git ls-files --
 bytewise and use the eligible list without asking again. Report invalid paths
 and unmatched explicit globs rather than silently changing the requested list.
 
-Otherwise propose candidate PRD/spec paths with one-line reasons, applying the
+For caller-supplied external links, file IDs or folders, search available tools
+by source name (e.g. Google Drive/Docs, Notion, Confluence or SharePoint) for an
+MCP connector. Fetch each selected document through that connector as text/Markdown
+and apply the same selection filter and common PRD structure. If no connector is
+available or authentication is needed, STOP and report; never guess content or
+fetch it outside the connector (no curl or ad-hoc HTTP).
+Do not write fetched content into the repo or `.prd-twin`;
+retain only document metadata (`id`, `title`, `uri`, optional `revision`) and the
+extracted module/requirement records. Use the connector's stable reference/URL and
+modifiedTime/version ID as revision when available; never invent a revision.
+Candidate discovery stays repo-only unless the caller names an external folder.
+Folder candidates need human confirmation; explicit external document selections
+need no second approval. See [External PRDs](references/requirements.md#external-prds).
+
+When no explicit document selection was supplied, propose repo PRD/spec candidates
+with one-line reasons, applying the
 [content selection rules](references/requirements.md); guides/marketing and
 prerequisites are not PRDs. Exclude drafts, notes, ADRs and READMEs unless they
 state requirements. If candidates exist,
 **STOP and ask the human to confirm/revise the list or choose "none: code-only"**.
-Wait before extracting, allocating IDs or writing manifests. If there are zero
-candidates, proceed in **code-only** mode without stopping and report that choice.
+Wait before extracting, allocating IDs or writing manifests. With neither selected
+documents nor PRD candidates, proceed in **code-only** mode without stopping and report that choice.
 Non-PRD feature prose remains evidence for capabilities, not another document.
 
-The selected paths become exactly `requirements.yaml` → `documents`, the source
+The selected paths/URIs become exactly `requirements.yaml` → `documents`, the source
 of truth. Document mode never supplements them with inferred capabilities unless
 the caller explicitly requests **mixed mode**. Code-only mode has no document or
 module records. Read the whole repository's architecture evidence in every mode.
@@ -60,7 +75,8 @@ module records. Read the whole repository's architecture evidence in every mode.
 In document/mixed mode, use [Common PRD structure](references/requirements.md#common-prd-structure)
 to identify requirement items, module boundaries and excluded sections. Preserve
 explicit IDs such as `FR-1`, `REQ-12` and `US-3`. Allocate `PRD-n` by sorted document
-path and `M-n` modules in source order; missing requirement IDs use `<module>.R<n>`.
+path first, then external documents by URI, both bytewise. Allocate `M-n` modules
+in source order; missing requirement IDs use `<module>.R<n>`.
 A shared feature code stays in both document titles, not in their document IDs.
 Reserve explicit IDs before allocating new ones. Only distinct requirement/module
 records with a real ID collision across documents receive a document-ID prefix;

@@ -46,7 +46,8 @@ class GroupingFixtureTests(SkillCliMixin, unittest.TestCase):
                 members = {}
                 for path in paths:
                     source = Path(path)
-                    slug = source.parent.name if case['expected_layout'] == 'directories' else (
+                    grouped = case['expected_layout'] in ('directories', 'mixed') and source.parent.name not in case.get('ungrouped_directories', [])
+                    slug = source.parent.name if grouped else (
                         source.parent.name + '-' + source.stem.replace('_', '-'))
                     members.setdefault('api.' + slug, []).append(path)
 
@@ -80,6 +81,15 @@ class GroupingFixtureTests(SkillCliMixin, unittest.TestCase):
                     self.assertEqual(len(components), len(case['directories']))
                     self.assertTrue(all(len({Path(p).parent for p in n.paths}) == 1 for n in components))
                     self.assertEqual(case['report'], 'grouped')
+                elif case['expected_layout'] == 'mixed':
+                    for owner, count in case['directories'].items():
+                        owned = [n for n in components if Path(n.paths[0]).parent.name == owner]
+                        if owner in case['ungrouped_directories']:
+                            self.assertEqual(len(owned), count)
+                            self.assertTrue(all(len(n.paths) == 1 for n in owned))
+                        else:
+                            self.assertEqual(len(owned), 1)
+                            self.assertEqual(len(owned[0].paths), count)
                 else:
                     self.assertTrue(all(len(n.paths) == 1 for n in components))
                     if case['report'] == 'flat-directory-exception':

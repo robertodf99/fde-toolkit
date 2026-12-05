@@ -25,3 +25,17 @@ cases:
   expected_layout: modules
   existing_ungrouped: 40
   report: propose-grouping
+- name: large-flat-with-other-directory
+  directories: {flat: 40, other: 1}
+  excluded_helpers: 0
+  expected_components: 41
+  expected_layout: mixed
+  ungrouped_directories: [flat]
+  report: flat-directory-exception
+- name: oversized-flat-with-other-directory
+  directories: {flat: 41, other: 2}
+  excluded_helpers: 0
+  expected_components: 42
+  expected_layout: mixed
+  ungrouped_directories: [flat]
+  report: flat-directory-exception

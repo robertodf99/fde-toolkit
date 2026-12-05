@@ -9,5 +9,6 @@
 - FR-2: The API must retrieve one item by key.
   - Return the item when it exists.
   - AC-1: The API must reject a missing item key.
+  - AC-2: The API must reject duplicate item keys on creation.
 
-The acceptance item has its own explicit ID and remains a separate record.
+AC is a common requirement prefix, so each acceptance item remains a record even on its own.

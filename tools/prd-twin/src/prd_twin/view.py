@@ -12,6 +12,7 @@ def render(model):
         **graph_data(model),
         'profile': model.profile.name,
         'defaultLevel': 'overview' if len(model.nodes) > 150 else 'detail',
+        'documents': [dict(id=d.id, title=d.title, path=d.path, uri=d.uri, revision=d.revision) for d in model.documents],
         'modules': [dict(id=m.id, name=m.name) for m in model.modules],
         'requirements': [dict(id=r.id, module=r.module, title=r.title, description=r.description, scope=r.scope, source=r.source, paths=r.paths, nodes=r.realized_by) for r in model.requirements],
         'styles': {core: dict(colour=style[0], shape=style[1]) for core, style in STYLES.items()},

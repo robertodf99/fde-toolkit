@@ -39,6 +39,8 @@ class Document:
     title: str
     source_file: str
     path: Optional[str] = None
+    uri: Optional[str] = None
+    revision: Optional[str] = None
 
 
 @dataclass

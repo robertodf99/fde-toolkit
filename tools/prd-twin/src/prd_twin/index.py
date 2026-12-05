@@ -11,7 +11,7 @@ SCHEMA = """
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE node_kind (kind TEXT PRIMARY KEY, core TEXT NOT NULL, label TEXT);
 CREATE TABLE relation_kind (kind TEXT PRIMARY KEY, core TEXT NOT NULL);
-CREATE TABLE document (id TEXT PRIMARY KEY, title TEXT NOT NULL, path TEXT);
+CREATE TABLE document (id TEXT PRIMARY KEY, title TEXT NOT NULL, path TEXT, uri TEXT, revision TEXT);
 CREATE TABLE module (id TEXT PRIMARY KEY, name TEXT NOT NULL, document_id TEXT);
 CREATE TABLE requirement (id TEXT PRIMARY KEY, module_id TEXT, title TEXT NOT NULL, description TEXT NOT NULL, scope TEXT NOT NULL, source TEXT NOT NULL);
 CREATE TABLE requirement_path (requirement_id TEXT NOT NULL, path TEXT NOT NULL);
@@ -39,7 +39,7 @@ def build(model, out=None):
                 connection.executemany('INSERT INTO meta VALUES (?, ?)', [('tool_version', __version__), ('schema_version', '2'), ('profile_name', model.profile.name)])
                 connection.executemany('INSERT INTO node_kind VALUES (?, ?, ?)', [(k, v['core'], v.get('label')) for k, v in sorted(model.profile.node_kinds.items())])
                 connection.executemany('INSERT INTO relation_kind VALUES (?, ?)', [(k, v['core']) for k, v in sorted(model.profile.relation_kinds.items())])
-                connection.executemany('INSERT INTO document VALUES (?, ?, ?)', [(d.id, d.title, d.path) for d in model.documents])
+                connection.executemany('INSERT INTO document VALUES (?, ?, ?, ?, ?)', [(d.id, d.title, d.path, d.uri, d.revision) for d in model.documents])
                 connection.executemany('INSERT INTO module VALUES (?, ?, ?)', [(m.id, m.name, m.document) for m in model.modules])
                 connection.executemany('INSERT INTO requirement VALUES (?, ?, ?, ?, ?, ?)', [(r.id, r.module, r.title, r.description, r.scope, r.source) for r in model.requirements])
                 connection.executemany('INSERT INTO requirement_path VALUES (?, ?)', [(r.id, path) for r in model.requirements for path in r.paths])

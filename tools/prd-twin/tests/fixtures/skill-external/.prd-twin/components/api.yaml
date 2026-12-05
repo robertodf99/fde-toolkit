@@ -1,0 +1,15 @@
+version: 1
+domain: api
+nodes:
+- id: api.api
+  kind: service
+  name: api
+  description: Deploy the item service.
+  paths: [deploy.yaml]
+- id: api.items
+  kind: router
+  name: items
+  description: Expose item operations.
+  paths: [entry.py]
+relations:
+- {from: api.items, to: api.api, kind: runs_in}

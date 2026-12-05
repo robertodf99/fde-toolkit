@@ -20,7 +20,7 @@ non-document or credential/runtime-data matches without reading sensitive files;
 if no eligible documents remain, stop.
 
 `requirements.yaml` → `documents` must contain exactly the confirmed/explicit
-eligible paths, one unique document ID per path. Incremental work uses those records as
+eligible paths/URIs, one unique document ID per source. Incremental work uses those records as
 the source of truth. Do not rediscover extra documents for an ordinary feature
 PR. Add only a clearly identifiable PR-added PRD/spec or an explicitly requested
 document; report ambiguous additions as candidates for the human.
@@ -29,19 +29,42 @@ unindexed document merely discovered or modified by the PR is a reported candida
 not permission to add it. Requirements added to an already selected PRD remain
 within that document, without creating a new document identity.
 
+## External PRDs
+
+Explicit external links/file IDs use the source's available MCP connector to
+read/export text or Markdown; only an explicitly named external folder permits
+external candidate discovery, and its proposed documents require confirmation.
+Apply the same selection, ID, module, scope and realization rules as repo files.
+No connector/authentication means stop and report, never guessed content or curl.
+Do not copy fetched text into the repository or `.prd-twin`; keep document metadata
+and extracted requirements/modules only. Documents have exactly one of `path`
+or `uri`, with optional connector modifiedTime/version `revision` only for `uri`.
+Order repo paths bytewise first, then external URIs bytewise, before assigning PRD-n.
+For example `https://docs.google.com/document/d/FAKE_PRD_ID/edit` or
+`gdrive://FAKE_PRD_ID` identifies a synthetic source, never a repo evidence path.
+The CLI stores metadata and never fetches a URI. Update refetches only affected
+documents or on request; a changed revision is reported as "document revised",
+with re-extraction/revision changes only on request. Unreachable connectors leave
+records unchanged. An external extraction retains `source: document`.
+
 ## Common PRD structure
 
 A requirement record is either an explicit-ID item or one record per feature
 section with no explicit IDs. An ID must lead the item or heading after removing
 Markdown bullet/heading markup, or lead its table's ID column, followed by `:` or
-whitespace. Match that normalized payload with:
+whitespace or the end of the payload. Match that normalized payload with:
 
 ```regex
-^([A-Z]{1,6}[-_]?\d+(?:\.\d+)*)(?=[:\s])
+^([A-Z]{1,6}[-_]?\d+(?:\.\d+)*)(?=[:\s]|$)
 ```
 
-Examples are `FR-1:`, `REQ-12 ` and `US-3:`. Mid-text references to S3, HTTP2 or
-ISO27001 are not explicit IDs and do not split a section into extra records.
+Examples are `FR-1:`, bare `FR-1` (heading or trimmed ID column), and `US-3:`.
+A leading token with a common requirement prefix (`FR`, `NFR`, `REQ`, `US`, `AC`,
+`BR`) is always an ID, even without a peer. For other prefixes, require at least
+one other distinct item in that document using the same letter prefix as
+requirement IDs. Inventory those leading candidates before allocating records.
+A singleton technical token in "S3 uploads must be encrypted", "HTTP2 support"
+or "ISO27001 compliance" is not an ID. Mid-text references never become IDs.
 Use the lowest feature heading
 holding requirement content; acceptance-criteria subheadings are part of that
 feature, not separate features. Summarize its bullets, user stories, numbered
@@ -66,7 +89,7 @@ Activity history under Requirements are two records in one Requirements module).
 For documents with explicit IDs, use the lowest heading directly containing the
 items; a flat list uses Functional requirements and no headings uses the document.
 Allocate modules in source order.
-Document IDs are `PRD-n` by sorted path; module IDs are `M-n`; missing requirement
+Document IDs are `PRD-n` in the path-then-URI order above; module IDs are `M-n`; missing requirement
 IDs are `<module>.R<n>`. Reserve explicit IDs first and retain the collision rules
 in the skill. Two documents may share a feature code in their titles while keeping
 unique document IDs.

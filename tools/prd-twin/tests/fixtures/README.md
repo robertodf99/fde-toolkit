@@ -37,9 +37,9 @@ No endpoints, credentials, runtime data or real-repository outputs are needed.
   target the network External. CRUD remains one capability rather than ABI methods.
 - `skill-requirements/`: two selected PRDs. Two unlabelled feature sections fold
   their bullets, must/shall sentences, user story and acceptance criteria into two
-  records; the explicit-ID PRD keeps three records, including an ID-bearing acceptance
-  item. Both link existing API evidence rather than becoming gaps. Every feature
-  section is covered; document counts are 2 and 3. The two unlabelled sections share
+  records; the explicit-ID PRD keeps four records, including two acceptance items
+  with a common requirement prefix. Both link existing API evidence rather than becoming gaps. Every feature
+  section is covered; document counts are 2 and 4. The two unlabelled sections share
   their parent Requirements module. `bootstrap-report.yaml` cites code paths and
   symbols for every realization pair; the API test verifies lifecycle, visibility,
   missing-key rejection and activity ordering instead of relying on route-name strings.
@@ -59,6 +59,12 @@ No endpoints, credentials, runtime data or real-repository outputs are needed.
   coverage, group only the split-directory bootstrap case, and propose grouping
   without migrating legacy nodes. The staged-check test temporarily omits a domain:
   `check` exits non-zero with `Unknown relation endpoint` until it is restored.
+- `skill-external/`: one URI document with synthetic revision metadata and two
+  document-sourced requirements. No fetched document content is stored. The CLI
+  strict check/build/view/export never fetch the fake URL; the browser renders
+  HTTP(S) as links, connector references as text and revision text safely.
+  ID cases cover bare IDs and document-level prefix evidence; grouping cases also
+  cover 40 flat + 1 elsewhere and 41 flat + 2 elsewhere without collapsing the flat set.
 
 `test_skills.py` and the CLI tests validate these contracts, IDs, evidence, catalog
 mappings and minimal patches. They do not prove that a model follows the skills.

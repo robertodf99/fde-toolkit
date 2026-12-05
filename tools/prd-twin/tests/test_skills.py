@@ -53,7 +53,7 @@ class SkillPackagingTests(unittest.TestCase):
         schema = json.loads((MODULE / 'src/prd_twin/schemas/profile.schema.json').read_text())
         jsonschema.validate(profile, schema)
         for directory in ('skill-repo', 'skill-monorepo', 'skill-code-only', 'skill-repo-update/expected',
-                          'skill-requirements', 'skill-packages'):
+                          'skill-requirements', 'skill-packages', 'skill-external'):
             fixture = yaml.safe_load((FIXTURES / directory / '.prd-twin/profile.yaml').read_text())
             self.assertEqual(profile['node_kinds'], fixture['node_kinds'], directory)
             self.assertEqual(profile['relation_kinds'], fixture['relation_kinds'], directory)
@@ -81,11 +81,18 @@ class SkillFixtureTests(SkillCliMixin, unittest.TestCase):
         reference = (SKILLS / 'prd-twin-index/references/requirements.md').read_text()
         pattern = re.search(r'```regex\n([^\n]+)\n```', reference)
         self.assertIsNotNone(pattern, 'Publish the anchored explicit-ID pattern.')
+        common_prefixes = {'FR', 'NFR', 'REQ', 'US', 'AC', 'BR'}
+        self.assertTrue(all('`' + prefix + '`' in reference for prefix in common_prefixes))
         cases = yaml.safe_load((FIXTURES / 'skill-requirements/id-cases.yaml').read_text())
         for case in cases:
             with self.subTest(item=case['item']):
                 match = re.match(pattern.group(1), case['item'])
-                self.assertEqual(match.group(1) if match else None, case['id'])
+                candidate = match.group(1) if match else None
+                peers = [re.match(pattern.group(1), item) for item in case.get('peers', [])]
+                prefix = re.match(r'[A-Z]+', candidate).group() if candidate else None
+                established = prefix in common_prefixes or any(
+                    peer and re.match(r'[A-Z]+', peer.group(1)).group() == prefix for peer in peers)
+                self.assertEqual(candidate if established else None, case['id'])
 
     def test_requirement_sections_fold_bullets_but_preserve_explicit_items(self):
         root = FIXTURES / 'skill-requirements'
@@ -102,7 +109,7 @@ class SkillFixtureTests(SkillCliMixin, unittest.TestCase):
         self.assertEqual([r.title for r in by_document['PRD-1']], ['Item lifecycle', 'Activity history'])
         self.assertEqual([r.id for r in by_document['PRD-1']], ['M-1.R1', 'M-1.R2'])
         self.assertEqual([m.name for m in model.modules if m.document == 'PRD-1'], ['Requirements'])
-        self.assertEqual([r.id for r in by_document['PRD-2']], ['FR-1', 'FR-2', 'AC-1'])
+        self.assertEqual([r.id for r in by_document['PRD-2']], ['FR-1', 'FR-2', 'AC-1', 'AC-2'])
         self.assertIn('duplicate', by_document['PRD-1'][0].description)
         self.assertIn('newest', by_document['PRD-1'][1].description)
         selection = yaml.safe_load((root / 'selection.yaml').read_text())
@@ -119,7 +126,7 @@ class SkillFixtureTests(SkillCliMixin, unittest.TestCase):
         root = FIXTURES / 'skill-requirements'
         model = load_model(root)
         report = yaml.safe_load((root / 'bootstrap-report.yaml').read_text())
-        self.assertEqual(report['document_counts'], {'PRD-1': 2, 'PRD-2': 3})
+        self.assertEqual(report['document_counts'], {'PRD-1': 2, 'PRD-2': 4})
         expected = {(r.id, node) for r in model.requirements for node in r.realized_by}
         self.assertEqual({(e['requirement'], e['node']) for e in report['realization_evidence']}, expected)
         api = runpy.run_path(str(root / 'src/items.py'))

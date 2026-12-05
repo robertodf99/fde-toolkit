@@ -46,3 +46,8 @@ requirements:
   description: The API rejects a missing item key.
   realized_by:
   - api.items
+- id: AC-2
+  module: M-2
+  title: Reject duplicate keys
+  description: The API rejects duplicate item keys on creation.
+  realized_by: [api.items]

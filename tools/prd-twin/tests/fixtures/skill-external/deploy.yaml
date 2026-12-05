@@ -1,0 +1,3 @@
+services:
+  api:
+    entry: entry.py

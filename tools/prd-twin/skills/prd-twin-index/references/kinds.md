@@ -51,8 +51,11 @@ package location alone does not make a module an architecture node.
 Apply eligibility per package before grouping. Group when one deployable/package/
 directory owner has more than **40 eligible Components**: one Component per service
 directory, with their evidence paths and observed relations. At 40 or fewer, keep
-eligible modules separate. If all eligible modules sit in one flat directory,
-keep them ungrouped and report the exception rather than collapse the whole owner.
+eligible modules separate. Apply the flat-directory exception per directory,
+even when the owner has other directories: keep a flat set of 40 or more eligible
+modules ungrouped and report it (e.g. 40 flat + 1 elsewhere); never collapse a
+directory with more than 40 eligible modules into one Component. Smaller service
+directories may still be grouped normally.
 Report original/grouped counts and membership. Do not group unrelated behavior or
 promote excluded plumbing to meet a count. Facets follow the exception below;
 incremental work follows the [existing-sibling rule](../../prd-twin-update/SKILL.md#2-map-paths-and-decide-whether-architecture-changed).

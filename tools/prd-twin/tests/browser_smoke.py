@@ -146,6 +146,30 @@ def main():
         assert 'Scope: superseded' in page.locator('#requirements').inner_text()
         if args.screenshots:
             screenshot('view-scope.png')
+        external_root = root / 'external-documents'
+        shutil.copytree(Path(__file__).parent / 'fixtures/skill-external', external_root,
+                        ignore=shutil.ignore_patterns('build'))
+        external = load_model(external_root)
+        html.write_text(render(external))
+        page.goto(html.as_uri())
+        page.wait_for_function("typeof cy !== 'undefined' && cy && cy.nodes().length > 0")
+        page.locator('#documents-details summary').click()
+        reference = page.locator('#documents-list a')
+        assert reference.get_attribute('href') == external.documents[0].uri
+        assert 'Revision: fake-revision-1' in page.locator('#documents-list').inner_text()
+        if args.screenshots:
+            screenshot('view-external.png')
+        external.documents[0].uri = 'gdrive://FAKE_PRD_ID'
+        external.documents[0].revision = '<em>fake-revision</em>'
+        html.write_text(render(external))
+        page.goto(html.as_uri())
+        page.wait_for_function("typeof cy !== 'undefined' && cy && cy.nodes().length > 0")
+        page.locator('#documents-details summary').click()
+        assert page.locator('#documents-list a').count() == 0
+        assert 'gdrive://FAKE_PRD_ID' in page.locator('#documents-list').inner_text()
+        assert '<em>fake-revision</em>' in page.locator('#documents-list').inner_text()
+        assert page.locator('#documents-list em').count() == 0
+        print('External document URI links, connector references and revision details passed.')
         # A document-free capability is identified in both selector and details.
         inferred_root = root / 'code-only'
         shutil.copytree(Path(__file__).parent / 'fixtures/skill-code-only', inferred_root,
@@ -155,6 +179,7 @@ def main():
         page.goto(html.as_uri())
         page.wait_for_function("typeof cy !== 'undefined' && cy && cy.nodes().length > 0")
         assert not page.get_by_label('Module', exact=True).is_visible()
+        assert not page.locator('#documents-details').is_visible()
         page.get_by_label('Requirement', exact=True).select_option('cap.manage-items')
         label = page.locator('#requirement option:checked').inner_text()
         assert 'inferred' in label

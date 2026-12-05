@@ -28,7 +28,10 @@ evidence, not automatically a PRD. Exclude
 drafts, notes, ADRs and READMEs unless they state requirements. Follow the
 [selection gate](requirements.md): stop for confirmation unless the caller gave
 an explicit list/globs, then extract only from that selection. Do not silently add
-linked documents; report external/unreadable candidates without fetching private systems.
+linked documents. External discovery is only for a caller-named folder; fetch
+selected external PRDs through available MCP connectors under the
+[external-document rules](requirements.md#external-prds), never outside the
+connector (no curl or ad-hoc HTTP).
 Use an available local text extractor for binary docs; if unavailable, report it.
 
 Follow architecture evidence from deployment descriptors to runtime entrypoints,
@@ -59,7 +62,7 @@ Two functional/technical documents sharing a feature code remain two
 document records; distinguish a repeated reference from a distinct requirement
 before deciding whether its explicit ID really collides.
 
-Before writing, keep a compact ledger: sorted PRD paths and their modules/IDs,
+Before writing, keep a compact ledger: repo PRD paths then external URIs and their modules/IDs,
 deploy units and descriptors, node ID → evidence paths → owner domain, and
 unresolved cross-domain links. Revisit the full inventory at the end for coverage.
 Record inaccessible documents separately from readable PRDs whose sections were

@@ -47,7 +47,8 @@ def large_fixture(destination):
         if i < 400:
             edge(id, f'external.{i % 6}', 'calls')
     write('components/system.yaml', {'domain': 'synthetic', 'nodes': nodes, 'relations': edges})
-    write('requirements.yaml', {'documents': [{'id': 'PRD', 'title': 'Synthetic PRD'}],
+    (destination / 'prd.md').write_text('# Synthetic requirements\n')
+    write('requirements.yaml', {'documents': [{'id': 'PRD', 'title': 'Synthetic PRD', 'path': 'prd.md'}],
         'modules': [{'id': 'M-1', 'name': 'Complete system', 'document': 'PRD'}],
         'requirements': [
             {'id': 'FR-1', 'module': 'M-1', 'title': 'Read one store', 'description': '', 'realized_by': ['component.0', 'store.0']},

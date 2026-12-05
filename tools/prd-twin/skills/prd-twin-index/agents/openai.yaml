@@ -1,4 +1,4 @@
 interface:
   display_name: "Bootstrap PRD Twin"
   short_description: "Map PRDs or code to architecture"
-  default_prompt: "Use $prd-twin-index to bootstrap PRD Twin from selected PRDs or code."
+  default_prompt: "Use $prd-twin-index to bootstrap PRD Twin from selected repo or external PRDs, or code."

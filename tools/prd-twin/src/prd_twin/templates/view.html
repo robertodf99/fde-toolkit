@@ -35,6 +35,8 @@ aside p, aside li { font-size: 13px; line-height: 1.65; overflow-wrap: anywhere;
 #detail-id { color: #63748b; font-family: ui-monospace, monospace; font-size: 11px; }
 ul { padding-left: 17px; }
 #paths { font-family: ui-monospace, monospace; font-size: 11px; }
+#documents-details { margin-top: 24px; }
+#documents-details summary { cursor: pointer; font-size: 13px; font-weight: 600; }
 .legend { padding: 15px 30px; border-top: 1px solid #dfe5ed; display: flex; align-items: center; flex-wrap: wrap; gap: 18px; background: white; font-size: 11px; color: #53647b; }
 .legend strong { text-transform: uppercase; letter-spacing: .6px; font-size: 10px; }
 .key { display: inline-flex; gap: 6px; align-items: center; }
@@ -56,7 +58,7 @@ footer { padding: 10px 30px; font-size: 11px; color: #63748b; }
 </div>
 <main>
 <section class="graph" aria-label="Architecture graph"><div id="graph"></div><span class="hint">Scroll to zoom · Drag to pan · Select a node for details</span></section>
-<aside aria-label="Component details"><h2 id="detail-name">Explore the architecture</h2><p id="detail-kind"></p><p id="detail-id"></p><p id="detail-description">Select a node to see its purpose, evidence paths and the requirements it realizes.</p><div id="detail-extra" hidden><h3>Evidence paths</h3><ul id="paths"></ul><div id="requirement-links"><h3>Requirements</h3><ul id="requirements"></ul></div></div></aside>
+<aside aria-label="Component details"><h2 id="detail-name">Explore the architecture</h2><p id="detail-kind"></p><p id="detail-id"></p><p id="detail-description">Select a node to see its purpose, evidence paths and the requirements it realizes.</p><div id="detail-extra" hidden><h3>Evidence paths</h3><ul id="paths"></ul><div id="requirement-links"><h3>Requirements</h3><ul id="requirements"></ul></div></div><details id="documents-details" hidden><summary>Documents</summary><ul id="documents-list"></ul></details></aside>
 </main>
 <div class="legend" id="legend"><strong>Core kinds</strong></div>
 <footer>View of the versioned specification · Evidence paths are optional · Deployment boundaries group their components</footer>
@@ -84,6 +86,22 @@ function requirementsOptions() {
     .forEach(r => option(requirementFilter, r.id, r.id + ' · ' + r.title + (r.source === 'inferred' ? ' · inferred' : '')));
 }
 requirementsOptions();
+const documentDetails = document.getElementById('documents-details');
+documentDetails.hidden = twin.documents.length === 0;
+for (const doc of twin.documents) {
+  const item = document.createElement('li');
+  const title = document.createElement('p'); title.textContent = doc.id + ' · ' + doc.title;
+  const source = doc.uri || doc.path;
+  const reference = document.createElement(/^https?:\/\//i.test(source) ? 'a' : 'span');
+  reference.textContent = source;
+  if (reference.tagName === 'A') { reference.href = source; reference.target = '_blank'; reference.rel = 'noopener noreferrer'; }
+  item.append(title, reference);
+  if (doc.revision !== null) {
+    const revision = document.createElement('p'); revision.textContent = 'Revision: ' + doc.revision;
+    item.appendChild(revision);
+  }
+  document.getElementById('documents-list').appendChild(item);
+}
 for (const [core, style] of Object.entries(twin.styles)) {
   if (!twin.nodes.some(node => node.core === core)) continue;
   const key = document.createElement('span'); key.className = 'key';

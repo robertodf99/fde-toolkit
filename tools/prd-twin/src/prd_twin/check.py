@@ -39,6 +39,9 @@ def check(model):
     for module in model.modules:
         if module.document is not None and module.document not in documents:
             issue(module, f'Unknown document {module.document} for {module.id}')
+    for document in model.documents:
+        if document.revision is not None and document.uri is None:
+            issue(document, f'Document {document.id} revision requires uri')
     for requirement in model.requirements:
         if requirement.module is not None and requirement.module not in modules:
             issue(requirement, f'Unknown module {requirement.module} for {requirement.id}')

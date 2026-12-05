@@ -1,6 +1,6 @@
 document_counts:
   PRD-1: 2
-  PRD-2: 3
+  PRD-2: 4
 realization_evidence:
 - requirement: M-1.R1
   node: api.items
@@ -30,4 +30,8 @@ realization_evidence:
   node: api.items
   path: src/items.py
   symbol: get_item
+- requirement: AC-2
+  node: api.items
+  path: src/items.py
+  symbol: create_item
 limitations: []

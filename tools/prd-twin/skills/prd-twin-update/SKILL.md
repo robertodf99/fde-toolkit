@@ -46,6 +46,15 @@ the PR clearly adds a PRD/spec or the human explicitly requests it; report
 ambiguous additions as candidates for the human. Update an existing
 record's path for a rename rather than creating a new document. Follow the
 [document and scope rules](../prd-twin-index/references/requirements.md).
+For `uri` documents, refetch only when the change touches that document's
+requirements or the caller asks. Use the source's available MCP connector and
+the bootstrap [external-document rules](../prd-twin-index/references/requirements.md#external-prds).
+Compare its revision with the recorded value: changed means report **document revised**;
+re-extract or update the recorded revision only on request, preserving the old
+extraction until then. If the connector is unreachable or needs authentication,
+report it and keep records unchanged. If no comparable revision is provided,
+report that limitation instead of claiming the document is unchanged. Never copy
+fetched document content into the repository or use curl as a fallback.
 Current-feature guides/marketing and prerequisites are not PRDs. For conflicting
 prose, pinned dependencies or missing generated artifacts, apply the
 [evidence precedence rules](../prd-twin-index/references/evidence.md): map in-repo

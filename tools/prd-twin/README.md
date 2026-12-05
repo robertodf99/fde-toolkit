@@ -74,7 +74,7 @@ inaccessible documents separately from omitted readable sections as limitations.
 See the [requirement rules](skills/prd-twin-index/references/requirements.md).
 
 Apply Component eligibility per package. When an owner has more than 40 eligible
-Components, group by service directory; a single flat directory stays ungrouped
+Components, group by service directory; each large flat directory stays ungrouped
 with an exception report. On update, new nodes follow existing ungrouped siblings
 and grouping is proposed in the report. Report membership/counts. Unused infrastructure declarations are reported, not
 nodes. Published libraries/SDKs retain their library boundary and hosted public_api
@@ -93,6 +93,38 @@ platform prerequisites are not PRDs. CamelCase names become kebab-case; SDK entr
 IDs prefer public export names. Staged checks may report unknown targets until
 later domains are written; the final strict gate must resolve them.
 These staged checks exit non-zero with `Unknown relation endpoint`.
+
+## External PRDs
+
+Give the bootstrap skill explicit document links/file IDs, or an external folder
+whose candidate list you will confirm. It discovers an available MCP connector
+for that source, reads/exports text or Markdown and applies the same common PRD
+rules. Missing connectors or authentication stop extraction with a report;
+there is no curl fallback. Discovery otherwise stays repo-only.
+
+Keep fetched content out of the repo and `.prd-twin`; only metadata and extracted
+requirements/modules are retained. For example:
+
+```yaml
+documents:
+  - id: PRD-1
+    title: Item requirements
+    uri: https://docs.google.com/document/d/FAKE_PRD_ID/edit
+    revision: fake-version-1
+```
+
+A document needs exactly one `path` or `uri`; revision is optional and only valid
+with URI. Connector references such as `gdrive://FAKE_PRD_ID` are also accepted.
+Number repo documents by bytewise path first, then external documents by URI.
+External requirements retain `source: document` and ordinary module/ID rules.
+The CLI never fetches URIs. The view's Documents disclosure shows source/revision,
+linking only HTTP(S) sources; SQLite stores URI/revision as nullable columns in
+schema version 2 (rebuild existing indexes with a compatible toolkit checkout).
+
+Update refetches only documents whose requirements are affected, or on request.
+A changed revision is reported as **document revised**; re-extraction/revision
+changes need a request. Unreachable connectors leave records unchanged. See
+[the external-document rules](skills/prd-twin-index/references/requirements.md#external-prds).
 
 ## Agent skills
 
@@ -228,7 +260,8 @@ requirements:
 
 Use your repository's actual IDs and existing evidence paths. IDs are globally
 unique and match `[A-Za-z0-9][A-Za-z0-9_.-]*`. Inferred paths are required/nonempty;
-node/document evidence is optional. Paths must be relative and stay inside the root.
+Node paths and document-requirement code paths are optional. Local paths must be
+relative and stay inside the root; documents require one local path or external URI.
 Document requirements must have a module linked to a document; inferred requirements
 must omit module membership. Modules may omit document membership. Derived `part_of` links skip
 missing membership; write realization in `requirements.yaml`, not duplicate edges.
