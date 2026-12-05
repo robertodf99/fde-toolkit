@@ -85,4 +85,6 @@ ever-longer paths. Incremental updates preserve established IDs and report any
 necessary ownership move rather than renaming the whole graph to this convention.
 Follow the [update ownership rule](../../prd-twin-update/SKILL.md#2-map-paths-and-decide-whether-architecture-changed):
 pending human approval, preserve existing nodes and place new siblings in their
-existing domain instead of applying an automatic ownership migration.
+existing domain instead of applying an automatic ownership migration. New siblings
+in a now-shared package/directory have no `runs_in`, despite that historical
+prefix; preserve the existing nodes' legacy `runs_in` until the move is approved.

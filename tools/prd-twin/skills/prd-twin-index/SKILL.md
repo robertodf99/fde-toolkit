@@ -1,6 +1,6 @@
 ---
 name: prd-twin-index
-description: Use when bootstrapping a repository's PRD Twin graph from all PRDs and architecture evidence, including a large monorepo without an existing .prd-twin manifest.
+description: Use when bootstrapping a repository's PRD Twin graph from a confirmed or caller-supplied PRD list and architecture evidence, including a large monorepo without an existing .prd-twin manifest.
 ---
 
 # Bootstrap PRD Twin
@@ -29,20 +29,35 @@ physical source, then use `uv run --project <physical-skill-directory>/../..
 CLI nor uv is available, report the prerequisite and stop. Always pass `--root
 <repository-root>` to commands. Do not silently run an unlocked dependency install.
 
-## 1. Inventory
+## 1. Select the PRDs before extraction
 
 Run the fixed tracked-file inventory in [evidence.md](references/evidence.md).
-List every PRD/spec path and every deploy unit, entrypoint, data store, queue,
-external system and prompt with a concrete evidence path. Read all PRDs, including
-linked tracked documents outside conventional folders. Process paths in bytewise
-order (`LC_ALL=C`). Exclude generated, vendored and credential files as specified
-in the reference. Report inaccessible or ambiguous evidence as a gap. If no PRD
-or no identifiable deploy unit exists, stop with the missing inputs; invent none.
+If the caller supplies an explicit document list or repo-relative globs, resolve
+them against tracked files with `git ls-files -- <paths-or-globs>`, deduplicate
+and sort bytewise (`LC_ALL=C`). Use exactly that selection without asking again;
+it overrides default document-discovery heuristics. Report missing/unreadable
+inputs or empty glob matches and stop rather than substituting another list.
+
+Otherwise propose the complete PRD/spec list as paths with one-line inclusion
+reasons. Exclude drafts, notes, ADRs and READMEs unless their content states
+requirements; show exclusions and reasons so the boundary is reviewable.
+**STOP and ask the human to confirm or revise the proposed list. Wait for their
+answer before extracting requirements, assigning IDs or writing any manifest.**
+Do not treat silence or continued inventory as confirmation. A revised explicit
+list from the human is the confirmed selection and needs no second approval.
+
+After selection, read every selected document and inventory every deploy unit,
+entrypoint, store, queue, external and prompt with evidence paths. Linked files
+can support interpretation, but do not silently add them as PRDs. The confirmed
+or explicit list becomes exactly `requirements.yaml` → `documents`, the source
+of truth for document scope. Report inaccessible/ambiguous evidence and missing
+deploy units; invent none. Keep excluded generated, vendored and credential files
+outside the inventory as specified in the reference.
 
 ## 2. Requirements
 
 Write `requirements.yaml` with `version: 1`, `documents`, `modules`, `requirements`.
-Walk documents by sorted repo-relative path, sections and requirements in source
+Use only the selected document paths from step 1. Walk documents by sorted repo-relative path, sections and requirements in source
 order. Preserve valid explicit module/requirement IDs verbatim (for example `F1`,
 `F12`, `UC06` when used as a requirement ID). Allocate document identities by file:
 
@@ -66,6 +81,15 @@ guessing. Do not renumber established IDs on later runs.
 Capture independently testable requirements, not every explanatory sentence.
 Keep the source meaning, a short title, a one-sentence description, document path,
 and initially empty `realized_by`. Report assigned IDs with source section anchors.
+Classify each requirement with optional `scope`, using only `architecture`
+(default when omitted), `ui`, `superseded` or `gap`, following the
+[scope rules](references/requirements.md). Pure UI/copy rules are `ui`; explicitly
+replaced historical rules are `superseded`. Initially architectural requirements
+with no implementation evidence become `gap` after the evidence pass, and are
+reported individually. Do not invent a fifth scope or fake architecture links.
+Explicit scope fields require a scope-capable CLI/schema; if unavailable, report
+the prerequisite before writing scoped requirements. Do not edit the CLI/schema
+or silently discard classifications to get a pass.
 
 ## 3. Profile
 
@@ -114,7 +138,7 @@ Apply this granularity:
 | Deployable | Independently deployed service, worker, function bundle or scheduled job |
 | Entrypoint | Router/controller module, consumer adapter or executable script; never a route or function |
 | Component | Service module that realizes a requirement OR is called directly by an Entrypoint, subject to the exclusions below |
-| DataStore | Logical database or bucket; separate tables only when explicitly named by a PRD |
+| DataStore | Logical database or bucket; never a separate table, even when a PRD names it |
 | Queue | Queue, topic, asynchronous bus or table used as a queue (classify table queues here) |
 | External | Third-party system, regardless of number of API operations |
 | Prompt | Versioned prompt file |
@@ -128,6 +152,9 @@ behavior (for example building a receipt) plus an External call is a Component;
 a pure forwarding/transport wrapper without that behavior is an excluded client.
 Trace through excluded plumbing to retain the meaningful call/read/write relation.
 Do not recursively turn every imported or called module into a Component.
+Ordinary tables belong to their logical database; mention PRD-named tables in
+its description when useful. Only a table used as a queue gets its own node,
+with core Queue (`table_queue`), never core DataStore.
 
 Use `version: 1`, `domain`, `nodes`, `relations` in each file. Every node has a
 short name, one-sentence description and the narrowest existing repo-relative
@@ -148,7 +175,7 @@ processed in bounded sections without skipping PRDs or duplicating shared nodes.
 
 ## 5. Realization
 
-For every requirement, fill `realized_by` with directly realizing Entrypoint,
+For architectural requirements, fill `realized_by` with directly realizing Entrypoint,
 Component, Prompt and External nodes supported by the requirement and code.
 Include an Entrypoint only when the requirement describes that trigger or intake;
 an entrypoint that merely reaches the implementation is context, not realization.
@@ -159,8 +186,11 @@ their writes to the requirement. Exclude unmentioned
 read-only stores and never include Deployable nodes; deployment boundaries provide
 context through `runs_in`. Sort the resulting IDs, including multiple domains
 when necessary. Do not assign arbitrary nodes to silence a
-coverage warning. Missing implementation stays an explicit gap with an empty
-list; disconnected evidence stays visible as a diagnostic.
+coverage warning. Mark missing architecture implementation `scope: gap`, keep
+`realized_by: []`, and report the missing evidence. Keep pure `ui` and `superseded`
+requirements unlinked rather than creating architecture nodes for them. Recheck
+scope against [requirements.md](references/requirements.md) after evidence review;
+classification does not prove implementation or excuse unresolved diagnostics.
 
 ## 6. Validate and deliver
 
@@ -172,6 +202,8 @@ After strict success run `prd-twin view --root <repository-root>` and report the
 HTML path. Generated `.prd-twin/build/` is ignored, never committed as source.
 
 Deliver: PRDs/domains covered; assigned or disambiguated IDs and source sections;
+document-selection mode and confirmed paths; requirement counts by scope and each
+gap/superseded decision with evidence;
 profile choices and any added concrete kinds; counts per core kind and Component
 counts per deployable/shared package or directory; gaps and assumptions with evidence;
 changed YAML paths; exact validation result and HTML path. Show the diff for review.

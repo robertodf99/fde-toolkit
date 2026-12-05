@@ -54,6 +54,8 @@ class SkillPackagingTests(unittest.TestCase):
         fixture = yaml.safe_load((FIXTURES / 'skill-repo/.prd-twin/profile.yaml').read_text())
         self.assertEqual(profile['node_kinds'], fixture['node_kinds'])
         self.assertEqual(profile['relation_kinds'], fixture['relation_kinds'])
+        self.assertEqual({name for name, mapping in profile['node_kinds'].items()
+                          if mapping['core'] == 'DataStore'}, {'database', 'bucket'})
         rows = re.findall(r'^\|\s*`([^`]+)`\s*\|\s*([^|]+?)\s*\|',
                           template.with_name('kinds.md').read_text(), re.MULTILINE)
         catalog = dict(rows)
@@ -72,6 +74,40 @@ class SkillCliMixin:
 
 
 class SkillFixtureTests(SkillCliMixin, unittest.TestCase):
+    def test_confirmed_prd_selection_is_the_document_source_of_truth(self):
+        selection_path = FIXTURES / 'skill-repo-selection.yaml'
+        self.assertTrue(selection_path.is_file())
+        selection = yaml.safe_load(selection_path.read_text())
+        source = FIXTURES / 'skill-repo'
+        documents = yaml.safe_load((source / '.prd-twin/requirements.yaml').read_text())['documents']
+        self.assertEqual([d['path'] for d in documents], selection['confirmed'])
+        proposed = {item['path'] for item in selection['proposal']}
+        self.assertIn('docs/requirements/README.md', proposed - set(selection['confirmed']))
+        for item in selection['proposal'] + selection['excluded']:
+            self.assertTrue((source / item['path']).is_file())
+            self.assertTrue(item['reason'].strip())
+        self.assertFalse({item['path'] for item in selection['excluded']} & set(selection['confirmed']))
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / 'repo'
+            shutil.copytree(source, root)
+            for args in (['git', 'init', '--quiet'], ['git', 'add', '--', '.']):
+                result = subprocess.run(args, cwd=root, text=True, capture_output=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+            for inputs in selection['explicit_inputs']:
+                args = ['git', 'ls-files', '--', *inputs.get('paths', inputs.get('globs', []))]
+                result = subprocess.run(args, cwd=root, text=True, capture_output=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(sorted(result.stdout.splitlines()), selection['confirmed'])
+
+    def test_prd_named_tables_stay_in_the_logical_database(self):
+        root = FIXTURES / 'skill-repo'
+        model = load_model(root)
+        stores = {node.id: node.kind for node in model.nodes if node.core == 'DataStore'}
+        self.assertEqual(stores, {'data.orders': 'database'})
+        queue = next(node for node in model.nodes if node.id == 'data.jobs')
+        self.assertEqual((queue.kind, queue.core), ('table_queue', 'Queue'))
+        self.assertNotIn('data.audit', {node.id for node in model.nodes})
+
     def test_bootstrap_expected_manifest_and_outputs(self):
         source = FIXTURES / 'skill-repo'
         self.assertTrue((source / '.prd-twin/requirements.yaml').is_file())
@@ -266,6 +302,7 @@ class MonorepoSkillFixtureTests(SkillCliMixin, unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
             self.cli(root, 'check', '--strict')
             after = load_model(root)
+            self.assertEqual(after.documents, before.documents)
             before_nodes = {n.id: n for n in before.nodes}
             after_nodes = {n.id: n for n in after.nodes}
             for node_id, node in before_nodes.items():

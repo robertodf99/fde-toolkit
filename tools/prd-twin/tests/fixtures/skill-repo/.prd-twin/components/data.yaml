@@ -9,6 +9,6 @@ nodes:
   - id: data.orders
     kind: database
     name: orders
-    description: Store orders and their audit records.
+    description: Store orders and audit table records in the logical orders database.
     paths: [db/schema.sql]
 relations: []

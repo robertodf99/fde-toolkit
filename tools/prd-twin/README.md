@@ -93,8 +93,10 @@ with `--requirement` or `--module`, for the same Overview projection.
 
 Two repo-agnostic skills support both Claude Code and Codex:
 
-- [prd-twin-index](skills/prd-twin-index/SKILL.md) reads all PRDs and architecture
-  evidence, assigns stable IDs where absent, maps concrete kinds to the closed
+- [prd-twin-index](skills/prd-twin-index/SKILL.md) proposes a PRD/spec path list
+  with one-line reasons and stops for human confirmation before extraction.
+  Explicit caller lists/globs bypass that question. It reads the selected PRDs
+  and architecture evidence, assigns stable IDs where absent, maps kinds to the closed
   core, and writes the graph domain by domain. It checks strictly before viewing.
 - [prd-twin-update](skills/prd-twin-update/SKILL.md) reviews a feature PR's diff
   and requirement IDs, patches only affected YAML, validates, and suggests a
@@ -120,6 +122,8 @@ Example requests in the target repo:
 
 ```text
 Use prd-twin-index to map all PRDs and the whole repository's architecture.
+Use prd-twin-index with PRDs docs/01-orders.md and docs/02-audit.md.
+Use prd-twin-index with the explicit PRD glob docs/0*.md.
 Use prd-twin-update for this feature PR against origin/main, requirement F1.
 ```
 
@@ -130,6 +134,19 @@ silence validation. The fixed [inventory](skills/prd-twin-index/references/evide
 architecture-level granularity make runs comparable. Interpretation still needs
 review; a strict pass proves manifest consistency, not requirement implementation.
 Missing PRDs, unsupported evidence or unresolved gaps are reported as incomplete.
+The confirmed/explicit list becomes `requirements.yaml` → `documents`, the source
+of truth. Discovery excludes drafts, notes, ADRs and READMEs unless they state
+requirements; the caller's explicit selection overrides that heuristic. Update
+adds documents only for PR-added PRDs/specs or an explicit human request.
+
+DataStores represent logical databases or buckets. PRD-named ordinary tables stay
+inside the database description; only a table used as a queue has its own node,
+mapped to Queue. Requirement `scope` is optional and uses only `architecture`
+(the default), `ui`, `superseded` or `gap`. UI/copy and superseded history stay
+unlinked; missing architectural evidence is an explicitly reported gap. Explicit
+scope fields require a compatible CLI/schema; the skills report that prerequisite
+instead of changing the CLI or discarding classifications. See
+[selection and scope rules](skills/prd-twin-index/references/requirements.md).
 
 Update accepts an explicit base; otherwise it uses the local remote default
 branch's merge-base. Provide requirement IDs in the request. Purely internal

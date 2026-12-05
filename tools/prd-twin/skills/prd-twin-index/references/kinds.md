@@ -17,7 +17,6 @@ within each core group. Keep these names unchanged across repositories.
 | `query_handler` | Component | CQRS query service realizing a requirement or directly called by an Entrypoint |
 | `component` | Component | Other service realizing a requirement or directly called by an Entrypoint |
 | `bucket` | DataStore | Object storage bucket |
-| `table` | DataStore | Non-queue table explicitly named in a PRD |
 | `database` | DataStore | Other logical database/storage instance |
 | `table_queue` | Queue | Database table used for enqueue/claim/ack |
 | `topic` | Queue | Publish/subscribe topic |
@@ -42,6 +41,11 @@ A qualifying module that builds a receipt or otherwise performs its own service
 behavior and also calls an External is a Component. A pure forwarding/transport
 wrapper is a client. Use observed behavior, not a filename suffix or the presence
 of a network call alone, to distinguish the two.
+
+DataStore nodes represent logical databases or buckets only. Ordinary tables are
+never nodes even when a PRD names them; mention them in the database description
+when useful. A database table used as a queue is a `table_queue` mapped to Queue.
+Do not add a concrete table-to-DataStore alias to evade this granularity rule.
 
 A command bus maps to Queue only when evidence shows asynchronous delivery
 (for example a broker, buffer or persisted pending commands). An in-process

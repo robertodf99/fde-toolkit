@@ -13,7 +13,6 @@ node_kinds:
   query_handler: {core: Component}
   component: {core: Component}
   bucket: {core: DataStore}
-  table: {core: DataStore}
   database: {core: DataStore}
   table_queue: {core: Queue}
   topic: {core: Queue}

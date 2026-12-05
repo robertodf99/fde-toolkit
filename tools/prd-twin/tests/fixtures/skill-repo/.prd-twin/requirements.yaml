@@ -20,5 +20,5 @@ requirements:
   - id: M3.R1
     module: M3
     title: Audit accepted orders
-    description: Record an audit event when an order is accepted.
+    description: Record an audit event in the audit table when an order is accepted.
     realized_by: [api.audit, data.orders]

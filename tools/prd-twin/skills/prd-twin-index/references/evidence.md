@@ -18,10 +18,13 @@ files). These are candidate paths, not permission to read every file. Exclude
 Read applicable repo instructions and ignore rules before opening candidates.
 Never execute application code or deployment commands to discover architecture.
 
-Identify PRDs from filenames, document titles and links: PRD, product requirements,
-specification, use cases, acceptance criteria. Read all matching documents across
-apps/packages/docs, not just a README or the first PRD. Trace tracked spec links
-and report external/unreadable documents as gaps; do not fetch private systems.
+Identify candidate PRDs from filenames, titles and content: PRD, product
+requirements, specification, use cases, acceptance criteria. Propose paths with
+one-line reasons across apps/packages/docs, not just the first PRD. Exclude
+drafts, notes, ADRs and READMEs unless they state requirements. Follow the
+[selection gate](requirements.md): stop for confirmation unless the caller gave
+an explicit list/globs, then extract only from that selection. Do not silently add
+linked documents; report external/unreadable candidates without fetching private systems.
 Use an available local text extractor for binary docs; if unavailable, report it.
 
 Follow architecture evidence from deployment descriptors to runtime entrypoints,
@@ -30,6 +33,8 @@ and prompt loading sites. Search those tracked files with `rg` as needed.
 Distinguish a database table queue from an ordinary table by enqueue/claim/ack
 or equivalent producer/consumer behavior. Record paths and observed interactions;
 dependencies in a package manifest alone do not prove a running integration.
+Ordinary tables, including PRD-named ones, remain inside their logical database
+description. Only a queue table is a separate node, with core Queue.
 
 For monorepos, read tracked workspace/package manifests and trace actual consumers
 of qualifying service modules. Trace usage transitively from deployable Entrypoints

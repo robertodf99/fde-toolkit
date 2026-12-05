@@ -38,6 +38,11 @@ report which IDs need confirmation and stop; never invent the PR's intent.
 Run `prd-twin check --root <repository-root> --strict` before edits and record any
 baseline diagnostics. Existing unrelated failures stay reported, not silently
 repaired. A successful baseline is useful evidence for a no-op.
+Treat `requirements.yaml` → `documents` as the document source of truth. Never
+add documents by rediscovery during an ordinary feature PR. Add one only when
+the PR adds a PRD/spec or the human explicitly requests it; update an existing
+record's path for a rename rather than creating a new document. Follow the
+[document and scope rules](../prd-twin-index/references/requirements.md).
 
 ## 2. Map paths and decide whether architecture changed
 
@@ -57,7 +62,7 @@ Inspect newly added paths even when no existing node covers them:
 | New/removed requirement-realizing service or service called directly by an Entrypoint | Qualifying Component and observed calls |
 | Package or shared code/prompt directory outside packages gains/loses deployable consumers | Report proposed ownership moves; preserve existing nodes pending approval |
 | Queue/topic or migration introducing/removing a table queue | Queue and producer/consumer relations |
-| New/removed database, bucket or PRD-named table | DataStore and reads/writes |
+| New/removed logical database or bucket | DataStore and reads/writes; ordinary tables remain in the database description |
 | New/removed external client integration | External and caller relations |
 | New/removed prompt file or prompt consumer | Prompt and caller relations |
 | Renamed/moved evidence path | Paths and references, retaining existing node IDs |
@@ -83,6 +88,9 @@ domains with evidence; do not move or edit otherwise untouched existing nodes or
 their `runs_in` relations. Until a human explicitly approves that move, new nodes
 in the affected package/directory follow their modeled siblings' existing domain,
 even when bootstrap would now choose a shared domain. Preserve existing IDs.
+New siblings in that now-shared package/directory have no `runs_in`; the retained
+historical domain does not assign them to its deployable. Existing `runs_in`
+relations remain untouched while the move is pending approval.
 If siblings have conflicting existing domains, report the ambiguity before
 adding nodes rather than silently choosing a migration. A wholly new owner with
 no modeled siblings follows the bootstrap ownership rules.
@@ -99,6 +107,11 @@ Report affected existing nodes that fail eligibility as granularity findings;
 never delete them for eligibility alone. Preserve their IDs and references, and
 leave unrelated owners intact. Removal requires evidence that the architectural
 role is gone, not just the stricter new rule.
+DataStore nodes are logical databases or buckets only, never ordinary tables even
+when a PRD names them. A table used as a queue is a Queue (`table_queue`), not a
+DataStore. Mention other tables in the database description if useful. Report
+existing table-level DataStores as granularity findings instead of automatically
+consolidating unrelated nodes or creating more of them.
 
 Internal logic, tests, refactors or dependency bumps without an architectural
 trigger normally need no graph edit. Check the supplied IDs' `realized_by` before
@@ -132,6 +145,13 @@ Multiple PRDs for the same use case stay separate documents; allocate new ones
 the next available unique `PRD-n` IDs without renumbering existing documents.
 Keep the use-case code in titles. Prefix requirement IDs with their document
 ID only on actual collisions, not merely because the use case has several PRDs.
+Reclassify affected requirements only, using `scope: architecture` (or omit it
+for the default), `ui`, `superseded` or `gap`. Pure UI/copy is `ui`; explicitly
+replaced history is `superseded`; architecture without evidence is `gap` and is
+reported. Keep unimplemented gaps and pure UI/superseded requirements unlinked.
+When evidence implements a gap, restore architecture scope and evidenced links.
+If the CLI/schema does not support scope, report that prerequisite rather than
+dropping tags or editing the schema. Do not silently reclassify unrelated records.
 Apply the bootstrap skill's [realization rules](../prd-twin-index/SKILL.md#5-realization):
 link directly realizing Entrypoint/Component/Prompt/External nodes. Also link
 Queue/DataStore nodes named by the requirement or written directly by its realizing Components through
@@ -162,4 +182,6 @@ Deliver: base SHA and requirement IDs; architecture triggers/no-op evidence;
 changed YAML files/nodes/links; gaps/assumptions and baseline diagnostics; exact
 checks/results; proposed ownership moves and pending approvals; unrelated-file
 preservation result; counts per core kind and
-Component counts per affected deployable/shared package or directory; Mermaid and CI suggestions.
+Component counts per affected deployable/shared package or directory; document
+additions with their authorization; requirement counts by scope and individual
+gaps; Mermaid and CI suggestions.

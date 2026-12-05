@@ -6,13 +6,24 @@ needed. It contains two PRDs, an API/router/service, audit service, worker/consu
 table queue, logical database, external model and prompt. The expected bootstrap
 result lives in its `.prd-twin/` directory.
 
+`skill-repo-selection.yaml` records the proposed paths and one-line reasons,
+default exclusions, and a human-confirmed two-document selection. A README that
+states a requirement is proposed, but the human does not select it; setup README,
+draft, notes and ADR are excluded. Explicit paths and `docs/0*.md` select the same
+two documents without a new confirmation. The test expands these inputs with
+actual `git ls-files` in a temporary repository and compares the result with
+`requirements.yaml` → `documents`. This fixture records the selection contract;
+it does not simulate an agent asking for confirmation.
+
 Expected discovery: PRD-1 (orders) has modules M1/M2 and keeps explicit IDs F1/UC06;
 PRD-2 (audit) has module M3 and generated requirement M3.R1. Deployable domains
 are `api` and `worker`, with shared `data` and `external`. The complete fixed kind
 catalog appears in the profile; unused kinds do not create nodes.
 `data.orders` comes from `CREATE DATABASE orders` in the schema;
 `external.model` comes from the declared `TARGET_SYSTEM` in `model_client.py`,
-so both use declared names ahead of file stems. F1, UC06 and M3.R1 include their
+so both use declared names ahead of file stems. The audit PRD explicitly names
+the audit table, but it stays in `data.orders`' description, without a table node.
+Only the jobs table queue is its own node, with core Queue. F1, UC06 and M3.R1 include their
 written data stores; UC06 also covers the claimed/acknowledged queue. Deployables
 provide boundary context and do not appear in `realized_by`.
 UC06 describes enrichment rather than its trigger, so `worker.jobs` is context
@@ -71,6 +82,21 @@ domain. See the [expected ownership report](skill-monorepo-update/ownership-note
 The test applies both patches, runs strict validation, compares every existing
 node/relation, checks the unchanged receipt record's bytes, and verifies that
 only the two affected domain files and requirements changed.
+
+## Requirement scope cases
+
+`skill-scopes/requirements.yaml` is intentionally outside a `.prd-twin/` directory.
+It is a standalone acceptance manifest for the scope-capable core. Its
+document is the explicit selection `docs/scopes.md`. The tests combine it with
+the synthetic `skill-repo` architecture only in a temporary directory.
+
+A1 omits scope (architecture default); A2 states `architecture`; U1 is `ui`; H1
+is `superseded` with an explicit replacement; G1 is `gap` without evidence.
+The tests check closed values and empty UI/superseded/gap realization lists.
+The active CLI integration test validates the schema,
+loads all scopes including the default, and runs `check --strict`. The explicit
+gap remains unimplemented; strict manifest success does not claim otherwise.
+Scope support is a required core capability; this test no longer skips older schemas.
 
 ## Manual skill evaluation
 
