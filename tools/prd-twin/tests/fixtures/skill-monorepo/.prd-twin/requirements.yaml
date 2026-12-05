@@ -30,6 +30,7 @@ requirements:
   - data.docuseal-bucket
   - data.docuseal-database
   - external.model
+  - prompts.extract
   - services.invoice-extraction
 - id: PRD-2.F1
   module: M2

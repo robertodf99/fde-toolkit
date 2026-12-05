@@ -46,13 +46,13 @@ expected `.prd-twin/` covers the pilot rules without customer code or data:
 | Rule | Evidence and expected result |
 | --- | --- |
 | Component trimming | `services.invoice-extraction` realizes requirements through an indirect call; `web.receipt-dispatch` is a direct Entrypoint callee without a requirement. Helpers, utilities, repository, DTO, mapper, formatter, validator and model client files do not become Components. The validator is even called directly by the webhook. |
-| Shared ownership | Both deployment Entrypoints call `api.invoicing-email-intake`, which calls `services.invoice-extraction`. Shared nodes belong to their package files and have no `runs_in`. |
-| Deployment cleanup | The tracked descriptor has `${...}`, `{{...}}`, `var.`/`local.` references and declared `demo`/`preview` prefix/environment values. The semantic deployable domains/IDs are `web`/`web.web` and `jobs`/`jobs.jobs`. |
+| Shared ownership | Both deployment Entrypoints call `api.invoicing-email-intake`, which calls `services.invoice-extraction`; consumers are traced transitively per package. The standalone `prompts/extract.md` belongs to the shared `prompts` directory domain, with no `runs_in`. The notifications package is reached only from web, so its receipt Component stays in `web.yaml` with `runs_in`, not a notifications domain. |
+| Deployment cleanup | The tracked descriptor has `${...}`, `{{...}}`, `var.`/`local.` references and declared `demo`/`preview` prefix/environment values. The semantic deployable domains/IDs are `web`/`web.web` and `jobs`/`jobs.jobs`. `web-staging` and `web-prod` in the environment descriptor remain the same web unit; the orchestrated name wins over its `apps/frontend` Docker build directory. |
 | Several PRDs per use case | Both document titles retain UC02; document IDs are PRD-1/PRD-2. Distinct F1 requirements collide and become PRD-1.F1/PRD-2.F1. Unique F2/T1 stay verbatim. F2 describes processing, so neither Entrypoint realizes it. |
 | Concrete-kind collision | Database and bucket both declare their own name `docuseal` inside the web descriptor. Their IDs are `data.docuseal-database` and `data.docuseal-bucket`, not `data.web` or full paths. |
 
 Counts: 2 Deployable, 2 Entrypoint, 3 Component, 2 DataStore, 2 External,
-0 Queue and 0 Prompt; the PRD side has 2 Module and 4 Requirement records. Of the
+0 Queue and 1 Prompt; the PRD side has 2 Module and 4 Requirement records. Of the
 Components, one belongs to `web`, one to shared package `api`, and one to shared
 package `services`. These are expected manifest contracts, not an automated
 implementation of code discovery or proof that a model follows the instructions.

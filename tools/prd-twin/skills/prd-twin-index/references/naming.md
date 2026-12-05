@@ -12,8 +12,9 @@ form `<domain>.<slug>`; a Deployable uses its domain slug as its node slug.
 
 ## Deployments
 
-Prefer the deployment's logical service/job label over its generated runtime
-name. If only a physical name is available, before normalization:
+Prefer the orchestrator's logical service/job name over its generated runtime
+name or Docker build-directory name. If only a physical name is available,
+before normalization:
 
 1. Remove whole `${...}` and `{{...}}` interpolation expressions and bare
    `var.<identifier>` / `local.<identifier>` references. Do not evaluate templates
@@ -30,13 +31,33 @@ For example `${var.project_prefix}-${var.environment}-web` becomes `web`;
 `demo-preview-{{region}}-jobs` becomes `jobs` when tracked configuration declares
 `project_prefix: demo` and `environment: preview`. A name expression combining
 `local.project_prefix`, `var.environment` and the literal `web` also yields `web`.
-One runtime described in several files remains one Deployable.
+Environment variants of one service, such as `web-staging` and `web-prod`, are
+ONE Deployable `web`; confirm the common service identity from entrypoint/build
+evidence and keep all relevant descriptor paths. One runtime described in several
+files also remains one Deployable. Do not treat different environments as genuine
+duplicates merely because their descriptors are separate.
+
+For genuinely independent deployment units whose semantic names still collide,
+prefix each domain slug with its normalized repo-relative deployment descriptor
+path without extension, as in `deploy-east-web` / `deploy-west-web` for distinct
+`web` units described by `deploy/east.yaml` / `deploy/west.yaml`. This descriptor
+prefix is the deployment-identity exception to the compact module-ID rule; never
+flatten implementation paths into Component IDs. If a collision remains (for
+example both independent units share a descriptor), report it rather than guess.
 
 ## Shared packages and collisions
 
+Determine the deployable consumers by tracing transitive usage from Entrypoints,
+including calls/imports through other packages, and aggregate that set per package.
+A package used by exactly one deployable belongs to that deployment domain, even
+if it lives under `packages/`. A package used by several is shared.
+
 For a shared package, take the basename of its declared package name, removing
 the scope (`@example/services` → `services`); fall back to its package directory
-basename. Use the qualifying module's own name as the node slug. Package paths
+basename. Outside a declared workspace package, aggregate usage per containing
+code/prompt directory and use its basename when shared: `common/` → `common`,
+`prompts/extract.md` → `prompts.extract`. These shared nodes have no `runs_in`.
+Use the qualifying module's own name as the node slug. Package paths
 such as `packages/services/src/invoices/extraction.ts` belong in `paths`, never
 flattened into `packages-services-src-invoices-extraction` IDs. Shared ownership
 does not override the Component inclusion/exclusion rules. If two owners produce
@@ -50,12 +71,15 @@ Resolve same-domain node-name collisions in this order:
    indistinguishable names, prefix the shortest meaningful parent-directory
    basename that distinguishes them. Use one semantic segment, never a full path.
 3. Finally, for nodes of **different concrete kinds** still sharing a name, suffix
-   each with `-<concrete-kind-short>`. The short name is the concrete profile key
+   each non-Deployable with `-<concrete-kind-short>`. The Deployable is exempt and
+   keeps `<domain>.<domain>`; a colliding Component gets the suffix instead.
+   The short name is the concrete profile key
    with `_` replaced by `-`, without invented abbreviations: `database`, `bucket`,
    `table-queue`, etc. Thus database and bucket both named `docuseal` become
    `data.docuseal-database` and `data.docuseal-bucket`, not path-prefixed IDs.
 
-Reserve `data` and `external` as shared resource domains. Domain collisions or
-remaining node collisions are reported, not solved with numeric suffixes or
+Reserve `data` and `external` as shared resource domains. After resolving genuine
+deployment duplicates with the descriptor prefix above, other domain collisions
+or remaining node collisions are reported, not solved with numeric suffixes or
 ever-longer paths. Incremental updates preserve established IDs and report any
 necessary ownership move rather than renaming the whole graph to this convention.

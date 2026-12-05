@@ -198,6 +198,24 @@ class MonorepoSkillFixtureTests(SkillCliMixin, unittest.TestCase):
         self.assertTrue(any(e.from_id == 'services.invoice-extraction' and e.to_id == 'external.model'
                             and e.core == 'calls' for e in model.edges))
 
+    def test_transitive_shared_prompt_and_single_consumer_package_ownership(self):
+        root, model = self.monorepo()
+        by_id = {node.id: node for node in model.nodes}
+        self.assertIn('prompts.extract', by_id)
+        prompt = by_id['prompts.extract']
+        self.assertEqual(prompt.core, 'Prompt')
+        self.assertEqual(prompt.source_file, '.prd-twin/components/prompts.yaml')
+        self.assertEqual(prompt.paths, ['prompts/extract.md'])
+        self.assertFalse(any(e.core == 'runs_in' and e.from_id == prompt.id for e in model.edges))
+        self.assertTrue(any(e.from_id == 'services.invoice-extraction' and e.to_id == prompt.id
+                            and e.core == 'reads' for e in model.edges))
+        receipt = by_id['web.receipt-dispatch']
+        self.assertEqual(receipt.paths, ['packages/notifications/receipt-dispatch.ts'])
+        self.assertEqual(receipt.source_file, '.prd-twin/components/web.yaml')
+        self.assertFalse((root / '.prd-twin/components/notifications.yaml').exists())
+        self.assertTrue(any(e.core == 'runs_in' and e.from_id == receipt.id and e.to_id == 'web.web'
+                            for e in model.edges))
+
     def test_deployable_names_and_kind_collisions_keep_semantic_ids(self):
         _, model = self.monorepo()
         self.assertEqual({n.id for n in model.nodes if n.core == 'Deployable'}, {'jobs.jobs', 'web.web'})
@@ -207,6 +225,9 @@ class MonorepoSkillFixtureTests(SkillCliMixin, unittest.TestCase):
             'data.docuseal-bucket': 'bucket', 'data.docuseal-database': 'database'})
         self.assertFalse(any('packages-' in n.id or 'apps-' in n.id or '${' in n.id or '{{' in n.id
                              for n in model.nodes))
+        web = next(n for n in model.nodes if n.id == 'web.web')
+        self.assertIn('deploy/environments.yaml', web.paths)
+        self.assertIn('apps/frontend/Dockerfile', web.paths)
         # A datastore's own name wins over the web service name in its descriptor.
         self.assertNotIn('data.web', {n.id for n in model.nodes})
 

@@ -32,8 +32,11 @@ or equivalent producer/consumer behavior. Record paths and observed interactions
 dependencies in a package manifest alone do not prove a running integration.
 
 For monorepos, read tracked workspace/package manifests and trace actual consumers
-of qualifying service modules. Several deployable consumers imply a shared-package
-owner, not duplication under each consumer. Traverse helpers/repositories/clients
+of qualifying service modules. Trace usage transitively from deployable Entrypoints
+and aggregate consumers per package; one consumer means deployment ownership,
+several mean a shared-package owner. Outside a declared package, aggregate shared
+code/prompts per containing directory and use its basename. Do not duplicate
+shared nodes under each consumer. Traverse helpers/repositories/clients
 to understand the interaction, but do not promote that plumbing into Components.
 Read logical resource labels and tracked prefix/environment definitions before
 normalizing deployment names; never expand templates from real environment data.

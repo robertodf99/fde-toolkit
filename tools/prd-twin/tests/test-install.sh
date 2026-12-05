@@ -14,6 +14,10 @@ source_dir=$(cd "$scratch/stable checkout/skills" && pwd -P)
 fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
 run() { bash "$installer" "$@" > "$scratch/output" 2>&1; }
 reject() { if run "$@"; then fail "Expected rejection: $*"; fi; }
+reject_parent() {
+  reject "$@"
+  grep -q 'Refusing configuration parent' "$scratch/output" || fail 'Missing parent refusal diagnostic'
+}
 
 run
 [ ! -e "$HOME/.claude" ] && [ ! -e "$HOME/.codex" ] || fail 'Preview created directories'
@@ -58,7 +62,7 @@ done
 rm -rf "$HOME/.claude"
 mkdir "$scratch/elsewhere"
 ln -s "$scratch/elsewhere" "$HOME/.claude"
-reject --yes
+reject_parent --yes
 [ ! -e "$scratch/elsewhere/skills" ] || fail 'Followed a parent symlink'
 rm "$HOME/.claude"
 
@@ -68,19 +72,19 @@ for runtime in claude codex; do
   rm -rf "$runtime_dir"
   mkdir "$runtime_dir"
   ln -s "$scratch/elsewhere" "$runtime_dir/skills"
-  reject --yes --only "$runtime"
-  reject --uninstall --yes --only "$runtime"
+  reject_parent --yes --only "$runtime"
+  reject_parent --uninstall --yes --only "$runtime"
   [ -L "$runtime_dir/skills" ] || fail 'Skills parent symlink was changed'
   [ ! -e "$scratch/elsewhere/prd-twin-index" ] || fail 'Followed a skills directory symlink'
   rm "$runtime_dir/skills"
   printf 'original parent\n' > "$runtime_dir/skills"
-  reject --yes --only "$runtime"
-  reject --uninstall --yes --only "$runtime"
+  reject_parent --yes --only "$runtime"
+  reject_parent --uninstall --yes --only "$runtime"
   [ "$(cat "$runtime_dir/skills")" = 'original parent' ] || fail 'Skills file parent was changed'
   rm -rf "$runtime_dir"
   printf 'original runtime\n' > "$runtime_dir"
-  reject --yes --only "$runtime"
-  reject --uninstall --yes --only "$runtime"
+  reject_parent --yes --only "$runtime"
+  reject_parent --uninstall --yes --only "$runtime"
   [ "$(cat "$runtime_dir")" = 'original runtime' ] || fail 'Runtime file parent was changed'
   rm "$runtime_dir"
 done
