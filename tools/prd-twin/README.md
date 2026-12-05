@@ -159,9 +159,11 @@ build/                     Generated, ignored SQLite and HTML (never source)
 Every file has `version: 1`. IDs are globally unique across documents, modules,
 requirements and nodes, and match `[A-Za-z0-9][A-Za-z0-9_.-]*`. A dotted domain
 prefix (for example `ingestion.jobs`) is a convention, not a requirement.
-The bootstrap skill uses one domain per deployable slug or shared package, plus
+The bootstrap skill uses one domain per deployable slug or shared package/directory, plus
 `data` and `external`, with IDs `<domain>.<kebab-slug>`. Shared modules have no
-`runs_in`; entrypoint calls connect them to deployments. Components are trimmed
+`runs_in`; transitive Entrypoint usage determines shared ownership per package,
+or per directory outside a declared package. A single-consumer package belongs
+to its deployable. Components are trimmed
 to requirement-realizing services or direct Entrypoint callees, excluding plumbing
 such as validators, repositories and clients. The target is roughly tens of
 Components per deployable; the skill reports counts and explains exceptions.

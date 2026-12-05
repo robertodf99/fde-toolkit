@@ -6,7 +6,7 @@ nodes:
   name: mailer
   description: Send receipt notifications through the mail provider.
   paths:
-  - apps/web/receipt-dispatch.ts
+  - packages/notifications/receipt-dispatch.ts
 - id: external.model
   kind: llm
   name: model

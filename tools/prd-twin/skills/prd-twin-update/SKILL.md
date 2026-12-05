@@ -69,8 +69,12 @@ deployment and shared-package domains, `data`/`external` resource domains,
 `<domain>.<kebab-slug>` IDs, router modules rather than individual routes.
 Apply the [compact naming rules](../prd-twin-index/references/naming.md): the
 node's own declared name, cleaned deployment names, and different-kind suffixes.
-Shared-package nodes use `<package-slug>.<module-slug>` and have no `runs_in`;
-reach them through calls from deployable Entrypoints. For existing nodes preserve
+Assess transitive deployable consumers from Entrypoints per package: exactly one
+consumer means deployment ownership; several mean shared-package ownership with
+`<package-slug>.<module-slug>` IDs and no `runs_in`. For shared code/prompts outside
+a declared workspace package, assess directory consumers in the same way and
+use the containing directory's basename when shared. Reach shared nodes through
+calls from deployable Entrypoints. For existing nodes preserve
 the repo's convention even if it predates those rules. Reuse its profile aliases;
 add a catalog mapping only for a newly needed kind. Never extend the core.
 
@@ -80,7 +84,10 @@ validators as Components. Trace through that plumbing to its architectural effec
 client wrappers map to caller → External relations. Do not expand an import graph
 into hundreds of Components. Recheck the affected owner if its Component count
 exceeds roughly tens; report necessary exceptions rather than dropping coverage.
-Apply eligibility to affected existing nodes too; leave unrelated owners intact.
+Report affected existing nodes that fail eligibility as granularity findings;
+never delete them for eligibility alone. Preserve their IDs and references, and
+leave unrelated owners intact. Removal requires evidence that the architectural
+role is gone, not just the stricter new rule.
 
 Internal logic, tests, refactors or dependency bumps without an architectural
 trigger normally need no graph edit. Check the supplied IDs' `realized_by` before
@@ -137,4 +144,4 @@ publish a PR without a separate request.
 Deliver: base SHA and requirement IDs; architecture triggers/no-op evidence;
 changed YAML files/nodes/links; gaps/assumptions and baseline diagnostics; exact
 checks/results; unrelated-file preservation result; counts per core kind and
-Component counts per affected deployable/shared package; Mermaid and CI suggestions.
+Component counts per affected deployable/shared package or directory; Mermaid and CI suggestions.

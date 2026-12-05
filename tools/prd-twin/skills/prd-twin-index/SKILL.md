@@ -85,12 +85,19 @@ Never add a core kind, schema field, or relation kind to make validation pass.
 
 Use `components/data.yaml` for DataStore and Queue nodes, `external.yaml` for
 External nodes, and one `<deployable-slug>.yaml` per deployment unit for its owned
-Deployable, Entrypoint, Component and Prompt nodes. For architecture modules in a
-shared package used by several deployables, use `components/<package-slug>.yaml`
+Deployable, Entrypoint, Component and Prompt nodes. Assess consumers transitively
+from deployable Entrypoints, per package: a package reached from exactly one
+deployable belongs to that deployable; one reached from several is shared.
+For qualifying modules in such a shared package, use `components/<package-slug>.yaml`
 and IDs `<package-slug>.<module-slug>` (for example
 `services.invoice-extraction`, `api.invoicing-email-intake`). These shared nodes
 have no `runs_in`; reach them through calls starting at the deployables'
-Entrypoints. Do not assign shared code to the first consumer or duplicate it.
+Entrypoints. For code or prompts outside a declared workspace package, assess
+consumers per containing code/prompt directory: exactly one means deployment
+ownership; several mean using that directory's basename as the shared domain
+(`common/` → `common`, `prompts/x.md` → `prompts.x`). Shared
+directory nodes also have no `runs_in`. Do not assign shared code to the first
+consumer or duplicate it.
 Omit empty domains. Resolve ownership from consumers before allocating IDs.
 
 Apply the exact [naming rules](references/naming.md): the node's own declared name
@@ -122,12 +129,12 @@ Do not recursively turn every imported or called module into a Component.
 Use `version: 1`, `domain`, `nodes`, `relations` in each file. Every node has a
 short name, one-sentence description and the narrowest existing repo-relative
 `paths` that support its architectural role. Connect observed interactions only;
-`runs_in` goes from owned Entrypoint/Component to its Deployable; shared-package
+`runs_in` goes from owned Entrypoint/Component to its Deployable; shared-package/directory
 nodes have none. Store each relation in
 the source node's file; sort by `(from, kind, to)` and deduplicate. Do not repeat
 derived `realized_by` or `part_of` relations in component files.
 
-Write data, then external, then shared-package domains alphabetically, then
+Write data, then external, then shared package/directory domains alphabetically, then
 deployment domains alphabetically; sort nodes by
 ID. Run `prd-twin check --root <repository-root>` after each file. During this
 staged pass, record forward references and empty-realization warnings until their
@@ -160,5 +167,5 @@ HTML path. Generated `.prd-twin/build/` is ignored, never committed as source.
 
 Deliver: PRDs/domains covered; assigned or disambiguated IDs and source sections;
 profile choices and any added concrete kinds; counts per core kind and Component
-counts per deployable/shared package; gaps and assumptions with evidence;
+counts per deployable/shared package or directory; gaps and assumptions with evidence;
 changed YAML paths; exact validation result and HTML path. Show the diff for review.

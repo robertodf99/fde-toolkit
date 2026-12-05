@@ -12,6 +12,9 @@ relations:
   to: external.model
   kind: calls
 - from: services.invoice-extraction
+  to: prompts.extract
+  kind: reads
+- from: services.invoice-extraction
   to: data.docuseal-bucket
   kind: writes
 - from: services.invoice-extraction

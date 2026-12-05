@@ -12,13 +12,15 @@ nodes:
   name: receipt-dispatch
   description: Send an intake receipt through the mail provider.
   paths:
-  - apps/web/receipt-dispatch.ts
+  - packages/notifications/receipt-dispatch.ts
 - id: web.web
   kind: service
   name: web
   description: Deploy the email webhook service.
   paths:
   - deploy/runtimes.yaml
+  - deploy/environments.yaml
+  - apps/frontend/Dockerfile
 relations:
 - from: web.email-webhook
   to: api.invoicing-email-intake
