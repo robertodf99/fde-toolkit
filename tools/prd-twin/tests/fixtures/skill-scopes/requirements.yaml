@@ -1,35 +1,35 @@
 version: 1
 documents:
-  - {id: PRD-1, title: Requirement scope examples, path: docs/scopes.md}
+  - {id: PRD-1, title: Requirement scope samples, path: docs/scopes.md}
 modules:
-  - {id: M1, name: Order behavior and presentation, document: PRD-1}
+  - {id: M-1, name: Order behavior and presentation, document: PRD-1}
 requirements:
   - id: A1
-    module: M1
-    title: Accept and queue orders
+    module: M-1
+    title: Accept and queue items
     description: Accept an order and queue it for enrichment.
-    realized_by: [api.order-service, api.orders, data.jobs, data.orders]
+    realized_by: [api.item-service, api.items, data.jobs, data.items]
   - id: A2
-    module: M1
+    module: M-1
     scope: architecture
-    title: Audit accepted orders
+    title: Audit accepted items
     description: Record an audit event in the audit table when an order is accepted.
-    realized_by: [api.audit, data.orders]
+    realized_by: [api.audit, data.items]
   - id: U1
-    module: M1
+    module: M-1
     scope: ui
     title: Label the cancel button
     description: Show Cancel as the button label.
     realized_by: []
   - id: H1
-    module: M1
+    module: M-1
     scope: superseded
     title: Historical synchronous enrichment
-    description: Enrich orders synchronously, a historical rule explicitly replaced by A1.
+    description: Enrich items synchronously, a historical rule explicitly replaced by A1.
     realized_by: []
   - id: G1
-    module: M1
+    module: M-1
     scope: gap
-    title: Escalate delayed orders
-    description: Escalate delayed orders to an operator, with no implementation evidence in the fixture.
+    title: Escalate delayed items
+    description: Escalate delayed items to an operator, with no implementation evidence in the fixture.
     realized_by: []

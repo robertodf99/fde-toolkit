@@ -1,5 +1,5 @@
 proposal:
-  - path: docs/01-orders.md
+  - path: docs/01-items.md
     reason: Defines order intake and enrichment requirements with stable IDs.
   - path: docs/02-audit.md
     reason: Defines the accepted-order audit requirement.
@@ -16,8 +16,8 @@ excluded:
     reason: Investigation notes recording observations, not requirements.
 # The human confirms only these two proposed paths before extraction begins.
 confirmed:
-  - docs/01-orders.md
+  - docs/01-items.md
   - docs/02-audit.md
 explicit_inputs:
-  - paths: [docs/01-orders.md, docs/02-audit.md]
+  - paths: [docs/01-items.md, docs/02-audit.md]
   - globs: ['docs/0*.md']

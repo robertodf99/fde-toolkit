@@ -14,27 +14,27 @@ nodes:
   - id: api.confirmation
     kind: component
     name: confirmation
-    description: Record confirmations for accepted orders.
+    description: Record confirmations for accepted items.
     paths: [apps/api/confirmation.py]
-  - id: api.order-service
+  - id: api.item-service
     kind: component
-    name: order_service
-    description: Persist and queue accepted orders.
-    paths: [apps/api/order_service.py]
-  - id: api.orders
+    name: item_service
+    description: Persist and queue accepted items.
+    paths: [apps/api/item_service.py]
+  - id: api.items
     kind: router
-    name: orders
-    description: Accept orders through the order router.
-    paths: [apps/api/orders.py]
+    name: items
+    description: Accept items through the order router.
+    paths: [apps/api/items.py]
 relations:
   - {from: api.audit, to: api.api, kind: runs_in}
-  - {from: api.audit, to: data.orders, kind: writes}
+  - {from: api.audit, to: data.items, kind: writes}
   - {from: api.confirmation, to: api.api, kind: runs_in}
-  - {from: api.confirmation, to: data.orders, kind: writes}
-  - {from: api.order-service, to: data.jobs, kind: enqueues}
-  - {from: api.order-service, to: api.api, kind: runs_in}
-  - {from: api.order-service, to: data.orders, kind: writes}
-  - {from: api.orders, to: api.audit, kind: calls}
-  - {from: api.orders, to: api.confirmation, kind: calls}
-  - {from: api.orders, to: api.order-service, kind: calls}
-  - {from: api.orders, to: api.api, kind: runs_in}
+  - {from: api.confirmation, to: data.items, kind: writes}
+  - {from: api.item-service, to: data.jobs, kind: enqueues}
+  - {from: api.item-service, to: api.api, kind: runs_in}
+  - {from: api.item-service, to: data.items, kind: writes}
+  - {from: api.items, to: api.audit, kind: calls}
+  - {from: api.items, to: api.confirmation, kind: calls}
+  - {from: api.items, to: api.item-service, kind: calls}
+  - {from: api.items, to: api.api, kind: runs_in}

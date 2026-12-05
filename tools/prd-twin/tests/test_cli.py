@@ -4,19 +4,19 @@ import sys
 import tempfile
 import unittest
 
-from helpers import copy_example, mutate
+from helpers import copy_fixture, mutate
 
 
 class CliTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
-        self.root = copy_example(Path(temp.name) / 'repo')
+        self.root = copy_fixture(Path(temp.name) / 'repo')
 
     def run_cli(self, *args):
         return subprocess.run([sys.executable, '-m', 'prd_twin.cli', *args, '--root', str(self.root)], text=True, capture_output=True)
 
-    def test_strict_example_exits_zero(self):
+    def test_strict_sample_exits_zero(self):
         result = self.run_cli('check', '--strict')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertNotIn('warning:', result.stderr)
@@ -50,8 +50,8 @@ class CliTests(unittest.TestCase):
         self.assertEqual(self.run_cli('check').returncode, 2)
 
     def test_non_deployable_runs_in_target_only_fails_strict_check(self):
-        mutate(self.root, 'components/api.yaml', lambda d: d['relations'][0].update(to='ingestion.jobs'))
+        mutate(self.root, 'components/web.yaml', lambda d: d['relations'][0].update(to='data.jobs'))
         result = self.run_cli('check')
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn(': warning: runs_in target ingestion.jobs is not a Deployable', result.stderr)
+        self.assertIn(': warning: runs_in target data.jobs is not a Deployable', result.stderr)
         self.assertEqual(self.run_cli('check', '--strict').returncode, 1)

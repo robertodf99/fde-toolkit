@@ -1,3 +1,3 @@
-# Architecture evidence: audit events share the logical orders database.
+# Architecture evidence: audit events share the logical items database.
 def record(payload):
-    database.insert("audit", {"order_id": payload["id"]})
+    database.insert("audit", {"item_id": payload["id"]})

@@ -1,39 +1,39 @@
 version: 1
 domain: web
 nodes:
-- id: web.email-webhook
+- id: web.webhook
   kind: router
-  name: email-webhook
-  description: Accept relayed email invoices.
+  name: webhook
+  description: Accept relayed event items.
   paths:
-  - apps/web/email-webhook.ts
-- id: web.receipt-dispatch
+  - apps/web/webhook.ts
+- id: web.notice-dispatch
   kind: component
-  name: receipt-dispatch
+  name: notice-dispatch
   description: Build the intake receipt and delegate mail delivery.
   paths:
-  - packages/notifications/receipt-dispatch.ts
+  - packages/notifications/notice-dispatch.ts
 - id: web.web
   kind: service
   name: web
-  description: Deploy the email webhook service.
+  description: Deploy the event webhook service.
   paths:
   - apps/frontend/Dockerfile
   - deploy/environments.yaml
   - deploy/runtimes.yaml
 relations:
-- from: web.email-webhook
-  to: api.invoicing-email-intake
+- from: web.webhook
+  to: api.intake
   kind: calls
-- from: web.email-webhook
-  to: web.receipt-dispatch
+- from: web.webhook
+  to: web.notice-dispatch
   kind: calls
-- from: web.email-webhook
+- from: web.webhook
   to: web.web
   kind: runs_in
-- from: web.receipt-dispatch
-  to: external.mailer
+- from: web.notice-dispatch
+  to: external.delivery
   kind: calls
-- from: web.receipt-dispatch
+- from: web.notice-dispatch
   to: web.web
   kind: runs_in

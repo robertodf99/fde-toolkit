@@ -8,7 +8,7 @@ import time
 import unittest
 from unittest.mock import patch
 
-from helpers import copy_example, mutate
+from helpers import copy_fixture, mutate
 from prd_twin.model import load_model
 from prd_twin.index import build
 
@@ -17,7 +17,7 @@ class IndexTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
-        self.root = copy_example(Path(temp.name) / 'repo')
+        self.root = copy_fixture(Path(temp.name) / 'repo')
 
     def test_build_is_fast_ignored_and_repeatable_with_derived_edges(self):
         model = load_model(self.root)
@@ -29,9 +29,9 @@ class IndexTests(unittest.TestCase):
         def contents():
             with closing(sqlite3.connect(path)) as db:
                 self.assertEqual(db.execute('SELECT count(*) FROM node').fetchone()[0], 16)
-                self.assertEqual(db.execute("SELECT core FROM node WHERE id='ingestion.jobs'").fetchone()[0], 'Queue')
-                self.assertEqual(db.execute("SELECT to_id FROM edge WHERE from_id='F1' AND core='part_of'").fetchone()[0], 'M1')
-                self.assertEqual(db.execute("SELECT to_id FROM edge WHERE from_id='M1' AND core='part_of'").fetchone()[0], 'PRD-1')
+                self.assertEqual(db.execute("SELECT core FROM node WHERE id='data.jobs'").fetchone()[0], 'Queue')
+                self.assertEqual(db.execute("SELECT to_id FROM edge WHERE from_id='FR-1' AND core='part_of'").fetchone()[0], 'M-1')
+                self.assertEqual(db.execute("SELECT to_id FROM edge WHERE from_id='M-1' AND core='part_of'").fetchone()[0], 'PRD-1')
                 self.assertEqual(db.execute("SELECT count(*) FROM edge WHERE core='realized_by'").fetchone()[0], 17)
                 return list(db.iterdump())
         before = contents()
@@ -51,7 +51,7 @@ class IndexTests(unittest.TestCase):
     def test_build_cli_refuses_invalid_input_without_replacing_index(self):
         path = build(load_model(self.root))
         previous = path.read_bytes()
-        mutate(self.root, 'components/api.yaml', lambda d: d['nodes'][0].update(kind='missing'))
+        mutate(self.root, 'components/web.yaml', lambda d: d['nodes'][0].update(kind='missing'))
         result = subprocess.run([sys.executable, '-m', 'prd_twin.cli', 'build', '--root', str(self.root)], capture_output=True, text=True)
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertEqual(path.read_bytes(), previous)

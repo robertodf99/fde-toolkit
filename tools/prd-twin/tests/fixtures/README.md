@@ -15,25 +15,25 @@ actual `git ls-files` in a temporary repository and compares the result with
 `requirements.yaml` → `documents`. This fixture records the selection contract;
 it does not simulate an agent asking for confirmation.
 
-Expected discovery: PRD-1 (orders) has modules M1/M2 and keeps explicit IDs F1/UC06;
-PRD-2 (audit) has module M3 and generated requirement M3.R1. Deployable domains
+Expected discovery: PRD-1 (items) has modules M-1/M-2 and keeps explicit IDs FR-1/REQ-2;
+PRD-2 (audit) has module M-3 and generated requirement M-3.R1. Deployable domains
 are `api` and `worker`, with shared `data` and `external`. The complete fixed kind
 catalog appears in the profile; unused kinds do not create nodes.
-`data.orders` comes from `CREATE DATABASE orders` in the schema;
+`data.items` comes from `CREATE DATABASE items` in the schema;
 `external.model` comes from the declared `TARGET_SYSTEM` in `model_client.py`,
 so both use declared names ahead of file stems. The audit PRD explicitly names
-the audit table, but it stays in `data.orders`' description, without a table node.
-Only the jobs table queue is its own node, with core Queue. F1, UC06 and M3.R1 include their
-written data stores; UC06 also covers the claimed/acknowledged queue. Deployables
+the audit table, but it stays in `data.items`' description, without a table node.
+Only the jobs table queue is its own node, with core Queue. FR-1, REQ-2 and M-3.R1 include their
+written data stores; REQ-2 also covers the claimed/acknowledged queue. Deployables
 provide boundary context and do not appear in `realized_by`.
-UC06 describes enrichment rather than its trigger, so `worker.jobs` is context
+REQ-2 describes enrichment rather than its trigger, so `worker.jobs` is context
 and stays outside its realization list.
 
 `skill-repo-update/feature.diff` adds a confirmation service called by the router,
-a table in the existing logical database, and updates F1's source text. The
-affected requirement ID is F1. `twin.diff` is the minimal expected manifest patch;
+a table in the existing logical database, and updates FR-1's source text. The
+affected requirement ID is FR-1. `twin.diff` is the minimal expected manifest patch;
 `expected/.prd-twin/` holds the entire resulting manifest for byte comparison.
-Ordinary tables never become DataStores; this table stays in `data.orders`' description. Existing profile,
+Ordinary tables never become DataStores; this table stays in `data.items`' description. Existing profile,
 data, external and worker files stay byte-identical. New nodes/relations are
 inserted at their sorted positions, matching bootstrap order;
 unrelated requirement records remain unchanged.
@@ -56,17 +56,17 @@ expected `.prd-twin/` covers the pilot rules without customer code or data:
 
 | Rule | Evidence and expected result |
 | --- | --- |
-| Component trimming | `services.invoice-extraction` realizes requirements through an indirect call; `web.receipt-dispatch` is a direct Entrypoint callee without a requirement. Helpers, utilities, repository, DTO, mapper, formatter, validator and model client files do not become Components. The validator is even called directly by the webhook. |
-| Shared ownership | Both deployment Entrypoints call `api.invoicing-email-intake`, which calls `services.invoice-extraction`; consumers are traced transitively per package. The standalone `prompts/extract.md` belongs to the shared `prompts` directory domain, with no `runs_in`. The notifications package is reached only from web, so its receipt Component stays in `web.yaml` with `runs_in`, not a notifications domain. |
+| Component trimming | `services.processing` realizes requirements through an indirect call; `web.notice-dispatch` is a direct Entrypoint callee without a requirement. Helpers, utilities, repository, DTO, mapper, formatter, validator and model client files do not become Components. The validator is even called directly by the webhook. |
+| Shared ownership | Both deployment Entrypoints call `api.intake`, which calls `services.processing`; consumers are traced transitively per package. The standalone `prompts/extract.md` belongs to the shared `prompts` directory domain, with no `runs_in`. The notifications package is reached only from web, so its receipt Component stays in `web.yaml` with `runs_in`, not a notifications domain. |
 | Deployment cleanup | The tracked descriptor has `${...}`, `{{...}}`, `var.`/`local.` references and declared `demo`/`preview` prefix/environment values. The semantic deployable domains/IDs are `web`/`web.web` and `jobs`/`jobs.jobs`. `web-staging` and `web-prod` in the environment descriptor remain the same web unit; the orchestrated name wins over its `apps/frontend` Docker build directory. |
-| Several PRDs per use case | Both document titles retain UC02; document IDs are PRD-1/PRD-2. Distinct F1 requirements collide and become PRD-1.F1/PRD-2.F1. Unique F2/T1 stay verbatim. F2 describes processing, so neither Entrypoint realizes it. |
-| Concrete-kind collision | Database and bucket both declare their own name `docuseal` inside the web descriptor. Their IDs are `data.docuseal-database` and `data.docuseal-bucket`, not `data.web` or full paths. |
+| Several PRDs per feature | Both document titles retain Feature-7; document IDs are PRD-1/PRD-2. Distinct FR-1 requirements collide and become PRD-1.FR-1/PRD-2.FR-1. Unique FR-2/NFR-1 stay verbatim. FR-2 describes processing, so neither Entrypoint realizes it. |
+| Concrete-kind collision | Database and bucket both declare their own name `assets` inside the web descriptor. Their IDs are `data.assets-database` and `data.assets-bucket`, not `data.web` or full paths. |
 
-The receipt service builds the subject/body from invoice fields and delegates
-delivery to `notifications/mailer-client.ts`. That pure forwarding wrapper
+The receipt service builds the subject/body from item fields and delegates
+delivery to `notifications/delivery-client.ts`. That pure forwarding wrapper
 declares the External target and is excluded from Components. An External call
 does not disqualify a module that has its own service behavior. Bootstrap node
-paths are bytewise sorted; incremental examples preserve existing path order.
+paths are bytewise sorted; incremental samples preserve existing path order.
 
 Counts: 2 Deployable, 2 Entrypoint, 3 Component, 2 DataStore, 2 External,
 0 Queue and 1 Prompt; the PRD side has 2 Module and 4 Requirement records. Of the
@@ -104,7 +104,7 @@ Optional, outside CI: use a disposable copy of `skill-repo`, save the expected
 manifest outside the copy, remove only that copy's `.prd-twin/`, initialize a git
 repo, and commit its evidence files. From this clean copy, ask Claude Code or
 Codex to run `prd-twin-index` using the skill from the toolkit checkout. Set a
-synthetic origin with `git remote add origin https://example.invalid/skill-repo.git`
+synthetic origin with `git remote add origin https://sample.invalid/skill-repo.git`
 to make the expected profile name independent of the copy's directory name.
 When using `claude -p`, provide the explicit skill path in the prompt if not installed.
 Do not install skills into your real HOME just for evaluation.
@@ -117,7 +117,7 @@ assumptions; exact wording need not match.
 
 For update evaluation, start from a fresh fixture including its expected
 manifest, initialize/commit it, save that base SHA, apply and commit only
-`feature.diff`, and request `prd-twin-update` with that explicit base and ID F1.
+`feature.diff`, and request `prd-twin-update` with that explicit base and ID FR-1.
 Compare against `expected/.prd-twin/` semantically, verify unrelated files
 byte-for-byte, and run the strict gate. Also try an internal-only code change:
 all manifest files should remain byte-identical. These runs test skill behavior;

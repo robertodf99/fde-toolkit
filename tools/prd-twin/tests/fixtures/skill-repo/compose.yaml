@@ -1,7 +1,7 @@
 services:
   api:
     build: apps/api
-    command: python orders.py
+    command: python items.py
   worker:
     build: apps/worker
     command: python jobs.py

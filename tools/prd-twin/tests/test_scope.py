@@ -7,7 +7,7 @@ import sys
 import tempfile
 import unittest
 
-from helpers import copy_example, mutate
+from helpers import copy_fixture, mutate
 from prd_twin.check import check
 from prd_twin.index import build
 from prd_twin.model import load_model, ManifestError
@@ -19,13 +19,13 @@ class ScopeTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
-        self.root = copy_example(Path(temp.name) / 'repo')
+        self.root = copy_fixture(Path(temp.name) / 'repo')
 
     def test_scope_defaults_and_only_empty_architecture_requirements_warn(self):
         path = self.root / '.prd-twin/requirements.yaml'
         original = path.read_text()
         for scope in [None, 'architecture', 'ui', 'superseded', 'gap']:
-            for realized in [[], ['api.documents-router']]:
+            for realized in [[], ['web.router']]:
                 with self.subTest(scope=scope, realized=realized):
                     path.write_text(original)
                     def change(data):
@@ -35,7 +35,7 @@ class ScopeTests(unittest.TestCase):
                     mutate(self.root, 'requirements.yaml', change)
                     model = load_model(self.root)
                     self.assertEqual(model.requirements[0].scope, scope or 'architecture')
-                    warnings = [i for i in check(model) if 'F1 has no realization' in i.msg]
+                    warnings = [i for i in check(model) if 'FR-1 has no realization' in i.msg]
                     self.assertEqual(bool(warnings), not realized and scope in [None, 'architecture'])
 
     def test_unknown_scope_is_rejected(self):
@@ -52,19 +52,19 @@ class ScopeTests(unittest.TestCase):
         model = load_model(self.root)
         with closing(sqlite3.connect(build(model))) as db:
             self.assertEqual(db.execute('SELECT id, scope FROM requirement ORDER BY id').fetchall(),
-                             [('F1', 'ui'), ('F2', 'gap'), ('F3', 'superseded'), ('F4', 'architecture'), ('F5', 'architecture')])
+                             [('FR-1', 'ui'), ('FR-2', 'gap'), ('FR-3', 'superseded'), ('FR-4', 'architecture'), ('FR-5', 'architecture')])
         parser = PayloadParser()
         parser.feed(render(model))
         requirements = json.loads(parser.payload)['requirements']
         self.assertEqual({r['id']: r['scope'] for r in requirements},
-                         {'F1': 'ui', 'F2': 'gap', 'F3': 'superseded', 'F4': 'architecture', 'F5': 'architecture'})
+                         {'FR-1': 'ui', 'FR-2': 'gap', 'FR-3': 'superseded', 'FR-4': 'architecture', 'FR-5': 'architecture'})
 
     def test_non_architecture_empty_requirement_passes_strict_and_mermaid_accepts_its_id(self):
         mutate(self.root, 'requirements.yaml', lambda d: d['requirements'][0].update(scope='ui', realized_by=[]))
         command = [sys.executable, '-m', 'prd_twin.cli']
         result = subprocess.run(command + ['check', '--strict', '--root', str(self.root)], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
-        result = subprocess.run(command + ['export', '--mermaid', '--requirement', 'F1', '--root', str(self.root)], capture_output=True, text=True)
+        result = subprocess.run(command + ['export', '--mermaid', '--requirement', 'FR-1', '--root', str(self.root)], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue(result.stdout.startswith('---\ntitle: '))
         self.assertIn('document\n---\nflowchart LR', result.stdout)

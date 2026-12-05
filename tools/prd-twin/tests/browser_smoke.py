@@ -8,7 +8,7 @@ import time
 
 from playwright.sync_api import sync_playwright
 
-from helpers import copy_example, large_example
+from helpers import copy_fixture, large_fixture
 from prd_twin.graph import graph_data, project, select_nodes
 from prd_twin.model import load_model, Edge, Requirement
 from prd_twin.view import render
@@ -57,8 +57,8 @@ def main():
                 assert not any(a['x1'] < b['x2'] and b['x1'] < a['x2'] and a['y1'] < b['y2'] and b['y1'] < a['y2']
                                for i, a in enumerate(boxes) for b in boxes[i + 1:]), 'Overview nodes overlap'
 
-        for name, model in [('example', load_model(copy_example(root / 'example'))),
-                            ('large', load_model(large_example(root / 'large')))]:
+        for name, model in [('sample', load_model(copy_fixture(root / 'sample'))),
+                            ('large', load_model(large_fixture(root / 'large')))]:
             html = root / (name + '.html')
             html.write_text(render(model))
             start = time.monotonic()
@@ -78,23 +78,23 @@ def main():
             parity(model)
             # Filtering always switches from Overview to Detail.
             page.get_by_label('Level', exact=True).select_option('overview')
-            page.get_by_label('Requirement', exact=True).select_option('F1')
+            page.get_by_label('Requirement', exact=True).select_option('FR-1')
             assert page.get_by_label('Level', exact=True).input_value() == 'detail'
-            parity(model, requirement='F1')
-            if args.screenshots and name == 'example':
+            parity(model, requirement='FR-1')
+            if args.screenshots and name == 'sample':
                 screenshot('view-flow.png')
             page.get_by_label('Downstream flow', exact=True).uncheck()
-            parity(model, requirement='F1', flow=False)
+            parity(model, requirement='FR-1', flow=False)
             page.get_by_label('Downstream flow', exact=True).check()
-            parity(model, requirement='F1')
+            parity(model, requirement='FR-1')
             page.get_by_label('Level', exact=True).select_option('overview')
-            parity(model, requirement='F1', overview=True)
+            parity(model, requirement='FR-1', overview=True)
             page.get_by_label('Downstream flow', exact=True).uncheck()
-            parity(model, requirement='F1', overview=True, flow=False)
+            parity(model, requirement='FR-1', overview=True, flow=False)
             page.get_by_label('Downstream flow', exact=True).check()
-            page.get_by_label('Module', exact=True).select_option('M1')
+            page.get_by_label('Module', exact=True).select_option('M-1')
             assert page.get_by_label('Level', exact=True).input_value() == 'detail'
-            parity(model, module='M1')
+            parity(model, module='M-1')
             page.get_by_label('Downstream flow', exact=True).uncheck()
             page.get_by_role('button', name='Reset filters').click()
             assert page.get_by_label('Downstream flow', exact=True).is_checked()
@@ -104,13 +104,13 @@ def main():
             print(f'{name}: defaults, levels, filters, parity and finite positions passed in {time.monotonic() - start:.2f}s')
 
         # A context-only parent must not introduce this extra edge in filtered HTML.
-        model = load_model(root / 'example')
-        model.edges.append(Edge('api.app', 'ingestion.jobs', 'triggers', 'triggers', 'test'))
+        model = load_model(root / 'sample')
+        model.edges.append(Edge('web.api', 'data.jobs', 'triggers', 'triggers', 'test'))
         html.write_text(render(model))
         page.goto(html.as_uri())
-        page.get_by_label('Requirement', exact=True).select_option('F1')
-        parity(model, requirement='F1')
-        model.requirements.append(Requirement('EMPTY', 'M1', 'No realization yet', 'Implementation is still pending.', [], 'test'))
+        page.get_by_label('Requirement', exact=True).select_option('FR-1')
+        parity(model, requirement='FR-1')
+        model.requirements.append(Requirement('EMPTY', 'M-1', 'No realization yet', 'Implementation is still pending.', [], 'test'))
         html.write_text(render(model))
         page.goto(html.as_uri())
         page.get_by_label('Requirement', exact=True).select_option('EMPTY')
@@ -120,7 +120,7 @@ def main():
         assert page.locator('#status').inner_text() == '0 nodes · 0 connections'
         assert 'Implementation is still pending.' in page.locator('#detail-description').inner_text()
         assert 'No infrastructure nodes are visible for this selection.' in page.locator('#detail-description').inner_text()
-        model.requirements.append(Requirement('PROMPT', 'M1', 'Prompt-only requirement', 'Prompt-only change.', ['extraction.prompt'], 'test'))
+        model.requirements.append(Requirement('PROMPT', 'M-1', 'Prompt-only requirement', 'Prompt-only change.', ['worker.prompt'], 'test'))
         html.write_text(render(model))
         page.goto(html.as_uri())
         page.get_by_label('Requirement', exact=True).select_option('PROMPT')
@@ -133,15 +133,15 @@ def main():
         if args.screenshots:
             screenshot('view-empty.png')
         model.requirements.extend([
-            Requirement('UI', 'M1', 'Invoice editor', '', [], 'test', scope='ui'),
-            Requirement('GAP', 'M1', 'Missing integration', '', [], 'test', scope='gap'),
-            Requirement('OLD', 'M1', 'Previous design', '', ['api.documents-router'], 'test', scope='superseded')])
+            Requirement('UI', 'M-1', 'Item editor', '', [], 'test', scope='ui'),
+            Requirement('GAP', 'M-1', 'Missing integration', '', [], 'test', scope='gap'),
+            Requirement('OLD', 'M-1', 'Previous design', '', ['web.router'], 'test', scope='superseded')])
         html.write_text(render(model))
         page.goto(html.as_uri())
-        for id, scope in [('UI', 'ui'), ('GAP', 'gap'), ('OLD', 'superseded'), ('F1', 'architecture')]:
+        for id, scope in [('UI', 'ui'), ('GAP', 'gap'), ('OLD', 'superseded'), ('FR-1', 'architecture')]:
             page.get_by_label('Requirement', exact=True).select_option(id)
             assert 'Scope: ' + scope in page.locator('#detail-kind').inner_text()
-        page.evaluate("cy.getElementById('api.documents-router').emit('tap')")
+        page.evaluate("cy.getElementById('web.router').emit('tap')")
         assert 'Scope: superseded' in page.locator('#requirements').inner_text()
         if args.screenshots:
             screenshot('view-scope.png')

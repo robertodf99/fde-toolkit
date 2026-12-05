@@ -2,7 +2,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from helpers import copy_example, mutate
+from helpers import copy_fixture, mutate
 from prd_twin.model import load_model, ManifestError
 from prd_twin.check import check
 
@@ -11,7 +11,7 @@ class CheckTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
-        self.root = copy_example(Path(temp.name) / 'repo')
+        self.root = copy_fixture(Path(temp.name) / 'repo')
 
     def issues(self):
         try:
@@ -19,7 +19,7 @@ class CheckTests(unittest.TestCase):
         except ManifestError as error:
             return error.issues
 
-    def test_example_has_no_errors_or_warnings(self):
+    def test_sample_has_no_errors_or_warnings(self):
         self.assertEqual(self.issues(), [])
 
     def test_rejects_bad_schema_core_kinds_and_unknown_fields(self):
@@ -38,9 +38,9 @@ class CheckTests(unittest.TestCase):
         ]
         for change, message in cases:
             with self.subTest(message=message):
-                path = self.root / '.prd-twin/components/api.yaml'
+                path = self.root / '.prd-twin/components/web.yaml'
                 original = path.read_text()
-                mutate(self.root, 'components/api.yaml', change)
+                mutate(self.root, 'components/web.yaml', change)
                 self.assertTrue(any(message in i.msg for i in self.issues()))
                 path.write_text(original)
 
@@ -59,7 +59,7 @@ class CheckTests(unittest.TestCase):
                 path.write_text(original)
 
     def test_ids_are_unique_across_files_and_prd_namespaces(self):
-        mutate(self.root, 'components/api.yaml', lambda d: d['nodes'][0].update(id='F1'))
+        mutate(self.root, 'components/web.yaml', lambda d: d['nodes'][0].update(id='FR-1'))
         self.assertTrue(any('Duplicate id' in i.msg for i in self.issues()))
 
     def test_missing_document_and_node_paths_are_errors(self):
@@ -71,15 +71,15 @@ class CheckTests(unittest.TestCase):
         self.assertTrue(any('docs/prd.md' in i.msg and i.level == 'error' for i in issues))
 
     def test_paths_must_remain_inside_the_repository(self):
-        mutate(self.root, 'components/api.yaml', lambda d: d['nodes'][0].update(paths=['../']))
+        mutate(self.root, 'components/web.yaml', lambda d: d['nodes'][0].update(paths=['../']))
         self.assertTrue(any('relative to root' in i.msg for i in self.issues()))
 
     def test_unrealized_orphan_and_multiple_deployments_are_warnings(self):
         mutate(self.root, 'requirements.yaml', lambda d: d['requirements'][0].update(realized_by=[]))
         def change(data):
             data['nodes'].append({'id': 'unused', 'kind': 'service', 'name': 'Unused', 'description': ''})
-            data['relations'].append({'from': 'api.documents-router', 'to': 'extraction.worker', 'kind': 'runs_in'})
-        mutate(self.root, 'components/api.yaml', change)
+            data['relations'].append({'from': 'web.router', 'to': 'worker.worker', 'kind': 'runs_in'})
+        mutate(self.root, 'components/web.yaml', change)
         issues = self.issues()
         for message in ['no realization', 'Orphan node', 'more than one runs_in']:
             self.assertTrue(any(i.level == 'warning' and message in i.msg for i in issues), message)
@@ -87,7 +87,7 @@ class CheckTests(unittest.TestCase):
 
 
     def test_runs_in_to_non_deployable_is_a_warning(self):
-        mutate(self.root, 'components/api.yaml', lambda d: d['relations'][0].update(to='ingestion.jobs'))
+        mutate(self.root, 'components/web.yaml', lambda d: d['relations'][0].update(to='data.jobs'))
         issues = self.issues()
-        self.assertTrue(any(i.level == 'warning' and i.msg == 'runs_in target ingestion.jobs is not a Deployable' for i in issues))
+        self.assertTrue(any(i.level == 'warning' and i.msg == 'runs_in target data.jobs is not a Deployable' for i in issues))
         self.assertFalse(any(i.level == 'error' for i in issues))

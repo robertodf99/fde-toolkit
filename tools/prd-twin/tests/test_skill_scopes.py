@@ -18,7 +18,7 @@ FIXTURE = MODULE / 'tests/fixtures/skill-scopes'
 
 
 class SkillScopeTests(unittest.TestCase):
-    def test_examples_use_closed_scopes_and_keep_ui_history_and_gaps_unlinked(self):
+    def test_samples_use_closed_scopes_and_keep_ui_history_and_gaps_unlinked(self):
         path = FIXTURE / 'requirements.yaml'
         self.assertTrue(path.is_file())
         data = yaml.safe_load(path.read_text())

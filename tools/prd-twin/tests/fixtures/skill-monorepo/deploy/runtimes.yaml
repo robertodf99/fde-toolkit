@@ -4,11 +4,11 @@ settings:
 services:
 - name: ${var.project_prefix}-${var.environment}-web
   equivalent_name: join("-", [local.project_prefix, var.environment, "web"])
-  entrypoint: apps/web/email-webhook.ts
+  entrypoint: apps/web/webhook.ts
   database:
-    name: docuseal
+    name: assets
   bucket:
-    name: docuseal
+    name: assets
   build: apps/frontend
 - name: demo-preview-{{region}}-jobs
-  entrypoint: apps/jobs/email-poller.ts
+  entrypoint: apps/jobs/poller.ts

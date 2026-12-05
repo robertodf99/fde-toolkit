@@ -1,29 +1,29 @@
 --- a/.prd-twin/components/jobs.yaml
 +++ b/.prd-twin/components/jobs.yaml
 @@ -13,6 +13,12 @@
-   description: Deploy the email polling worker.
+   description: Deploy the event polling worker.
    paths:
    - deploy/runtimes.yaml
-+- id: jobs.receipt-job
++- id: jobs.notice-job
 +  kind: script
-+  name: receipt-job
++  name: notice-job
 +  description: Send scheduled receipts and reminders.
 +  paths:
-+  - apps/jobs/receipt-job.ts
++  - apps/jobs/notice-job.ts
  relations:
- - from: jobs.email-poller
-   to: api.invoicing-email-intake
+ - from: jobs.poller
+   to: api.intake
 @@ -20,3 +26,12 @@
- - from: jobs.email-poller
+ - from: jobs.poller
    to: jobs.jobs
    kind: runs_in
-+- from: jobs.receipt-job
-+  to: web.receipt-dispatch
++- from: jobs.notice-job
++  to: web.notice-dispatch
 +  kind: calls
-+- from: jobs.receipt-job
++- from: jobs.notice-job
 +  to: web.reminder
 +  kind: calls
-+- from: jobs.receipt-job
++- from: jobs.notice-job
 +  to: jobs.jobs
 +  kind: runs_in
 --- a/.prd-twin/components/web.yaml
@@ -31,7 +31,7 @@
 @@ -13,6 +13,12 @@
    description: Build the intake receipt and delegate mail delivery.
    paths:
-   - packages/notifications/receipt-dispatch.ts
+   - packages/notifications/notice-dispatch.ts
 +- id: web.reminder
 +  kind: component
 +  name: reminder
@@ -42,24 +42,24 @@
    kind: service
    name: web
 @@ -37,3 +43,6 @@
- - from: web.receipt-dispatch
+ - from: web.notice-dispatch
    to: web.web
    kind: runs_in
 +- from: web.reminder
-+  to: external.mailer
++  to: external.delivery
 +  kind: calls
 --- a/.prd-twin/requirements.yaml
 +++ b/.prd-twin/requirements.yaml
 @@ -48,3 +48,12 @@
-   - data.docuseal-bucket
-   - data.docuseal-database
-   - services.invoice-extraction
-+- id: T2
-+  module: M2
+   - data.assets-bucket
+   - data.assets-database
+   - services.processing
++- id: FR-3
++  module: M-2
 +  title: Send scheduled receipts and reminders
 +  description: Send receipts and reminders from the scheduled receipt job.
 +  realized_by:
-+  - external.mailer
-+  - jobs.receipt-job
-+  - web.receipt-dispatch
++  - external.delivery
++  - jobs.notice-job
++  - web.notice-dispatch
 +  - web.reminder

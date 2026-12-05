@@ -4,7 +4,7 @@ nodes:
 - id: prompts.extract
   kind: prompt
   name: extract
-  description: Define invoice-field extraction instructions shared by both deployments.
+  description: Define item-field extraction instructions shared by both deployments.
   paths:
   - prompts/extract.md
 relations: []

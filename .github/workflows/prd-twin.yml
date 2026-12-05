@@ -42,9 +42,9 @@ jobs:
         run: make test
       - name: Skill installer (fake HOME)
         run: make test-install
-      - name: Strict example gate
-        run: make check-example
+      - name: Strict fixture gate
+        run: make check-fixture
       - name: Mermaid export smoke
-        run: make export-example > /dev/null
+        run: make export-fixture > /dev/null
       - name: HTML view smoke
-        run: make view-example
+        run: make view-fixture

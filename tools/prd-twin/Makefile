@@ -1,15 +1,15 @@
-.PHONY: test test-install check-example view-example export-example clean
-EXAMPLE := examples/invoice-extraction
+.PHONY: test test-install check-fixture view-fixture export-fixture clean
+FIXTURE := tests/fixtures/sample
 
 test:
 	uv run --locked python -m unittest discover -s tests -v
 test-install:
 	bash tests/test-install.sh
-check-example:
-	uv run --locked prd-twin check --root $(EXAMPLE) --strict
-view-example:
-	uv run --locked prd-twin view --root $(EXAMPLE)
-export-example:
-	uv run --locked prd-twin export --mermaid --root $(EXAMPLE)
+check-fixture:
+	uv run --locked prd-twin check --root $(FIXTURE) --strict
+view-fixture:
+	uv run --locked prd-twin view --root $(FIXTURE)
+export-fixture:
+	uv run --locked prd-twin export --mermaid --root $(FIXTURE)
 clean:
-	rm -rf $(EXAMPLE)/.prd-twin/build
+	rm -rf $(FIXTURE)/.prd-twin/build

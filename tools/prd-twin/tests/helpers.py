@@ -2,11 +2,11 @@ from pathlib import Path
 import shutil
 import yaml
 
-EXAMPLE = Path(__file__).parents[1] / 'examples/invoice-extraction'
+FIXTURE = Path(__file__).parent / 'fixtures/sample'
 
 
-def copy_example(destination):
-    shutil.copytree(EXAMPLE, destination, ignore=shutil.ignore_patterns('build'))
+def copy_fixture(destination):
+    shutil.copytree(FIXTURE, destination, ignore=shutil.ignore_patterns('build'))
     return destination.resolve()
 
 
@@ -17,7 +17,7 @@ def mutate(root, filename, change):
     path.write_text(yaml.safe_dump(data, sort_keys=False))
 
 
-def large_example(destination):
+def large_fixture(destination):
     """Fictional 1,027-node / 4,400-edge manifest; never uses application data."""
     directory = destination / '.prd-twin'
     (directory / 'components').mkdir(parents=True)
@@ -48,8 +48,8 @@ def large_example(destination):
             edge(id, f'external.{i % 6}', 'calls')
     write('components/system.yaml', {'domain': 'synthetic', 'nodes': nodes, 'relations': edges})
     write('requirements.yaml', {'documents': [{'id': 'PRD', 'title': 'Synthetic PRD'}],
-        'modules': [{'id': 'M1', 'name': 'Complete system', 'document': 'PRD'}],
+        'modules': [{'id': 'M-1', 'name': 'Complete system', 'document': 'PRD'}],
         'requirements': [
-            {'id': 'F1', 'module': 'M1', 'title': 'Read one store', 'description': '', 'realized_by': ['component.0', 'store.0']},
-            {'id': 'ALL', 'module': 'M1', 'title': 'Full architecture', 'description': '', 'realized_by': [n['id'] for n in nodes]}]})
+            {'id': 'FR-1', 'module': 'M-1', 'title': 'Read one store', 'description': '', 'realized_by': ['component.0', 'store.0']},
+            {'id': 'ALL', 'module': 'M-1', 'title': 'Full architecture', 'description': '', 'realized_by': [n['id'] for n in nodes]}]})
     return destination.resolve()

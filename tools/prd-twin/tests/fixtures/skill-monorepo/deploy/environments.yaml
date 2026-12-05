@@ -1,9 +1,9 @@
 services:
   - name: web-staging
     environment: staging
-    entrypoint: apps/web/email-webhook.ts
+    entrypoint: apps/web/webhook.ts
     build: apps/frontend
   - name: web-prod
     environment: prod
-    entrypoint: apps/web/email-webhook.ts
+    entrypoint: apps/web/webhook.ts
     build: apps/frontend

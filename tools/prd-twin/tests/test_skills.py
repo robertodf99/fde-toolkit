@@ -1,4 +1,4 @@
-"""Packaging contracts and executable examples, not an LLM quality evaluation."""
+"""Packaging contracts and executable samples, not an LLM quality evaluation."""
 
 import json
 import os
@@ -103,7 +103,7 @@ class SkillFixtureTests(SkillCliMixin, unittest.TestCase):
         root = FIXTURES / 'skill-repo'
         model = load_model(root)
         stores = {node.id: node.kind for node in model.nodes if node.core == 'DataStore'}
-        self.assertEqual(stores, {'data.orders': 'database'})
+        self.assertEqual(stores, {'data.items': 'database'})
         queue = next(node for node in model.nodes if node.id == 'data.jobs')
         self.assertEqual((queue.kind, queue.core), ('table_queue', 'Queue'))
         self.assertNotIn('data.audit', {node.id for node in model.nodes})
@@ -115,7 +115,7 @@ class SkillFixtureTests(SkillCliMixin, unittest.TestCase):
             root = Path(directory) / 'repo'
             shutil.copytree(source, root)
             self.cli(root, 'check', '--strict')
-            self.assertIn('{"orders"}:::Entrypoint', self.cli(root, 'export', '--mermaid', '--requirement', 'F1'))
+            self.assertIn('{"items"}:::Entrypoint', self.cli(root, 'export', '--mermaid', '--requirement', 'FR-1'))
             output = Path(self.cli(root, 'view').strip())
             self.assertTrue(output.is_file())
 
@@ -123,10 +123,10 @@ class SkillFixtureTests(SkillCliMixin, unittest.TestCase):
         root = FIXTURES / 'skill-repo/.prd-twin'
         requirements = yaml.safe_load((root / 'requirements.yaml').read_text())
         self.assertEqual({r['id']: r['realized_by'] for r in requirements['requirements']}, {
-            'F1': ['api.order-service', 'api.orders', 'data.jobs', 'data.orders'],
-            'UC06': ['data.jobs', 'data.orders', 'external.model', 'worker.classify',
+            'FR-1': ['api.item-service', 'api.items', 'data.jobs', 'data.items'],
+            'REQ-2': ['data.jobs', 'data.items', 'external.model', 'worker.classify',
                      'worker.enrichment'],
-            'M3.R1': ['api.audit', 'data.orders'],
+            'M-3.R1': ['api.audit', 'data.items'],
         })
 
     def test_incremental_nodes_and_relations_use_bootstrap_order(self):
@@ -168,13 +168,13 @@ class SkillFixtureTests(SkillCliMixin, unittest.TestCase):
             self.assertEqual(after['relations'][:-3], before['relations'])
             self.assertEqual(after['relations'][-3:], [
                 {'from': 'api.confirmation', 'to': 'api.api', 'kind': 'runs_in'},
-                {'from': 'api.confirmation', 'to': 'data.orders', 'kind': 'writes'},
-                {'from': 'api.orders', 'to': 'api.confirmation', 'kind': 'calls'},
+                {'from': 'api.confirmation', 'to': 'data.items', 'kind': 'writes'},
+                {'from': 'api.items', 'to': 'api.confirmation', 'kind': 'calls'},
             ])
             for path, content in unrelated.items():
                 self.assertEqual((root / path).read_bytes(), content)
 
-    def test_incremental_example_patch_preserves_unrelated_files(self):
+    def test_incremental_sample_patch_preserves_unrelated_files(self):
         source = FIXTURES / 'skill-repo'
         update = FIXTURES / 'skill-repo-update'
         self.assertTrue((update / 'feature.diff').is_file())
@@ -199,12 +199,12 @@ class SkillFixtureTests(SkillCliMixin, unittest.TestCase):
             self.assertEqual(changed, {'.prd-twin/requirements.yaml', '.prd-twin/components/api.yaml'})
             for path in expected.rglob('*.yaml'):
                 self.assertEqual(path.read_bytes(), (root / '.prd-twin' / path.relative_to(expected)).read_bytes())
-            diagram = self.cli(root, 'export', '--mermaid', '--requirement', 'F1')
+            diagram = self.cli(root, 'export', '--mermaid', '--requirement', 'FR-1')
             self.assertIn('("confirmation"):::Component', diagram)
 
 
 class MonorepoSkillFixtureTests(SkillCliMixin, unittest.TestCase):
-    # These are acceptance examples for the skills, not a code-discovery engine.
+    # These are acceptance samples for the skills, not a code-discovery engine.
     def monorepo(self):
         root = FIXTURES / 'skill-monorepo'
         self.assertTrue((root / '.prd-twin/requirements.yaml').is_file())
@@ -221,25 +221,25 @@ class MonorepoSkillFixtureTests(SkillCliMixin, unittest.TestCase):
         root, model = self.monorepo()
         self.cli(root, 'check', '--strict')
         components = {n.id: n for n in model.nodes if n.core == 'Component'}
-        self.assertEqual(set(components), {'api.invoicing-email-intake',
-                                          'services.invoice-extraction', 'web.receipt-dispatch'})
+        self.assertEqual(set(components), {'api.intake',
+                                          'services.processing', 'web.notice-dispatch'})
         realized = {node for r in model.requirements for node in r.realized_by}
         entrypoints = {n.id for n in model.nodes if n.core == 'Entrypoint'}
         direct_calls = {e.to_id for e in model.edges if e.core == 'calls' and e.from_id in entrypoints}
         self.assertTrue(set(components) <= realized | direct_calls)
-        self.assertIn('web.receipt-dispatch', direct_calls - realized)
-        self.assertIn('services.invoice-extraction', realized - direct_calls)
-        for node_id in ('api.invoicing-email-intake', 'services.invoice-extraction'):
+        self.assertIn('web.notice-dispatch', direct_calls - realized)
+        self.assertIn('services.processing', realized - direct_calls)
+        for node_id in ('api.intake', 'services.processing'):
             self.assertFalse(any(e.core == 'runs_in' and e.from_id == node_id for e in model.edges))
             node = components[node_id]
             self.assertEqual(node.source_file, '.prd-twin/components/' + node.domain + '.yaml')
         intake_callers = {e.from_id for e in model.edges if e.core == 'calls'
-                         and e.to_id == 'api.invoicing-email-intake'}
-        self.assertEqual(intake_callers, {'jobs.email-poller', 'web.email-webhook'})
-        excluded = {'invoice-helper', 'invoice-utils', 'invoice-repository', 'invoice-dto',
-                    'invoice-mapper', 'model-client', 'mailer-client', 'invoice-formatter', 'invoice-validator'}
+                         and e.to_id == 'api.intake'}
+        self.assertEqual(intake_callers, {'jobs.poller', 'web.webhook'})
+        excluded = {'item-helper', 'item-utils', 'item-repository', 'item-dto',
+                    'item-mapper', 'model-client', 'delivery-client', 'item-formatter', 'item-validator'}
         self.assertFalse(excluded & {n.id.split('.')[-1] for n in model.nodes})
-        self.assertTrue(any(e.from_id == 'services.invoice-extraction' and e.to_id == 'external.model'
+        self.assertTrue(any(e.from_id == 'services.processing' and e.to_id == 'external.model'
                             and e.core == 'calls' for e in model.edges))
 
     def test_transitive_shared_prompt_and_single_consumer_package_ownership(self):
@@ -251,10 +251,10 @@ class MonorepoSkillFixtureTests(SkillCliMixin, unittest.TestCase):
         self.assertEqual(prompt.source_file, '.prd-twin/components/prompts.yaml')
         self.assertEqual(prompt.paths, ['prompts/extract.md'])
         self.assertFalse(any(e.core == 'runs_in' and e.from_id == prompt.id for e in model.edges))
-        self.assertTrue(any(e.from_id == 'services.invoice-extraction' and e.to_id == prompt.id
+        self.assertTrue(any(e.from_id == 'services.processing' and e.to_id == prompt.id
                             and e.core == 'reads' for e in model.edges))
-        receipt = by_id['web.receipt-dispatch']
-        self.assertEqual(receipt.paths, ['packages/notifications/receipt-dispatch.ts'])
+        receipt = by_id['web.notice-dispatch']
+        self.assertEqual(receipt.paths, ['packages/notifications/notice-dispatch.ts'])
         self.assertEqual(receipt.source_file, '.prd-twin/components/web.yaml')
         self.assertFalse((root / '.prd-twin/components/notifications.yaml').exists())
         self.assertTrue(any(e.core == 'runs_in' and e.from_id == receipt.id and e.to_id == 'web.web'
@@ -264,9 +264,9 @@ class MonorepoSkillFixtureTests(SkillCliMixin, unittest.TestCase):
         _, model = self.monorepo()
         self.assertEqual({n.id for n in model.nodes if n.core == 'Deployable'}, {'jobs.jobs', 'web.web'})
         self.assertEqual({n.id: n.core for n in model.nodes if n.domain == 'data'}, {
-            'data.docuseal-bucket': 'DataStore', 'data.docuseal-database': 'DataStore'})
+            'data.assets-bucket': 'DataStore', 'data.assets-database': 'DataStore'})
         self.assertEqual({n.id: n.kind for n in model.nodes if n.domain == 'data'}, {
-            'data.docuseal-bucket': 'bucket', 'data.docuseal-database': 'database'})
+            'data.assets-bucket': 'bucket', 'data.assets-database': 'database'})
         self.assertFalse(any('packages-' in n.id or 'apps-' in n.id or '${' in n.id or '{{' in n.id
                              for n in model.nodes))
         web = next(n for n in model.nodes if n.id == 'web.web')
@@ -275,16 +275,16 @@ class MonorepoSkillFixtureTests(SkillCliMixin, unittest.TestCase):
         # A datastore's own name wins over the web service name in its descriptor.
         self.assertNotIn('data.web', {n.id for n in model.nodes})
 
-    def test_two_documents_for_one_use_case_only_prefix_real_requirement_collisions(self):
+    def test_two_documents_for_one_feature_only_prefix_real_requirement_collisions(self):
         _, model = self.monorepo()
         self.assertEqual([d.id for d in model.documents], ['PRD-1', 'PRD-2'])
-        self.assertTrue(all(d.title.startswith('UC02 ') for d in model.documents))
-        self.assertEqual({r.id for r in model.requirements}, {'PRD-1.F1', 'F2', 'PRD-2.F1', 'T1'})
+        self.assertTrue(all(d.title.startswith('Feature-7 ') for d in model.documents))
+        self.assertEqual({r.id for r in model.requirements}, {'PRD-1.FR-1', 'FR-2', 'PRD-2.FR-1', 'NFR-1'})
         by_id = {r.id: r for r in model.requirements}
-        self.assertIn('web.email-webhook', by_id['PRD-1.F1'].realized_by)
-        self.assertFalse({'web.email-webhook', 'jobs.email-poller'} & set(by_id['F2'].realized_by))
-        self.assertFalse(any(node.startswith('data.') for node in by_id['PRD-1.F1'].realized_by))
-        self.assertTrue({'data.docuseal-bucket', 'data.docuseal-database'} <= set(by_id['F2'].realized_by))
+        self.assertIn('web.webhook', by_id['PRD-1.FR-1'].realized_by)
+        self.assertFalse({'web.webhook', 'jobs.poller'} & set(by_id['FR-2'].realized_by))
+        self.assertFalse(any(node.startswith('data.') for node in by_id['PRD-1.FR-1'].realized_by))
+        self.assertTrue({'data.assets-bucket', 'data.assets-database'} <= set(by_id['FR-2'].realized_by))
 
     def test_new_consumer_reports_ownership_move_and_keeps_existing_siblings(self):
         source = FIXTURES / 'skill-monorepo'
@@ -310,19 +310,19 @@ class MonorepoSkillFixtureTests(SkillCliMixin, unittest.TestCase):
             old_edges = {(e.from_id, e.kind, e.to_id) for e in before.edges}
             new_edges = {(e.from_id, e.kind, e.to_id) for e in after.edges}
             self.assertTrue(old_edges <= new_edges)
-            self.assertTrue(all(edge[0] in {'jobs.receipt-job', 'web.reminder'} for edge in new_edges - old_edges))
-            self.assertEqual(set(after_nodes) - set(before_nodes), {'jobs.receipt-job', 'web.reminder'})
+            self.assertTrue(all(edge[0] in {'jobs.notice-job', 'web.reminder'} for edge in new_edges - old_edges))
+            self.assertEqual(set(after_nodes) - set(before_nodes), {'jobs.notice-job', 'web.reminder'})
             self.assertEqual(after_nodes['web.reminder'].source_file, '.prd-twin/components/web.yaml')
-            self.assertTrue(any(e.from_id == 'jobs.receipt-job' and e.to_id == 'web.receipt-dispatch'
+            self.assertTrue(any(e.from_id == 'jobs.notice-job' and e.to_id == 'web.notice-dispatch'
                                 and e.kind == 'calls' for e in after.edges))
             self.assertFalse((root / '.prd-twin/components/notifications.yaml').exists())
             self.assertFalse(any(e.from_id == 'web.reminder' and e.core == 'runs_in' for e in after.edges))
             changed = {str(path) for path, content in before_bytes.items() if (root / path).read_bytes() != content}
             self.assertEqual(changed, {'.prd-twin/components/jobs.yaml', '.prd-twin/components/web.yaml',
                                        '.prd-twin/requirements.yaml'})
-            receipt = before_nodes['web.receipt-dispatch']
+            receipt = before_nodes['web.notice-dispatch']
             # Existing node bytes stay intact even inside a file receiving a sibling.
             original = (source / receipt.source_file).read_text()
-            block = original.split('- id: web.receipt-dispatch\n', 1)[1].split('- id: ', 1)[0]
-            self.assertIn('- id: web.receipt-dispatch\n' + block, (root / receipt.source_file).read_text())
+            block = original.split('- id: web.notice-dispatch\n', 1)[1].split('- id: ', 1)[0]
+            self.assertIn('- id: web.notice-dispatch\n' + block, (root / receipt.source_file).read_text())
             self.assertTrue((update / 'ownership-notes.md').is_file())

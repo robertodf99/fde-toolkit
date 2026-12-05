@@ -1,16 +1,16 @@
 version: 1
 domain: external
 nodes:
-- id: external.mailer
+- id: external.delivery
   kind: external
-  name: mailer
+  name: delivery
   description: Send receipt notifications through the mail provider.
   paths:
-  - packages/notifications/mailer-client.ts
+  - packages/notifications/delivery-client.ts
 - id: external.model
   kind: llm
   name: model
-  description: Extract invoice content using the external model.
+  description: Extract item content using the external model.
   paths:
   - packages/services/model-client.ts
 relations: []

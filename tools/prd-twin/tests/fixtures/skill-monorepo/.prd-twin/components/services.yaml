@@ -1,22 +1,22 @@
 version: 1
 domain: services
 nodes:
-- id: services.invoice-extraction
+- id: services.processing
   kind: component
-  name: invoice-extraction
-  description: Extract fields and retain invoice evidence.
+  name: processing
+  description: Extract fields and retain item evidence.
   paths:
-  - packages/services/invoice-extraction.ts
+  - packages/services/processing.ts
 relations:
-- from: services.invoice-extraction
+- from: services.processing
   to: external.model
   kind: calls
-- from: services.invoice-extraction
+- from: services.processing
   to: prompts.extract
   kind: reads
-- from: services.invoice-extraction
-  to: data.docuseal-bucket
+- from: services.processing
+  to: data.assets-bucket
   kind: writes
-- from: services.invoice-extraction
-  to: data.docuseal-database
+- from: services.processing
+  to: data.assets-database
   kind: writes

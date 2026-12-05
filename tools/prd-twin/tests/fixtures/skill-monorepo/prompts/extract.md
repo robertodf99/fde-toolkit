@@ -1,1 +1,1 @@
-Extract invoice fields from the supplied synthetic attachment.
+Extract item fields from the supplied synthetic attachment.

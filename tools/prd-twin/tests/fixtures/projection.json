@@ -7,7 +7,7 @@
       {"id": "consumer", "core": "Component", "parent": "worker"},
       {"id": "jobs", "core": "Queue", "parent": "api"},
       {"id": "db", "core": "DataStore", "parent": "api"},
-      {"id": "erp", "core": "External", "parent": "api"},
+      {"id": "external", "core": "External", "parent": "api"},
       {"id": "prompt", "core": "Prompt"}
     ],
     "edges": [
@@ -15,7 +15,7 @@
       {"source": "consumer", "target": "jobs", "kind": "consumes", "core": "consumes"},
       {"source": "handler", "target": "db", "kind": "writes", "core": "writes"},
       {"source": "consumer", "target": "db", "kind": "reads", "core": "reads"},
-      {"source": "consumer", "target": "erp", "kind": "calls", "core": "calls"},
+      {"source": "consumer", "target": "external", "kind": "calls", "core": "calls"},
       {"source": "handler", "target": "consumer", "kind": "calls", "core": "calls"},
       {"source": "consumer", "target": "consumer", "kind": "transitions", "core": "transitions"},
       {"source": "handler", "target": "consumer", "kind": "reads", "core": "reads"},
@@ -23,14 +23,14 @@
       {"source": "prompt", "target": "consumer", "kind": "reads", "core": "reads"}
     ]
   },
-  "selected": ["handler", "consumer", "jobs", "db", "erp", "prompt"],
+  "selected": ["handler", "consumer", "jobs", "db", "external", "prompt"],
   "expected": {
     "detail": {
-      "nodes": ["api", "consumer", "db", "erp", "handler", "jobs", "prompt", "worker"],
+      "nodes": ["api", "consumer", "db", "external", "handler", "jobs", "prompt", "worker"],
       "edges": [
         ["consumer", "consumer", "transitions"],
         ["consumer", "db", "reads"],
-        ["consumer", "erp", "calls"],
+        ["consumer", "external", "calls"],
         ["consumer", "jobs", "consumes"],
         ["handler", "consumer", "calls"],
         ["handler", "consumer", "reads"],
@@ -40,13 +40,13 @@
       ]
     },
     "overview": {
-      "nodes": ["api", "db", "erp", "jobs", "worker"],
+      "nodes": ["api", "db", "external", "jobs", "worker"],
       "edges": [
         ["api", "db", "writes (1)"],
         ["api", "jobs", "enqueues (1)"],
         ["api", "worker", "calls, reads (2)"],
         ["worker", "db", "reads (1)"],
-        ["worker", "erp", "calls (1)"],
+        ["worker", "external", "calls (1)"],
         ["worker", "jobs", "consumes (1)"]
       ]
     }

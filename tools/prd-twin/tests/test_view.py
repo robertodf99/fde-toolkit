@@ -6,7 +6,7 @@ import sys
 import tempfile
 import unittest
 
-from helpers import copy_example, mutate
+from helpers import copy_fixture, mutate
 from prd_twin.model import load_model
 from prd_twin.view import render
 
@@ -37,7 +37,7 @@ class ViewTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
-        self.root = copy_example(Path(temp.name) / 'repo')
+        self.root = copy_fixture(Path(temp.name) / 'repo')
 
     def test_inlines_graph_with_core_styles_deployments_and_prd_filters(self):
         html = render(load_model(self.root))
@@ -45,9 +45,9 @@ class ViewTests(unittest.TestCase):
         parser.feed(html)
         data = json.loads(parser.payload)
         self.assertEqual(len(data['nodes']), 16)
-        router = next(n for n in data['nodes'] if n['id'] == 'api.documents-router')
-        self.assertEqual(router['parent'], 'api.app')
-        self.assertEqual(router['requirements'], ['F1'])
+        router = next(n for n in data['nodes'] if n['id'] == 'web.router')
+        self.assertEqual(router['parent'], 'web.api')
+        self.assertEqual(router['requirements'], ['FR-1'])
         self.assertEqual(router['core'], 'Entrypoint')
         self.assertEqual(len(data['modules']), 3)
         self.assertEqual(len(data['requirements']), 5)
@@ -69,30 +69,30 @@ class ViewTests(unittest.TestCase):
 
     def test_containment_replaces_runs_in_edges_but_other_runs_in_remain(self):
         def change(data):
-            data['relations'].append({'from': 'api.documents-router', 'to': 'extraction.worker', 'kind': 'runs_in'})
-            data['relations'].append({'from': 'api.documents-service', 'to': 'ingestion.jobs', 'kind': 'runs_in'})
-        mutate(self.root, 'components/api.yaml', change)
+            data['relations'].append({'from': 'web.router', 'to': 'worker.worker', 'kind': 'runs_in'})
+            data['relations'].append({'from': 'web.handler', 'to': 'data.jobs', 'kind': 'runs_in'})
+        mutate(self.root, 'components/web.yaml', change)
         parser = PayloadParser()
         parser.feed(render(load_model(self.root)))
         data = json.loads(parser.payload)
-        router = next(n for n in data['nodes'] if n['id'] == 'api.documents-router')
-        self.assertEqual(router['parent'], 'api.app')
+        router = next(n for n in data['nodes'] if n['id'] == 'web.router')
+        self.assertEqual(router['parent'], 'web.api')
         deployments = [(e['source'], e['target']) for e in data['edges'] if e['core'] == 'runs_in']
-        self.assertEqual(deployments, [('api.documents-router', 'extraction.worker'), ('api.documents-service', 'ingestion.jobs')])
+        self.assertEqual(deployments, [('web.router', 'worker.worker'), ('web.handler', 'data.jobs')])
         loops = [e for e in data['edges'] if e['core'] == 'transitions']
         self.assertEqual(len(loops), 1)
-        self.assertEqual((loops[0]['source'], loops[0]['target']), ('ingestion.jobs', 'ingestion.jobs'))
+        self.assertEqual((loops[0]['source'], loops[0]['target']), ('data.jobs', 'data.jobs'))
 
     def test_hostile_text_round_trips_as_data_without_creating_script_elements(self):
         text = '</script><script>window.injected=true</script><img src=x onerror=alert(1)>'
-        mutate(self.root, 'components/api.yaml', lambda d: d['nodes'][0].update(description=text, name=text))
+        mutate(self.root, 'components/web.yaml', lambda d: d['nodes'][0].update(description=text, name=text))
         mutate(self.root, 'profile.yaml', lambda d: d.update(name=text))
         html = render(load_model(self.root))
         parser = PayloadParser()
         parser.feed(html)
         data = json.loads(parser.payload)
         self.assertEqual(data['profile'], text)
-        self.assertEqual(next(n['description'] for n in data['nodes'] if n['id'] == 'api.app'), text)
+        self.assertEqual(next(n['description'] for n in data['nodes'] if n['id'] == 'web.api'), text)
         self.assertNotIn('</', parser.payload)
         self.assertNotIn('<img src=x', html)
         self.assertEqual(len(parser.scripts), 3)

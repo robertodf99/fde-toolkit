@@ -17,4 +17,4 @@ prd-twin-test:
 prd-twin-test-install:
 	$(MAKE) -C tools/prd-twin test-install
 prd-twin-check:
-	$(MAKE) -C tools/prd-twin check-example
+	$(MAKE) -C tools/prd-twin check-fixture

@@ -7,34 +7,34 @@
 +  - id: api.confirmation
 +    kind: component
 +    name: confirmation
-+    description: Record confirmations for accepted orders.
++    description: Record confirmations for accepted items.
 +    paths: [apps/api/confirmation.py]
-   - id: api.order-service
+   - id: api.item-service
      kind: component
-     name: order_service
+     name: item_service
 @@ -24,9 +29,12 @@
  relations:
    - {from: api.audit, to: api.api, kind: runs_in}
-   - {from: api.audit, to: data.orders, kind: writes}
+   - {from: api.audit, to: data.items, kind: writes}
 +  - {from: api.confirmation, to: api.api, kind: runs_in}
-+  - {from: api.confirmation, to: data.orders, kind: writes}
-   - {from: api.order-service, to: data.jobs, kind: enqueues}
-   - {from: api.order-service, to: api.api, kind: runs_in}
-   - {from: api.order-service, to: data.orders, kind: writes}
-   - {from: api.orders, to: api.audit, kind: calls}
-+  - {from: api.orders, to: api.confirmation, kind: calls}
-   - {from: api.orders, to: api.order-service, kind: calls}
-   - {from: api.orders, to: api.api, kind: runs_in}
++  - {from: api.confirmation, to: data.items, kind: writes}
+   - {from: api.item-service, to: data.jobs, kind: enqueues}
+   - {from: api.item-service, to: api.api, kind: runs_in}
+   - {from: api.item-service, to: data.items, kind: writes}
+   - {from: api.items, to: api.audit, kind: calls}
++  - {from: api.items, to: api.confirmation, kind: calls}
+   - {from: api.items, to: api.item-service, kind: calls}
+   - {from: api.items, to: api.api, kind: runs_in}
 --- a/.prd-twin/requirements.yaml
 +++ b/.prd-twin/requirements.yaml
 @@ -10,8 +10,8 @@
-   - id: F1
-     module: M1
-     title: Accept orders
+   - id: FR-1
+     module: M-1
+     title: Accept items
 -    description: Accept an order and queue it for enrichment.
--    realized_by: [api.order-service, api.orders, data.jobs, data.orders]
+-    realized_by: [api.item-service, api.items, data.jobs, data.items]
 +    description: Accept an order, queue it for enrichment and record a confirmation.
-+    realized_by: [api.confirmation, api.order-service, api.orders, data.jobs, data.orders]
-   - id: UC06
-     module: M2
-     title: Enrich orders
++    realized_by: [api.confirmation, api.item-service, api.items, data.jobs, data.items]
+   - id: REQ-2
+     module: M-2
+     title: Enrich items

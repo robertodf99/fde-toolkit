@@ -9,7 +9,7 @@ nodes:
   - id: worker.enrichment
     kind: component
     name: enrichment
-    description: Classify claimed orders and save the result.
+    description: Classify claimed items and save the result.
     paths: [apps/worker/enrichment.py]
   - id: worker.jobs
     kind: consumer
@@ -25,7 +25,7 @@ relations:
   - {from: worker.enrichment, to: external.model, kind: calls}
   - {from: worker.enrichment, to: worker.classify, kind: calls}
   - {from: worker.enrichment, to: worker.worker, kind: runs_in}
-  - {from: worker.enrichment, to: data.orders, kind: writes}
+  - {from: worker.enrichment, to: data.items, kind: writes}
   - {from: worker.jobs, to: worker.enrichment, kind: calls}
   - {from: worker.jobs, to: data.jobs, kind: consumes}
   - {from: worker.jobs, to: worker.worker, kind: runs_in}
