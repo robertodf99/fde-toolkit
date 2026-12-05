@@ -38,6 +38,10 @@ repositories, DTOs, mappers, clients, formatters or validators, even if directly
 called. Model a client integration as a relation from the architectural caller
 to the External target. Shared-package services are still subject to this rule;
 package location alone does not make a module an architecture node.
+A qualifying module that builds a receipt or otherwise performs its own service
+behavior and also calls an External is a Component. A pure forwarding/transport
+wrapper is a client. Use observed behavior, not a filename suffix or the presence
+of a network call alone, to distinguish the two.
 
 A command bus maps to Queue only when evidence shows asynchronous delivery
 (for example a broker, buffer or persisted pending commands). An in-process

@@ -20,7 +20,7 @@ nodes:
     kind: service
     name: api
     description: Deploy the order intake API.
-    paths: [compose.yaml]
+    paths: [compose.yaml, apps/api]
 relations:
   - {from: api.orders, to: api.api, kind: runs_in}
   - {from: api.orders, to: api.order-service, kind: calls}

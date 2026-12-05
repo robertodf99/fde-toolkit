@@ -3,7 +3,7 @@
 @@ -21,6 +21,11 @@
      name: api
      description: Deploy the order intake API.
-     paths: [compose.yaml]
+     paths: [compose.yaml, apps/api]
 +  - id: api.confirmation
 +    kind: component
 +    name: confirmation

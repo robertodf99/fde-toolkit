@@ -123,12 +123,16 @@ A Component must satisfy that inclusion rule. Never create Component nodes for
 helpers, utilities, repositories, DTOs, mappers, clients, formatters or validators,
 even when called directly. Represent a client by the observed relation from its
 architectural caller to the target External, not by a client-wrapper Component.
+Classify behavior rather than filenames: a qualifying module with its own service
+behavior (for example building a receipt) plus an External call is a Component;
+a pure forwarding/transport wrapper without that behavior is an excluded client.
 Trace through excluded plumbing to retain the meaningful call/read/write relation.
 Do not recursively turn every imported or called module into a Component.
 
 Use `version: 1`, `domain`, `nodes`, `relations` in each file. Every node has a
 short name, one-sentence description and the narrowest existing repo-relative
-`paths` that support its architectural role. Connect observed interactions only;
+`paths` that support its architectural role. Sort each node's `paths` bytewise
+(`LC_ALL=C` order) during bootstrap. Connect observed interactions only;
 `runs_in` goes from owned Entrypoint/Component to its Deployable; shared-package/directory
 nodes have none. Store each relation in
 the source node's file; sort by `(from, kind, to)` and deduplicate. Do not repeat
@@ -149,7 +153,9 @@ Component, Prompt and External nodes supported by the requirement and code.
 Include an Entrypoint only when the requirement describes that trigger or intake;
 an entrypoint that merely reaches the implementation is context, not realization.
 Also include Queue/DataStore nodes that the requirement names or that its
-realizing components write (including enqueue/claim/ack). Exclude unmentioned
+realizing components write directly (through excluded plumbing only), including
+enqueue/claim/ack. Do not follow calls through other Components to attribute
+their writes to the requirement. Exclude unmentioned
 read-only stores and never include Deployable nodes; deployment boundaries provide
 context through `runs_in`. Sort the resulting IDs, including multiple domains
 when necessary. Do not assign arbitrary nodes to silence a
