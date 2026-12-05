@@ -61,6 +61,29 @@ ln -s "$scratch/elsewhere" "$HOME/.claude"
 reject --yes
 [ ! -e "$scratch/elsewhere/skills" ] || fail 'Followed a parent symlink'
 rm "$HOME/.claude"
+
+# Both runtimes refuse symlinked skills directories and regular-file parents.
+for runtime in claude codex; do
+  runtime_dir="$HOME/.$runtime"
+  rm -rf "$runtime_dir"
+  mkdir "$runtime_dir"
+  ln -s "$scratch/elsewhere" "$runtime_dir/skills"
+  reject --yes --only "$runtime"
+  reject --uninstall --yes --only "$runtime"
+  [ -L "$runtime_dir/skills" ] || fail 'Skills parent symlink was changed'
+  [ ! -e "$scratch/elsewhere/prd-twin-index" ] || fail 'Followed a skills directory symlink'
+  rm "$runtime_dir/skills"
+  printf 'original parent\n' > "$runtime_dir/skills"
+  reject --yes --only "$runtime"
+  reject --uninstall --yes --only "$runtime"
+  [ "$(cat "$runtime_dir/skills")" = 'original parent' ] || fail 'Skills file parent was changed'
+  rm -rf "$runtime_dir"
+  printf 'original runtime\n' > "$runtime_dir"
+  reject --yes --only "$runtime"
+  reject --uninstall --yes --only "$runtime"
+  [ "$(cat "$runtime_dir")" = 'original runtime' ] || fail 'Runtime file parent was changed'
+  rm "$runtime_dir"
+done
 mkdir -p "$HOME/.claude/skills"
 printf 'keep\n' > "$HOME/.claude/skills/unrelated"
 run --yes
