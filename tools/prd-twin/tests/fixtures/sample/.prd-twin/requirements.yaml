@@ -1,0 +1,58 @@
+version: 1
+documents:
+- id: PRD-1
+  title: Item extraction PRD
+  path: docs/prd.md
+modules:
+- id: M-1
+  name: Ingestion
+  document: PRD-1
+- id: M-2
+  name: Extraction
+  document: PRD-1
+- id: M-3
+  name: External integration
+  document: PRD-1
+requirements:
+- id: FR-1
+  module: M-1
+  title: Upload items
+  description: Accept an item and queue its extraction.
+  realized_by:
+  - web.router
+  - web.handler
+  - data.jobs
+  - data.blobs
+- id: FR-2
+  module: M-1
+  title: Persist job status
+  description: Store job state and track processing transitions.
+  realized_by:
+  - data.jobs
+  - data.store
+- id: FR-3
+  module: M-2
+  title: Read item text
+  description: Extract text through the Conversion HTTP service.
+  realized_by:
+  - worker.worker
+  - worker.processing
+  - worker.converter
+  - worker.converter-api
+- id: FR-4
+  module: M-2
+  title: Structure item fields
+  description: Use a prompt and LLM to produce structured item fields.
+  realized_by:
+  - worker.processing
+  - worker.prompt
+  - worker.model
+- id: FR-5
+  module: M-3
+  title: Sync items to External
+  description: Run a scheduled synchronization against the External API.
+  realized_by:
+  - sync.job
+  - sync.command
+  - sync.service
+  - sync.external-api

@@ -1,0 +1,36 @@
+version: 1
+domain: web
+nodes:
+- id: web.api
+  kind: container_app
+  name: Item API
+  description: Container hosting the item API.
+  paths:
+  - apps/api
+- id: web.router
+  kind: api_router
+  name: Documents router
+  description: Accepts item uploads.
+- id: web.handler
+  kind: service
+  name: DocumentService
+  description: Stores uploads and enqueues extraction jobs.
+relations:
+- from: web.router
+  to: web.api
+  kind: runs_in
+- from: web.handler
+  to: web.api
+  kind: runs_in
+- from: web.router
+  to: web.handler
+  kind: calls
+- from: web.handler
+  to: data.jobs
+  kind: enqueues
+- from: web.handler
+  to: data.blobs
+  kind: writes
+- from: web.handler
+  to: data.store
+  kind: writes
