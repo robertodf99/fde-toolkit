@@ -255,6 +255,29 @@ an INFO reminder to review `/hooks`; no app-server call or Codex installation is
 required. Neither setup nor doctor writes trust state, config.toml or project hooks.
 
 
+## Notification sounds
+
+`NativeNotification` selects a fixed `NotificationSound`: input for permission,
+question and plan entries (Glass), info for Finished and Waiting (Tink).
+`NotificationSpec.playsSound` is false for timed-out entries; `NotificationLedger`
+also suppresses sound on follow-ups, including the next question and reply hints.
+The installer's test notification retains the default sound.
+
+`NotificationSounds.prepare()` runs at app launch before the presenter or controller
+starts. It copies `/System/Library/Sounds/Glass.aiff` and `Tink.aiff` into
+`~/Library/Sounds` as `HookMeUp-Glass.aiff` and `HookMeUp-Tink.aiff`, creating the
+folder if needed and copying only missing files. Existing files are never
+overwritten. Preparation never throws; failures are logged through `AgentLog`.
+
+[Apple documents lookup in `Library/Sounds` of the app container](https://developer.apple.com/documentation/usernotifications/unnotificationsound/init%28named%3A%29),
+which is `~/Library/Sounds` for this non-sandboxed app. `UserNotificationPresenter`
+uses the helper to select a prefixed filename only when its copy is a readable
+regular file; otherwise it uses the default sound. Named playback still needs
+manual audible verification on macOS. No Apple audio is stored in the repository
+or packaged in the app or release archive. `uninstall.sh` removes only the two
+prefixed copies after uninstall consent. Sounds are fixed in the app and have no
+configuration setting.
+
 ## Client symbols in notifications
 
 `NotificationSpec.clientImage` is a pure selection of the source client's symbol.

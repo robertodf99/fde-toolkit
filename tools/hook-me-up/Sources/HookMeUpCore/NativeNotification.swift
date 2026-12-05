@@ -35,19 +35,20 @@ public enum NativeNotification {
         }
         func make(
             _ kind: String, category: String, body: String, actions: [NotificationActionSpec],
-            sound: Bool = true
+            sound: NotificationSound = .input, playsSound: Bool = true
         ) -> NotificationSpec {
             NotificationSpec(
                 identifier: entry.id.uuidString, threadIdentifier: threadIdentifier(for: entry.project),
                 categoryIdentifier: category,
-                title: "\(project) · \(kind)\(origin)", body: body, actions: actions, playsSound: sound,
+                title: "\(project) · \(kind)\(origin)", body: body, actions: actions, playsSound: playsSound,
+                sound: sound,
                 clientImage: entry.client ?? .claude)
         }
 
         if entry.state == .timedOut {
             return make(
                 "Timed out", category: "timed-out", body: "Answer in the terminal: \(entry.summary.title)",
-                actions: [], sound: false)
+                actions: [], playsSound: false)
         }
 
         switch entry.kind {
@@ -123,10 +124,12 @@ public enum NativeNotification {
 
         case .finished:
             let gist = entry.summary.description.isEmpty ? entry.summary.title : entry.summary.description
-            return make("Finished", category: "finished", body: gist, actions: [])
+            return make("Finished", category: "finished", body: gist, actions: [], sound: .info)
 
         case .waiting:
-            return make("Waiting for your reply", category: "waiting", body: entry.summary.description, actions: [])
+            return make(
+                "Waiting for your reply", category: "waiting", body: entry.summary.description, actions: [],
+                sound: .info)
         }
     }
 
