@@ -140,6 +140,14 @@ relations:
   - {from: api.handler, to: ingestion.jobs, kind: dispatches}
 ```
 
+Requirements may set `scope: architecture` (the default), `ui`, `superseded`,
+or `gap`. Only an architecture requirement with empty `realized_by` warns.
+Other scopes can have empty or populated realization links; references are
+validated for every scope. All requirement IDs remain available in HTML and
+Mermaid filters. The details panel shows the selected requirement scope and
+includes scopes alongside a node's related requirements. SQLite stores scope
+on each requirement; rebuild the derived index to update existing databases.
+
 Document `path` and node `paths` are optional existing paths relative to `--root`.
 Files, directories and contained symlinks are accepted; paths escaping the root
 are rejected. `runs_in` points from a component/entrypoint to its Deployable.
@@ -171,7 +179,7 @@ and `export --mermaid` run validation before generating output.
 Exit codes: **0** success (warnings allowed), **1** validation errors or warnings
 with `check --strict`, **2** usage error, missing `.prd-twin/`, or I/O failure.
 Schema violations, unknown profile kinds/relations, dangling references,
-duplicate IDs and missing paths are errors. Requirements with no realization,
+duplicate IDs and missing paths are errors. Architecture requirements with no realization,
 orphan nodes with no edges/realization, multiple `runs_in` links and non-Deployable
 `runs_in` targets are warnings.
 Unknown export filter IDs are usage errors.

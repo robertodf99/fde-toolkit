@@ -143,7 +143,7 @@ function details(node) {
     }
   }
   list('paths', node.paths);
-  list('requirements', twin.requirements.filter(r => node.requirements.includes(r.id)).map(r => r.id + ' · ' + r.title));
+  list('requirements', twin.requirements.filter(r => node.requirements.includes(r.id)).map(r => r.id + ' · ' + r.title + ' · Scope: ' + r.scope));
 }
 let cy;
 if (typeof cytoscape === 'undefined') {
@@ -179,10 +179,11 @@ if (typeof cytoscape === 'undefined') {
     }
     const nodeLabel = levelFilter.value === 'overview' ? 'nodes' : 'components';
     status.textContent = nodes.length + ' ' + nodeLabel + ' · ' + edges.length + ' connections';
-    document.getElementById('detail-name').textContent = 'Explore the architecture';
-    document.getElementById('detail-kind').textContent = '';
-    document.getElementById('detail-id').textContent = '';
-    document.getElementById('detail-description').textContent = nodes.length ? 'Select a node to see its purpose, evidence paths and the requirements it realizes.' : levelFilter.value === 'overview' ? 'No infrastructure nodes are visible for this selection.' : 'No realizing components are declared for this selection.';
+    const requirement = twin.requirements.find(r => r.id === requirementFilter.value);
+    document.getElementById('detail-name').textContent = requirement ? requirement.title : 'Explore the architecture';
+    document.getElementById('detail-kind').textContent = requirement ? 'Requirement · Scope: ' + requirement.scope : '';
+    document.getElementById('detail-id').textContent = requirement ? requirement.id : '';
+    document.getElementById('detail-description').textContent = requirement && requirement.description ? requirement.description : nodes.length ? 'Select a node to see its purpose, evidence paths and the requirements it realizes.' : levelFilter.value === 'overview' ? 'No infrastructure nodes are visible for this selection.' : 'No realizing components are declared for this selection.';
     document.getElementById('detail-extra').hidden = true;
   }
   levelFilter.addEventListener('change', updateGraph);

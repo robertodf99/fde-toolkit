@@ -13,7 +13,7 @@ def render(model):
         'profile': model.profile.name,
         'defaultLevel': 'overview' if len(model.nodes) > 150 else 'detail',
         'modules': [dict(id=m.id, name=m.name) for m in model.modules],
-        'requirements': [dict(id=r.id, module=r.module, title=r.title, nodes=r.realized_by) for r in model.requirements],
+        'requirements': [dict(id=r.id, module=r.module, title=r.title, description=r.description, scope=r.scope, nodes=r.realized_by) for r in model.requirements],
         'styles': {core: dict(colour=style[0], shape=style[1]) for core, style in STYLES.items()},
     }
     # Escape markup before embedding JSON in a script raw-text element. The UI uses textContent.

@@ -84,6 +84,15 @@
               "type": "string",
               "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
             }
+          },
+          "scope": {
+            "enum": [
+              "architecture",
+              "ui",
+              "superseded",
+              "gap"
+            ],
+            "default": "architecture"
           }
         },
         "required": [

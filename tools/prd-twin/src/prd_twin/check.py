@@ -42,7 +42,7 @@ def check(model):
     for requirement in model.requirements:
         if requirement.module not in modules:
             issue(requirement, f'Unknown module {requirement.module} for {requirement.id}')
-        if not requirement.realized_by:
+        if requirement.scope == 'architecture' and not requirement.realized_by:
             issue(requirement, f'Requirement {requirement.id} has no realization', 'warning')
         for node in requirement.realized_by:
             if node not in nodes:

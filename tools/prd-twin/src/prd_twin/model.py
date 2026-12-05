@@ -57,6 +57,7 @@ class Requirement:
     description: str
     realized_by: List[str]
     source_file: str
+    scope: str = "architecture"
 
 
 @dataclass

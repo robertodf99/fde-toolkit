@@ -99,6 +99,19 @@ def main():
         page.get_by_label('Level', exact=True).select_option('overview')
         assert page.locator('#status').inner_text() == '0 nodes · 0 connections'
         assert page.locator('#detail-description').inner_text() == 'No infrastructure nodes are visible for this selection.'
+        model.requirements.extend([
+            Requirement('UI', 'M1', 'Invoice editor', '', [], 'test', scope='ui'),
+            Requirement('GAP', 'M1', 'Missing integration', '', [], 'test', scope='gap'),
+            Requirement('OLD', 'M1', 'Previous design', '', ['api.documents-router'], 'test', scope='superseded')])
+        html.write_text(render(model))
+        page.goto(html.as_uri())
+        for id, scope in [('UI', 'ui'), ('GAP', 'gap'), ('OLD', 'superseded'), ('F1', 'architecture')]:
+            page.get_by_label('Requirement', exact=True).select_option(id)
+            assert 'Scope: ' + scope in page.locator('#detail-kind').inner_text()
+        page.evaluate("cy.getElementById('api.documents-router').emit('tap')")
+        assert 'Scope: superseded' in page.locator('#requirements').inner_text()
+        if args.screenshots:
+            page.screenshot(path=str(args.screenshots / 'view-scope.png'), full_page=True)
         # Same hand-checked fixture as the CI-safe Python contract test.
         fixture = json.loads((Path(__file__).parent / 'fixtures/projection.json').read_text())
         for level in ['detail', 'overview']:
