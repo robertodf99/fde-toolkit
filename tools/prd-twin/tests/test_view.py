@@ -17,9 +17,12 @@ class PayloadParser(HTMLParser):
         self.in_payload = False
         self.payload = ''
         self.scripts = []
+        self.images = []
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
+        if tag == 'img':
+            self.images.append(attrs)
         if tag == 'script':
             self.scripts.append(attrs)
             self.in_payload = attrs.get('id') == 'twin-data'
@@ -51,7 +54,26 @@ class ViewTests(unittest.TestCase):
         self.assertEqual(next(n['description'] for n in data['nodes'] if n['id'] == 'web.api'), text)
         self.assertNotIn('</', parser.payload)
         self.assertNotIn('<img src=x', html)
+        self.assertFalse(parser.images)
         self.assertEqual(len(parser.scripts), 3)
+        self.assertFalse(any('src' in script for script in parser.scripts))
+
+    def test_graph_includes_prd_nodes_and_derived_links_offline(self):
+        parser = PayloadParser()
+        parser.feed(render(load_model(self.root)))
+        data = json.loads(parser.payload)
+        nodes = {node['id']: node for node in data['nodes']}
+        self.assertEqual(nodes['PRD-1']['core'], 'Document')
+        self.assertEqual(nodes['PRD-1']['paths'], ['docs/prd.md'])
+        self.assertEqual(nodes['M-1']['core'], 'Module')
+        self.assertEqual(nodes['FR-1']['core'], 'Requirement')
+        self.assertEqual(nodes['web.api']['domain'], 'web')
+        edges = {(e['source'], e['target'], e['core']) for e in data['edges']}
+        self.assertIn(('FR-1', 'web.router', 'realized_by'), edges)
+        self.assertIn(('FR-1', 'M-1', 'part_of'), edges)
+        self.assertIn(('M-1', 'PRD-1', 'part_of'), edges)
+        self.assertIn(('web.router', 'web.api', 'runs_in'), edges)
+        self.assertFalse(any('src' in script for script in parser.scripts))
 
     def test_view_cli_writes_default_ignored_html(self):
         command = [sys.executable, '-m', 'prd_twin.cli', 'view', '--root', str(self.root)]
