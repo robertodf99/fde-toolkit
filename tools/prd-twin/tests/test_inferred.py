@@ -153,3 +153,11 @@ class InferredTests(unittest.TestCase):
         self.assertEqual(title, 'cap.manage-items · Gérer éléments été 安全 ação (inferred)')
         self.assertEqual(len(frontmatter.splitlines()), 1)
         self.assertNotRegex(title, r'''[:'"#`]''')
+
+    def test_mermaid_frontmatter_replaces_control_characters(self):
+        controls = ''.join(chr(code) for code in range(32)) + chr(127)
+        self.inferred(title='Gérer' + controls + 'éléments')
+        output = mermaid(load_model(self.root), requirement='cap.manage-items')
+        title = yaml.safe_load(output.split('---\n')[1])['title']
+        self.assertEqual(title, 'cap.manage-items · Gérer éléments (inferred)')
+        self.assertNotRegex(title, r'[\x00-\x1f\x7f]')
