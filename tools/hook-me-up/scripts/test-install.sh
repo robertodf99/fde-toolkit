@@ -69,7 +69,8 @@ check() {
 fingerprint() {
   for path in "$REAL_HOME/.claude/settings.json" "$REAL_HOME/Applications/Hook Me Up.app" \
     "$REAL_HOME/Library/LaunchAgents/io.github.robertodf99.hook-me-up.plist" \
-    "$REAL_HOME/Library/Application Support/hook-me-up"; do
+    "$REAL_HOME/Library/Application Support/hook-me-up" \
+    "$REAL_HOME/Library/Sounds/HookMeUp-Glass.aiff" "$REAL_HOME/Library/Sounds/HookMeUp-Tink.aiff"; do
     if [ -e "$path" ]; then stat -f '%N %i %m %z' "$path"; else echo "$path absent"; fi
   done
   if [ -f "$REAL_HOME/.claude/settings.json" ]; then shasum -a 256 "$REAL_HOME/.claude/settings.json"; fi
@@ -260,6 +261,11 @@ run install.sh HOOK_ME_UP_YES=1 HOOK_ME_UP_NO_ONBOARDING=1 >"$LOGS/install-no-on
 check "HOOK_ME_UP_NO_ONBOARDING=1 skips the notification check" \
   'grep -q "^Notification check skipped (HOOK_ME_UP_NO_ONBOARDING=1)" "$LOGS/install-no-onboarding.txt"'
 
+mkdir -p "$FAKE/Library/Sounds"
+printf 'glass copy' >"$FAKE/Library/Sounds/HookMeUp-Glass.aiff"
+printf 'tink copy' >"$FAKE/Library/Sounds/HookMeUp-Tink.aiff"
+printf 'user sound' >"$FAKE/Library/Sounds/Glass.aiff"
+
 echo "--- a failed install leaves the installed app as it was"
 INSTALLED_STATE="$(tree_state)"
 for part in 1/2 3/4; do
@@ -290,6 +296,8 @@ run uninstall.sh >"$LOGS/uninstall-1.txt" 2>&1
 check "hooks kept" 'cmp -s "$WORKDIR/after-install.json" "$SETTINGS"'
 check "app kept while hooks remain" '[ -d "$APP" ]'
 check "agent left installed" '[ -f "$PLIST" ]'
+check "sound copies kept without uninstall consent" \
+  '[ -f "$FAKE/Library/Sounds/HookMeUp-Glass.aiff" ] && [ -f "$FAKE/Library/Sounds/HookMeUp-Tink.aiff" ]'
 check "says the agent keeps running" 'grep -q "keeps running" "$LOGS/uninstall-1.txt"'
 
 echo "--- uninstall with HOOK_ME_UP_YES=1"
@@ -297,6 +305,8 @@ run uninstall.sh HOOK_ME_UP_YES=1 >"$LOGS/uninstall-2.txt" 2>&1
 check "settings restored to the original content" 'json_equal "$WORKDIR/original.json" "$SETTINGS"'
 check "app removed" '[ ! -e "$APP" ]'
 check "support folder removed" '[ ! -e "$FAKE/Library/Application Support/hook-me-up" ]'
+check "only Hook Me Up sound copies removed" \
+  '[ ! -e "$FAKE/Library/Sounds/HookMeUp-Glass.aiff" ] && [ ! -e "$FAKE/Library/Sounds/HookMeUp-Tink.aiff" ] && [ "$(cat "$FAKE/Library/Sounds/Glass.aiff")" = "user sound" ]'
 check "LaunchAgent removed" '[ ! -e "$PLIST" ]'
 check "backups left in place" 'ls "$FAKE/.claude" | grep -q "^settings.json.bak-"'
 run uninstall.sh HOOK_ME_UP_YES=1 >"$LOGS/uninstall-3.txt" 2>&1

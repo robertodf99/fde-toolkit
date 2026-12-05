@@ -104,9 +104,12 @@ final class UserNotificationPresenter: NSObject, NotificationPresenting {
         center.setNotificationCategories(Set(registered.map { Self.category($0.key, actions: $0.value) }))
     }
 
-    // MARK: Mapping (pure, tested)
+    // MARK: Mapping (tested)
 
-    nonisolated static func content(for spec: NotificationSpec, attachment: UNNotificationAttachment? = nil)
+    nonisolated static func content(
+        for spec: NotificationSpec, attachment: UNNotificationAttachment? = nil,
+        sounds: NotificationSounds = NotificationSounds()
+    )
         -> UNMutableNotificationContent
     {
         let content = UNMutableNotificationContent()
@@ -115,12 +118,7 @@ final class UserNotificationPresenter: NSObject, NotificationPresenting {
         content.threadIdentifier = spec.threadIdentifier
         content.categoryIdentifier = spec.categoryIdentifier
         if spec.playsSound {
-            content.sound =
-                switch spec.sound {
-                case .default: .default
-                case .input: UNNotificationSound(named: UNNotificationSoundName("Glass.aiff"))
-                case .info: UNNotificationSound(named: UNNotificationSoundName("Tink.aiff"))
-                }
+            content.sound = sounds.sound(for: spec.sound)
         }
         if spec.clientImage != nil, let attachment { content.attachments = [attachment] }
         return content

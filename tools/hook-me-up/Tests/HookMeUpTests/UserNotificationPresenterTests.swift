@@ -8,6 +8,17 @@ import UserNotifications
 
 /// The UserNotifications mapping (no notification center needed).
 @Suite struct UserNotificationPresenterTests {
+    private func withSounds(_ test: (NotificationSounds) -> Void) throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(
+            "hmu-presenter-sound-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        for name in ["HookMeUp-Glass.aiff", "HookMeUp-Tink.aiff"] {
+            try Data("test sound".utf8).write(to: directory.appendingPathComponent(name))
+        }
+        test(NotificationSounds(userDirectory: directory))
+    }
+
     private func notification(_ kind: EntryKind, state: PendingStore.Entry.State = .pending) -> NotificationSpec {
         let entry = PendingStore.Entry(
             id: UUID(), sessionID: "sound-test", kind: kind,
@@ -18,15 +29,28 @@ import UserNotifications
     }
 
     @Test(arguments: [EntryKind.permission, .question, .plan])
-    func inputNotificationsUseGlass(_ kind: EntryKind) {
-        let content = UserNotificationPresenter.content(for: notification(kind))
-        #expect(content.sound == UNNotificationSound(named: UNNotificationSoundName("Glass.aiff")))
+    func inputNotificationsUseGlass(_ kind: EntryKind) throws {
+        try withSounds { sounds in
+            let content = UserNotificationPresenter.content(for: notification(kind), sounds: sounds)
+            #expect(content.sound == UNNotificationSound(named: UNNotificationSoundName("HookMeUp-Glass.aiff")))
+        }
     }
 
     @Test(arguments: [EntryKind.finished, .waiting])
-    func informativeNotificationsUseTink(_ kind: EntryKind) {
-        let content = UserNotificationPresenter.content(for: notification(kind))
-        #expect(content.sound == UNNotificationSound(named: UNNotificationSoundName("Tink.aiff")))
+    func informativeNotificationsUseTink(_ kind: EntryKind) throws {
+        try withSounds { sounds in
+            let content = UserNotificationPresenter.content(for: notification(kind), sounds: sounds)
+            #expect(content.sound == UNNotificationSound(named: UNNotificationSoundName("HookMeUp-Tink.aiff")))
+        }
+    }
+
+    @Test(arguments: [NotificationSound.input, .info])
+    func aMissingSoundFallsBackToDefault(_ sound: NotificationSound) {
+        let missing = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        var spec = spec
+        spec.sound = sound
+        let content = UserNotificationPresenter.content(for: spec, sounds: NotificationSounds(userDirectory: missing))
+        #expect(content.sound == .default)
     }
 
     @Test(arguments: [EntryKind.permission, .question, .plan])

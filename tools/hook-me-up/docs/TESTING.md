@@ -22,10 +22,18 @@ Clear or Finished without posting the pending notifications.
 sound mapping: permission, question and plan use Glass; Finished and Waiting use
 Tink; timed-out entries stay silent; the installer test keeps the default sound.
 `NotificationLedgerTests` check that each sound plays only on the first post, with
-next questions and hints silent. After `make app`, check that `Glass.aiff` and
-`Tink.aiff` in `.build/HookMeUp.app/Contents/Resources` match the files in
-`/System/Library/Sounds`. Audible verification still needs the manual checks below
-with notification sounds enabled and Focus off.
+next questions and hints silent. `NotificationSoundsTests` use temporary source and
+destination folders to check missing-file copies, preservation of existing files,
+and the default-sound fallback after missing sources or copy failures. Presenter
+tests use temporary sound files, never the real `~/Library/Sounds`.
+
+After `make app`, check that no Apple sound files are in the bundle. At runtime,
+launching the app prepares `~/Library/Sounds/HookMeUp-Glass.aiff` and
+`HookMeUp-Tink.aiff` from the local system sounds if absent. Existing copies stay
+untouched. Audible verification of named playback still needs the manual checks
+below with notification sounds enabled and Focus off; file presence alone does not
+prove playback. The installer tests check that uninstall previews preserve both
+copies, and approved uninstall removes only those copies, keeping other sounds.
 
 `HookMeUpTests` write title markers to a real pseudo-terminal (`openpty`) and read them
 back from its other end, and check that `/dev/null`, a regular file, a symlink to the
@@ -225,7 +233,7 @@ Each queued hook's timeout runs from arrival; a request timing out while queued 
 
 | # | Check | Expected |
 |---|---|---|
-| 21 | The uninstall one-liner (or `make uninstall`) | Shows the diff (only our five hook entries removed), asks, backs up, writes; LaunchAgent removed, the app and `~/Library/Application Support/hook-me-up` removed, backups kept; "Removed the Hook Me Up extension from VS Code." (and each other editor that had it), and `code --list-extensions` no longer lists it. Other hooks and keys untouched. |
+| 21 | The uninstall one-liner (or `make uninstall`) | Shows the diff (only our five hook entries removed), asks, backs up, writes; LaunchAgent removed, the app and `~/Library/Application Support/hook-me-up` removed, `HookMeUp-Glass.aiff` and `HookMeUp-Tink.aiff` removed from `~/Library/Sounds` (other sounds kept), backups kept; "Removed the Hook Me Up extension from VS Code." (and each other editor that had it), and `code --list-extensions` no longer lists it. Other hooks and keys untouched. |
 | 22 | Reinstall, reboot | The agent starts at login (the hook icon in the menu bar); notifications work without opening anything. |
 
 

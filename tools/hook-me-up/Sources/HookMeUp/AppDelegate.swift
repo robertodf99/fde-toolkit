@@ -20,6 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         source.resume()
         termSource = source
 
+        NotificationSounds().prepare()
         let presenter = UserNotificationPresenter()
         let info = Bundle.main.infoDictionary
         let controller = AgentController(

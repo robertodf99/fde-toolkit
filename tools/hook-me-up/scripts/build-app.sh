@@ -69,12 +69,6 @@ for executable in HookMeUp hook-me-up hook-me-up-setup; do
   cp "$BIN/$executable" "$APP/Contents/MacOS/$executable"
 done
 
-# UserNotifications looks in the bundle, not /System/Library/Sounds. Copy the
-# system sounds at build time so Apple audio files stay out of the source tree.
-for sound in Glass Tink; do
-  cp "/System/Library/Sounds/$sound.aiff" "$APP/Contents/Resources/$sound.aiff"
-done
-
 # Original app icon and separate, source-identifying client attachment images.
 xcrun swift scripts/make-icon.swift "$APP/Contents/Resources/AppIcon.icns"
 xcrun swift scripts/make-client-symbols.swift Resources/icon "$APP/Contents/Resources"
