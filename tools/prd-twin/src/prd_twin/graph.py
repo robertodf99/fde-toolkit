@@ -1,4 +1,4 @@
-"""Architecture projection rules shared by the HTML payload and Mermaid export."""
+"""Architecture projection rules for Mermaid export."""
 
 OVERVIEW_KINDS = frozenset({'Deployable', 'Queue', 'DataStore', 'External'})
 

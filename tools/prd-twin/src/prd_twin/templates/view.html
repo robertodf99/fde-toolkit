@@ -87,20 +87,43 @@ $('profile').textContent = data.profile;
 document.title = data.profile + ' · PRD Twin';
 const canvas = $('graph'), ctx = canvas.getContext('2d');
 const byId = new Map(data.nodes.map(n => [n.id, n]));
+data.nodes.forEach(n => { n.label = n.name.length > 36 ? n.name.slice(0, 35) + '…' : n.name; });
 const allEdges = data.edges.map(e => ({...e, source: byId.get(e.source), target: byId.get(e.target)}))
   .filter(e => e.source && e.target);
 const hidden = {edges: new Set(), nodes: new Set(), groups: new Set()};
 let nodes = [], edges = [], neighbours = new Map(), selected = null, hovered = null;
 let matches = new Set(), query = '', width = 0, height = 0, scale = 1, tx = 0, ty = 0;
 let framePending = false, ticksLeft = 0, dragging = null, pointer = null;
+let initialFit = true;
 let sizing = 'degree', labelMode = 'auto', showArrows = false;
+let degreeMin = 0, degreeMax = 0;
 const simulation = d3.forceSimulation([]).stop().alphaDecay(.028).velocityDecay(.35)
   .force('link', d3.forceLink([]).id(n => n.id).distance(100).strength(.25))
   .force('charge', d3.forceManyBody().strength(-180).distanceMax(650))
-  .force('collide', d3.forceCollide().radius(n => radius(n) + (nodes.length < 100 ? 22 : 4)))
+  .force('collide', d3.forceCollide().radius(collisionRadius))
   .force('x', d3.forceX(0).strength(.018)).force('y', d3.forceY(0).strength(.018));
 
-function radius(n) { return sizing === 'uniform' ? 5 : 4 + Math.min(12, Math.sqrt(n.degree || 0) * 1.8); }
+function radius(n) {
+  if (sizing === 'uniform') return 5;
+  // Use the visible degree range: leaves stay small even in a well-connected graph.
+  const span = degreeMax - degreeMin;
+  return 4 + (span > 0 ? 17 * Math.sqrt(Math.max(0, (n.degree - degreeMin) / span)) : 0);
+}
+function labelSize(n) { return 9 + radius(n) * .26; }
+function labelFont(n, zoom = 1) {
+  return (radius(n) >= 18 ? '600 ' : '400 ') + (labelSize(n) / Math.sqrt(zoom)) + 'px -apple-system, BlinkMacSystemFont, sans-serif';
+}
+function collisionRadius(n) {
+  // Approximate label clearance with circles; bound it for large networks.
+  return Math.max(radius(n) + 10, Math.min(nodes.length < 100 ? 100 : 45, (n.labelWidth || 0) / 2 + 8));
+}
+function updateSizing() {
+  degreeMin = nodes.length ? Infinity : 0; degreeMax = 0;
+  for (const n of nodes) { degreeMin = Math.min(degreeMin, n.degree); degreeMax = Math.max(degreeMax, n.degree); }
+  for (const n of nodes) { ctx.font = labelFont(n); n.labelWidth = ctx.measureText(n.label).width; }
+}
+function groupKey(n) { return n.domain === null ? 'prd' : 'domain:' + n.domain; }
+function groupLabel(key) { return key === 'prd' ? 'PRD' : key.slice(7) === 'PRD' ? 'PRD (domain)' : key.slice(7); }
 function schedule() {
   if (!framePending) { framePending = true; requestAnimationFrame(frame); }
 }
@@ -117,16 +140,17 @@ function frame() {
     simulation.tick(); ticksLeft--;
     if (performance.now() - start > 8) break;
   }
-  draw();
   if (ticksLeft > 0 && simulation.alpha() > .002) schedule();
+  else if (initialFit) { initialFit = false; fit(); }
+  draw();
 }
-function makeToggles(target, values, category, colour) {
-  for (const value of [...values].sort()) {
+function makeToggles(target, values, category, colour, display = value => value) {
+  for (const value of [...values].sort((a, b) => display(a).localeCompare(display(b)))) {
     const label = document.createElement('label'); label.className = 'toggle';
     const dot = document.createElement('span'); dot.className = 'dot'; dot.style.backgroundColor = colour(value);
-    const text = document.createElement('span'); text.className = 'name'; text.textContent = value;
+    const text = document.createElement('span'); text.className = 'name'; text.textContent = display(value);
     const input = document.createElement('input'); input.type = 'checkbox'; input.checked = true;
-    input.setAttribute('aria-label', value);
+    input.setAttribute('aria-label', display(value));
     input.addEventListener('change', () => {
       if (input.checked) hidden[category].delete(value); else hidden[category].add(value);
       rebuild();
@@ -137,10 +161,11 @@ function makeToggles(target, values, category, colour) {
 const relationCore = new Map(data.edges.map(e => [e.kind, e.core]));
 makeToggles('edge-types', new Set(data.edges.map(e => e.kind)), 'edges', kind => data.edgeColours[relationCore.get(kind)]);
 makeToggles('node-types', new Set(data.nodes.map(n => n.core)), 'nodes', core => data.colours[core]);
-makeToggles('groups', new Set(data.nodes.map(n => n.group)), 'groups', () => '#777382');
+makeToggles('groups', new Set(data.nodes.map(groupKey)), 'groups', () => '#777382', groupLabel);
 
 function rebuild() {
-  nodes = data.nodes.filter(n => !hidden.nodes.has(n.core) && !hidden.groups.has(n.group));
+  query = $('search').value.trim().toLocaleLowerCase();
+  nodes = data.nodes.filter(n => !hidden.nodes.has(n.core) && !hidden.groups.has(groupKey(n)) && n.name.toLocaleLowerCase().includes(query));
   const visible = new Set(nodes.map(n => n.id));
   edges = allEdges.filter(e => !hidden.edges.has(e.kind) && visible.has(e.source.id) && visible.has(e.target.id));
   neighbours = new Map(nodes.map(n => [n.id, new Set([n.id])]));
@@ -149,23 +174,19 @@ function rebuild() {
     e.source.degree++; e.target.degree++;
     neighbours.get(e.source.id).add(e.target.id); neighbours.get(e.target.id).add(e.source.id);
   });
+  updateSizing();
   // Clear old links before removing endpoints, so hidden nodes exert no forces.
   simulation.force('link').links([]);
   simulation.nodes(nodes);
   simulation.force('link').links(edges);
-  simulation.force('collide').radius(n => radius(n) + (nodes.length < 100 ? 22 : 4));
+  simulation.force('collide').radius(collisionRadius);
   if (selected && !visible.has(selected.id)) select(null);
   hovered = null;
   $('counts').textContent = nodes.length + ' / ' + data.nodes.length + ' nodes · ' + edges.length + ' / ' + allEdges.length + ' edges';
   $('empty').hidden = nodes.length !== 0;
-  updateMatches();
-  reheat();
-}
-function updateMatches() {
-  query = $('search').value.trim().toLocaleLowerCase();
-  matches = new Set(nodes.filter(n => (n.name + ' ' + n.id).toLocaleLowerCase().includes(query)).map(n => n.id));
+  matches = new Set(nodes.map(n => n.id));
   $('matches').textContent = query ? matches.size + ' matching nodes' : '';
-  schedule();
+  reheat();
 }
 function emphasis(n) {
   const focus = hovered || selected;
@@ -176,12 +197,13 @@ function draw() {
   ctx.clearRect(0, 0, width, height);
   ctx.translate(tx, ty); ctx.scale(scale, scale);
   const focus = hovered || selected;
+  const edgeAlpha = Math.max(.22, Math.min(.78, .78 * Math.sqrt(160 / Math.max(1, edges.length))));
   // Edges and nodes each have one drawing pass; all geometry stays on canvas.
   for (const e of edges) {
     const a = e.source, b = e.target, bright = emphasis(a) && emphasis(b);
-    ctx.globalAlpha = bright ? (focus || query ? .75 : .38) : .035;
+    ctx.globalAlpha = bright ? (focus ? .9 : edgeAlpha) : .035;
     ctx.strokeStyle = ctx.fillStyle = data.edgeColours[e.core] || '#888894';
-    ctx.lineWidth = (bright && focus ? 1.5 : .8) / Math.sqrt(scale);
+    ctx.lineWidth = (bright && focus ? 1.8 : 1.15) / Math.sqrt(scale);
     ctx.setLineDash(e.core === 'realized_by' || e.core === 'part_of' ? [4 / scale, 4 / scale] : []);
     ctx.beginPath();
     if (a === b) {
@@ -208,13 +230,30 @@ function draw() {
       ctx.strokeStyle = n === selected ? '#f0eafa' : '#c6b6eb'; ctx.lineWidth = 1.5 / scale;
       ctx.beginPath(); ctx.arc(n.x, n.y, r + 4 / scale, 0, Math.PI * 2); ctx.stroke();
     }
-    if (labelMode !== 'off' && (labelMode === 'always' || n === selected || n === hovered || (query && matches.has(n.id)) || r * scale >= 9 || scale >= 1.5)) {
-      ctx.font = (11 / Math.sqrt(scale)) + 'px -apple-system, BlinkMacSystemFont, sans-serif';
-      ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillStyle = '#c9c6d2';
-      ctx.fillText(n.name.length > 36 ? n.name.slice(0, 35) + '…' : n.name, n.x, n.y + r + 6 / scale);
-    }
   }
+  drawLabels();
   ctx.globalAlpha = 1;
+}
+function drawLabels() {
+  if (labelMode === 'off') return;
+  const priority = n => n === selected ? 3 : n === hovered ? 2 : query && matches.has(n.id) ? 1 : 0;
+  const candidates = [...nodes].sort((a, b) => priority(b) - priority(a) || radius(b) - radius(a));
+  const placed = [];
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillStyle = '#c9c6d2';
+  for (const n of candidates) {
+    const r = radius(n);
+    if (labelMode === 'auto' && !priority(n) && r * scale < 9 && scale < 1.5) continue;
+    ctx.font = labelFont(n, scale);
+    const w = ctx.measureText(n.label).width * scale, h = labelSize(n) * Math.sqrt(scale) * 1.25;
+    const x = n.x * scale + tx, y = (n.y + r) * scale + ty + 6;
+    const box = {left: x - w / 2 - 3, right: x + w / 2 + 3, top: y - 3, bottom: y + h + 3};
+    if (box.right < 0 || box.left > width || box.bottom < 0 || box.top > height) continue;
+    // Both modes suppress overlaps. Always considers every node; Auto favours hubs.
+    if (placed.some(b => box.left < b.right && box.right > b.left && box.top < b.bottom && box.bottom > b.top)) continue;
+    placed.push(box);
+    ctx.globalAlpha = emphasis(n) ? 1 : .12;
+    ctx.fillText(n.label, n.x, n.y + r + 6 / scale);
+  }
 }
 function fit() {
   if (!nodes.length) return;
@@ -242,7 +281,7 @@ function select(node) {
   $('details').hidden = !node;
   if (!node) { schedule(); return; }
   panel.append(element('div', node.core, 'brand'), element('h2', node.name), element('div', node.id, 'identifier'),
-    element('p', node.kind + ' · ' + node.domain, 'meta'));
+    element('p', node.kind + ' · ' + (node.domain === null ? 'PRD' : node.domain), 'meta'));
   if (node.description) panel.append(element('p', node.description));
   if (node.source) panel.append(element('p', 'Source: ' + node.source + ' · Scope: ' + node.scope, 'meta'));
   if (node.paths.length) {
@@ -268,18 +307,18 @@ function select(node) {
   }
   links('Linked requirements', node.requirements || []);
   links('Realizing nodes', node.realizing || []);
-  const document = node.core === 'Document' ? node : byId.get(node.document);
-  if (document) {
-    panel.append(element('h3', 'Document'), element('p', document.name));
-    if (document.uri) {
+  const doc = node.core === 'Document' ? node : byId.get(node.document);
+  if (doc) {
+    panel.append(element('h3', 'Document'), element('p', doc.name));
+    if (doc.uri) {
       let url;
-      try { url = new URL(document.uri); } catch (_) { /* Non-URL references stay text. */ }
+      try { url = new URL(doc.uri); } catch (_) { /* Non-URL references stay text. */ }
       if (url && ['http:', 'https:'].includes(url.protocol)) {
-        const link = element('a', document.uri); link.href = url.href; link.target = '_blank'; link.rel = 'noopener noreferrer'; panel.append(link);
-      } else panel.append(element('p', document.uri));
+        const link = element('a', doc.uri); link.href = url.href; link.target = '_blank'; link.rel = 'noopener noreferrer'; panel.append(link);
+      } else panel.append(element('p', doc.uri));
     }
-    if (document.paths.length && document !== node) document.paths.forEach(path => panel.append(element('code', path)));
-    if (document.revision) panel.append(element('p', 'Revision: ' + document.revision, 'meta'));
+    if (doc.paths.length && doc !== node) doc.paths.forEach(path => panel.append(element('code', path)));
+    if (doc.revision) panel.append(element('p', 'Revision: ' + doc.revision, 'meta'));
   }
   schedule();
 }
@@ -329,16 +368,19 @@ canvas.addEventListener('lostpointercapture', release);
 canvas.addEventListener('pointerleave', () => { if (!pointer) { hovered = null; schedule(); } });
 canvas.addEventListener('wheel', event => {
   event.preventDefault();
+  initialFit = false;
   const p = point(event), next = Math.max(.08, Math.min(5, scale * Math.exp(-event.deltaY * .001)));
   tx = event.clientX - p.x * next; ty = event.clientY - p.y * next; scale = next; schedule();
 }, {passive: false});
-$('search').addEventListener('input', updateMatches);
-$('sizing').addEventListener('change', () => { sizing = $('sizing').value; simulation.force('collide').radius(n => radius(n) + (nodes.length < 100 ? 22 : 4)); reheat(.4, 100); });
+$('search').addEventListener('input', () => { initialFit = false; rebuild(); });
+$('sizing').addEventListener('change', () => { sizing = $('sizing').value; updateSizing(); simulation.force('collide').radius(collisionRadius); reheat(.4, 100); });
 $('labels').addEventListener('change', () => { labelMode = $('labels').value; schedule(); });
 $('arrows').addEventListener('change', () => { showArrows = $('arrows').checked; schedule(); });
 $('fit').addEventListener('click', fit);
 $('close-details').addEventListener('click', () => select(null));
-document.addEventListener('keydown', event => { if (event.key === 'Escape') { select(null); hovered = null; schedule(); } });
+// Reframe once after startup settles, unless the user has already started exploring.
+document.addEventListener('pointerdown', () => { initialFit = false; }, {once: true});
+document.addEventListener('keydown', event => { initialFit = false; if (event.key === 'Escape') { select(null); hovered = null; schedule(); } });
 $('collapse').addEventListener('click', () => { $('sidebar').hidden = true; $('show-sidebar').hidden = false; });
 $('show-sidebar').addEventListener('click', () => { $('sidebar').hidden = false; $('show-sidebar').hidden = true; });
 function resize() {

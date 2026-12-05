@@ -56,7 +56,6 @@ class ViewTests(unittest.TestCase):
         self.assertNotIn('<img src=x', html)
         self.assertFalse(parser.images)
         self.assertEqual(len(parser.scripts), 3)
-        self.assertFalse(any('src' in script for script in parser.scripts))
 
     def test_graph_includes_prd_nodes_and_derived_links_offline(self):
         parser = PayloadParser()
@@ -74,6 +73,16 @@ class ViewTests(unittest.TestCase):
         self.assertIn(('M-1', 'PRD-1', 'part_of'), edges)
         self.assertIn(('web.router', 'web.api', 'runs_in'), edges)
         self.assertFalse(any('src' in script for script in parser.scripts))
+
+    def test_prd_membership_is_distinct_from_an_architecture_domain_named_prd(self):
+        mutate(self.root, 'components/web.yaml', lambda d: d.update(domain='PRD'))
+        parser = PayloadParser()
+        parser.feed(render(load_model(self.root)))
+        nodes = {node['id']: node for node in json.loads(parser.payload)['nodes']}
+        self.assertEqual(nodes['web.api']['domain'], 'PRD')
+        self.assertIsNone(nodes['PRD-1']['domain'])
+        self.assertIsNone(nodes['M-1']['domain'])
+        self.assertIsNone(nodes['FR-1']['domain'])
 
     def test_view_cli_writes_default_ignored_html(self):
         command = [sys.executable, '-m', 'prd_twin.cli', 'view', '--root', str(self.root)]

@@ -12,10 +12,10 @@ VENDOR_FILES = (
     'd3-timer-3.0.1.min.js', 'd3-force-3.0.0.min.js',
 )
 EDGE_COLOURS = {
-    'calls': '#8da4d4', 'enqueues': '#d6b66e', 'consumes': '#b3c781',
-    'reads': '#67afad', 'writes': '#79bca0', 'runs_in': '#9a91c6',
-    'triggers': '#d2988c', 'transitions': '#c392b6',
-    'realized_by': '#868992', 'part_of': '#606570',
+    'calls': '#8db7f5', 'enqueues': '#edb75c', 'consumes': '#bbd87c',
+    'reads': '#57c5d0', 'writes': '#68ce9d', 'runs_in': '#b39bdf',
+    'triggers': '#f29b78', 'transitions': '#e995c0',
+    'realized_by': '#aaa8b5', 'part_of': '#7d8394',
 }
 
 
@@ -27,21 +27,21 @@ def graph_payload(model):
             requirements.setdefault(node, []).append(requirement.id)
     modules = {module.id: module for module in model.modules}
     nodes = [dict(id=n.id, name=n.name, kind=n.kind, core=n.core,
-                  domain=n.domain, group=n.domain, description=n.description,
+                  domain=n.domain, description=n.description,
                   paths=n.paths, requirements=requirements.get(n.id, [])) for n in model.nodes]
     nodes.extend(dict(id=d.id, name=d.title, kind='Document', core='Document',
-                      domain='PRD', group='PRD', description='', paths=[d.path] if d.path else [],
+                      domain=None, description='', paths=[d.path] if d.path else [],
                       uri=d.uri, revision=d.revision) for d in model.documents)
     nodes.extend(dict(id=m.id, name=m.name, kind='Module', core='Module',
-                      domain='PRD', group='PRD', description='', paths=[], document=m.document)
+                      domain=None, description='', paths=[], document=m.document)
                  for m in model.modules)
     nodes.extend(dict(id=r.id, name=r.title, kind='Requirement', core='Requirement',
-                      domain='PRD', group='PRD', description=r.description, paths=r.paths,
+                      domain=None, description=r.description, paths=r.paths,
                       scope=r.scope, source=r.source, realizing=r.realized_by,
                       document=modules[r.module].document if r.module in modules else None)
                  for r in model.requirements)
     colours = {core: style[0] for core, style in STYLES.items()}
-    colours.update(Document='#777b84', Module='#999ca4', Requirement='#b2b4bc')
+    colours.update(Deployable='#ec9b6b', Document='#777b84', Module='#999ca4', Requirement='#b2b4bc')
     return dict(profile=model.profile.name, nodes=nodes,
                 edges=[dict(source=e.from_id, target=e.to_id, kind=e.kind, core=e.core)
                        for e in [*model.edges, *model.derived_edges()]],

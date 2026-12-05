@@ -197,11 +197,14 @@ user files are never replaced. Other skills/configuration directories remain.
 The self-contained HTML opens offline with a dark, force-directed canvas. Architecture,
 documents, modules and requirements share one graph; dashed links show membership
 and realization. Colours identify core kinds and relation types, and node size
-reflects visible degree (or uniform size). Deployables are ordinary nodes.
+reflects the visible degree range, with a uniform option.
+Deployables are ordinary nodes. Labels scale with node size and suppress overlaps,
+including in Always mode.
 
-Use the collapsible sidebar to highlight names or toggle relations, kinds and
-domains (including the PRD group). Adjust labels and arrows under Display. Hover
-highlights neighbours; click opens evidence, document metadata and linked
+Use the collapsible sidebar to filter node names or toggle relations, kinds and
+domains (including the separate PRD group). Non-matches and their edges leave the
+simulation; matching nodes stay highlighted. Adjust labels and arrows under Display.
+Hover highlights neighbours; click opens evidence, document metadata and linked
 requirements/realizing nodes. Drag nodes or pan the background, scroll to zoom,
 use **Fit graph** to reframe, and press Esc to clear selection.
 
