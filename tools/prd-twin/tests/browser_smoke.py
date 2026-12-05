@@ -95,7 +95,9 @@ def main():
             page.get_by_label('Module', exact=True).select_option('M1')
             assert page.get_by_label('Level', exact=True).input_value() == 'detail'
             parity(model, module='M1')
+            page.get_by_label('Downstream flow', exact=True).uncheck()
             page.get_by_role('button', name='Reset filters').click()
+            assert page.get_by_label('Downstream flow', exact=True).is_checked()
             assert page.get_by_label('Level', exact=True).input_value() == default
             parity(model, overview=default == 'overview')
             assert time.monotonic() - start < 20, 'Layout/interactions exceeded the smoke budget'
@@ -108,13 +110,28 @@ def main():
         page.goto(html.as_uri())
         page.get_by_label('Requirement', exact=True).select_option('F1')
         parity(model, requirement='F1')
-        model.requirements.append(Requirement('EMPTY', 'M1', 'No realization yet', '', [], 'test'))
+        model.requirements.append(Requirement('EMPTY', 'M1', 'No realization yet', 'Implementation is still pending.', [], 'test'))
         html.write_text(render(model))
         page.goto(html.as_uri())
         page.get_by_label('Requirement', exact=True).select_option('EMPTY')
+        assert 'Implementation is still pending.' in page.locator('#detail-description').inner_text()
+        assert 'No realizing components are declared for this selection.' in page.locator('#detail-description').inner_text()
         page.get_by_label('Level', exact=True).select_option('overview')
         assert page.locator('#status').inner_text() == '0 nodes · 0 connections'
-        assert page.locator('#detail-description').inner_text() == 'No infrastructure nodes are visible for this selection.'
+        assert 'Implementation is still pending.' in page.locator('#detail-description').inner_text()
+        assert 'No infrastructure nodes are visible for this selection.' in page.locator('#detail-description').inner_text()
+        model.requirements.append(Requirement('PROMPT', 'M1', 'Prompt-only requirement', 'Prompt-only change.', ['extraction.prompt'], 'test'))
+        html.write_text(render(model))
+        page.goto(html.as_uri())
+        page.get_by_label('Requirement', exact=True).select_option('PROMPT')
+        assert page.evaluate('cy.nodes().length') == 1
+        assert page.locator('#detail-description').inner_text() == 'Prompt-only change.'
+        page.get_by_label('Level', exact=True).select_option('overview')
+        assert page.evaluate('cy.nodes().length') == 0
+        assert 'Prompt-only change.' in page.locator('#detail-description').inner_text()
+        assert 'No infrastructure nodes are visible for this selection.' in page.locator('#detail-description').inner_text()
+        if args.screenshots:
+            screenshot('view-empty.png')
         model.requirements.extend([
             Requirement('UI', 'M1', 'Invoice editor', '', [], 'test', scope='ui'),
             Requirement('GAP', 'M1', 'Missing integration', '', [], 'test', scope='gap'),

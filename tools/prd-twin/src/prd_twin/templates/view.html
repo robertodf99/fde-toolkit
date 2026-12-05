@@ -212,14 +212,18 @@ if (typeof cytoscape === 'undefined') {
     document.getElementById('detail-name').textContent = requirement ? requirement.title : 'Explore the architecture';
     document.getElementById('detail-kind').textContent = requirement ? 'Requirement · Scope: ' + requirement.scope : '';
     document.getElementById('detail-id').textContent = requirement ? requirement.id : '';
-    document.getElementById('detail-description').textContent = requirement && requirement.description ? requirement.description : nodes.length ? 'Select a node to see its purpose, evidence paths and the requirements it realizes.' : levelFilter.value === 'overview' ? 'No infrastructure nodes are visible for this selection.' : 'No realizing components are declared for this selection.';
+    const description = requirement ? requirement.description : '';
+    const emptyText = levelFilter.value === 'overview' ? 'No infrastructure nodes are visible for this selection.' : 'No realizing components are declared for this selection.';
+    document.getElementById('detail-description').textContent = nodes.length
+      ? description || 'Select a node to see its purpose, evidence paths and the requirements it realizes.'
+      : [description, emptyText].filter(Boolean).join(' ');
     document.getElementById('detail-extra').hidden = true;
   }
   levelFilter.addEventListener('change', updateGraph);
   flowFilter.addEventListener('change', updateGraph);
   moduleFilter.addEventListener('change', () => { requirementsOptions(); levelFilter.value = defaultLevel(); updateGraph(); });
   requirementFilter.addEventListener('change', () => { levelFilter.value = defaultLevel(); updateGraph(); });
-  document.getElementById('reset').addEventListener('click', () => { moduleFilter.value = ''; requirementsOptions(); levelFilter.value = defaultLevel(); updateGraph(); });
+  document.getElementById('reset').addEventListener('click', () => { moduleFilter.value = ''; requirementsOptions(); levelFilter.value = defaultLevel(); flowFilter.checked = true; updateGraph(); });
   document.getElementById('fit').addEventListener('click', () => cy.fit(undefined, 40));
   updateGraph();
 }
