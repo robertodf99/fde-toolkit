@@ -130,6 +130,7 @@ A document needs exactly one `path` or `uri`; revision is optional and only vali
 with URI. Connector references such as `gdrive://FAKE_PRD_ID` are also accepted.
 URI accepts `<scheme>:<reference>` including relative paths with spaces; `file:`
 and absolute/home paths are rejected with a mount-independent-reference diagnostic.
+References with `..` segments or backslashes are rejected with the same diagnostic.
 Number repo documents by bytewise path first, then external documents by URI.
 External requirements retain `source: document` and ordinary module/ID rules.
 The CLI never fetches URIs. The view's Documents disclosure shows source/revision,

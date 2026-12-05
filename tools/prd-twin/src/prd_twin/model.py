@@ -15,15 +15,19 @@ MOUNT_REFERENCE_ERROR = 'record a mount-independent reference, not a local path'
 
 def is_local_document_uri(value):
     def local_path(text):
-        return text.startswith(('/', '~', '\\')) or bool(re.match(r'^[A-Za-z]:[\\/]', text))
+        return text.startswith(('/', '~')) or bool(re.match(r'^[A-Za-z]:/', text))
 
+    value = value.strip()
+    scheme, separator, reference = value.partition(':')
+    reference = reference.strip()
+    if '\\' in value or '..' in (reference if separator else value).split('/'):
+        return True
     if local_path(value):
         return True
-    scheme, separator, reference = value.partition(':')
     if scheme.lower() == 'file':
         return True
     if reference.startswith('//') and scheme.lower() != 'local':
-        return reference.startswith('///') or '\\' in reference
+        return reference.startswith('///')
     return bool(separator) and local_path(reference)
 
 

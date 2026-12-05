@@ -55,8 +55,9 @@ mount-independent `<provider>:<path>` below the synced root or caller-given fold
 Use the provider established by caller/sync-root context, otherwise `local`;
 never guess a cloud URL from a filename. For a single file without a supplied or
 known synced root, use its parent as the transient root.
-Normalize relative path separators to `/`. Revision is the content file's mtime
-as UTC ISO 8601, e.g. `2000-01-01T00:00:00Z`, not the extraction time.
+Normalize relative path separators to `/` and remove surrounding whitespace;
+references must not contain `..` segments or backslashes. Revision is the content
+file's mtime as UTC ISO 8601, e.g. `2000-01-01T00:00:00Z`, not the extraction time.
 Stub mtime is not a cloud content revision; use connector modifiedTime/version.
 
 Use the same selection filter, common PRD parsing, no-copy policy, path-then-URI

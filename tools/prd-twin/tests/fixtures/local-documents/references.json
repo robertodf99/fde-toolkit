@@ -3,6 +3,7 @@
     "gdrive:Shared drives/Product/prd.md",
     "onedrive:Specs/prd.docx",
     "local:specs/prd.md",
+    "local:specs/prd..md",
     "dropbox:Product/prd.pdf",
     "box:Product/prd.odt"
   ],

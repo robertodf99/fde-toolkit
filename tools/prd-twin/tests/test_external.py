@@ -81,10 +81,14 @@ class ExternalDocumentTests(SkillCliMixin, unittest.TestCase):
         self.assertEqual(revision, cases['revision'])
 
     def test_local_path_uris_have_a_clear_error_without_echoing_the_path(self):
-        fake_absolute = '/' + 'Users' + '/x/prd.md'
+        fake_root = '/' + 'Users' + '/x'
+        fake_absolute = fake_root + '/prd.md'
         for uri in ('file:///fake/prd.md', 'FILE:fake.md', fake_absolute, '~/prd.md',
                     r'C:\fake\prd.md', 'C:/fake/prd.md', 'local:' + fake_absolute,
-                    'gdrive:~/prd.md', r'onedrive:C:\fake\prd.md', 'local:///fake/prd.md'):
+                    'gdrive:~/prd.md', r'onedrive:C:\fake\prd.md', 'local:///fake/prd.md',
+                    ' ' + fake_root + '/.. ', '  ~/prd.md  ', ' FILE:fake.md ',
+                    'local:../..' + fake_absolute, 'local: specs/../prd.md ',
+                    r'gdrive:a\b', r' gdrive:a\b ', 'local:   ' + fake_absolute):
             with self.subTest(uri=uri):
                 self.document(dict(id='PRD-1', title='Item requirements', uri=uri))
                 result = subprocess.run([sys.executable, '-m', 'prd_twin.cli', 'check', '--strict',
@@ -92,6 +96,7 @@ class ExternalDocumentTests(SkillCliMixin, unittest.TestCase):
                 self.assertEqual(result.returncode, 1)
                 self.assertIn('record a mount-independent reference, not a local path', result.stderr)
                 self.assertNotIn(uri, result.stderr)
+                self.assertNotIn(uri.strip(), result.stderr)
 
     def test_native_stub_fixture_retains_only_document_identity(self):
         stub = json.loads((FIXTURES / 'local-documents/fake.gdoc').read_text())
