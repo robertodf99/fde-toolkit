@@ -126,7 +126,7 @@ Use prd-twin-update for this feature PR against origin/main, requirement F1.
 Bootstrap requires a clean repo and no `.prd-twin/`; it preserves existing IDs
 such as `F1` and `UC06`, reports generated IDs, and never fabricates links to
 silence validation. The fixed [inventory](skills/prd-twin-index/references/evidence.md),
-[catalog](skills/prd-twin-index/references/kinds.md), deployable-based domains and
+[catalog](skills/prd-twin-index/references/kinds.md), deployable/shared-package domains and
 architecture-level granularity make runs comparable. Interpretation still needs
 review; a strict pass proves manifest consistency, not requirement implementation.
 Missing PRDs, unsupported evidence or unresolved gaps are reported as incomplete.
@@ -159,8 +159,14 @@ build/                     Generated, ignored SQLite and HTML (never source)
 Every file has `version: 1`. IDs are globally unique across documents, modules,
 requirements and nodes, and match `[A-Za-z0-9][A-Za-z0-9_.-]*`. A dotted domain
 prefix (for example `ingestion.jobs`) is a convention, not a requirement.
-The bootstrap skill uses one domain per deployable slug, plus `data` and
-`external`, with IDs `<domain>.<kebab-slug>`. Existing manifests, including the
+The bootstrap skill uses one domain per deployable slug or shared package, plus
+`data` and `external`, with IDs `<domain>.<kebab-slug>`. Shared modules have no
+`runs_in`; entrypoint calls connect them to deployments. Components are trimmed
+to requirement-realizing services or direct Entrypoint callees, excluding plumbing
+such as validators, repositories and clients. The target is roughly tens of
+Components per deployable; the skill reports counts and explains exceptions.
+See the [naming rules](skills/prd-twin-index/references/naming.md) for compact IDs,
+deployment template cleanup and different-kind collisions. Existing manifests, including the
 invoice example, may use another valid convention; incremental updates preserve it.
 Unknown fields and duplicate YAML mapping keys are rejected. Schemas live in
 [src/prd_twin/schemas](src/prd_twin/schemas/).

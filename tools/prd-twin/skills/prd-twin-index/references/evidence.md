@@ -31,6 +31,16 @@ Distinguish a database table queue from an ordinary table by enqueue/claim/ack
 or equivalent producer/consumer behavior. Record paths and observed interactions;
 dependencies in a package manifest alone do not prove a running integration.
 
+For monorepos, read tracked workspace/package manifests and trace actual consumers
+of qualifying service modules. Several deployable consumers imply a shared-package
+owner, not duplication under each consumer. Traverse helpers/repositories/clients
+to understand the interaction, but do not promote that plumbing into Components.
+Read logical resource labels and tracked prefix/environment definitions before
+normalizing deployment names; never expand templates from real environment data.
+Two functional/technical documents headed with the same use-case code remain two
+document records; distinguish a repeated reference from a distinct requirement
+before deciding whether its explicit ID really collides.
+
 Before writing, keep a compact ledger: sorted PRD paths and their modules/IDs,
 deploy units and descriptors, node ID → evidence paths → owner domain, and
 unresolved cross-domain links. Revisit the full inventory at the end for coverage.

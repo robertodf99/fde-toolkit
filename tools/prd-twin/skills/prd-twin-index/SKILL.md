@@ -9,7 +9,11 @@ Produce a reviewable `.prd-twin/` from repository evidence. Apply the same rules
 across domains and languages. The CLI validates YAML; the agent discovers and
 interprets evidence. Read [evidence.md](references/evidence.md),
 [kinds.md](references/kinds.md), and the [profile template](references/profile.yaml)
-before writing. The [manifest reference](../../README.md#manifest) defines fields.
+before writing; apply [naming.md](references/naming.md) to names and collisions.
+The [manifest reference](../../README.md#manifest) defines fields. Aim for roughly
+tens of Components per deployable at most, so the overview stays readable. This is
+a granularity target, not a coverage cap: if exceeded, recheck trimming and shared
+ownership, then report the count and evidence for any necessary exceptions.
 
 ## 0. Preflight
 
@@ -39,10 +43,12 @@ or no identifiable deploy unit exists, stop with the missing inputs; invent none
 
 Write `requirements.yaml` with `version: 1`, `documents`, `modules`, `requirements`.
 Walk documents by sorted repo-relative path, sections and requirements in source
-order. Preserve valid explicit document/module/requirement IDs verbatim (for
-example `F1`, `F12`, `UC06`). For missing IDs:
+order. Preserve valid explicit module/requirement IDs verbatim (for example `F1`,
+`F12`, `UC06` when used as a requirement ID). Allocate document identities by file:
 
-- Documents: `PRD-1`, `PRD-2`, … by sorted path.
+- Documents: unique `PRD-1`, `PRD-2`, … by sorted path, even when several documents
+  describe the same use case. Keep a use-case code such as `UC02` in the title;
+  a functional and a technical document are separate documents, not one identity.
 - Modules: `M1`, `M2`, … globally by document then top-level content section
   (Markdown `##`; the document title is not a section). Use one module named after
   the document if it has no content sections.
@@ -50,8 +56,9 @@ example `F1`, `F12`, `UC06`). For missing IDs:
 
 Reserve all explicit IDs before allocating new IDs, skipping reserved numbers.
 IDs are globally unique across documents, modules, requirements and architecture
-nodes. Explicit document IDs must be unique; otherwise stop and report. If
-explicit module/requirement IDs collide between documents, prefix each colliding
+nodes. Repeated mentions or cross-references are not new requirements. Only
+distinct module/requirement records with the same explicit ID are real collisions
+between documents; prefix each colliding
 ID with its document ID plus `.`; update references and report the mapping. If
 the resulting IDs still collide, IDs collide within a document, or any explicit
 ID violates `[A-Za-z0-9][A-Za-z0-9_.-]*`, stop and report the ambiguity instead of
@@ -77,27 +84,21 @@ Never add a core kind, schema field, or relation kind to make validation pass.
 ## 4. Architecture, domain by domain
 
 Use `components/data.yaml` for DataStore and Queue nodes, `external.yaml` for
-External nodes, and one `<deployable-slug>.yaml` per deployment unit for its
-Deployable, Entrypoint, Component and Prompt nodes. Omit empty domains.
+External nodes, and one `<deployable-slug>.yaml` per deployment unit for its owned
+Deployable, Entrypoint, Component and Prompt nodes. For architecture modules in a
+shared package used by several deployables, use `components/<package-slug>.yaml`
+and IDs `<package-slug>.<module-slug>` (for example
+`services.invoice-extraction`, `api.invoicing-email-intake`). These shared nodes
+have no `runs_in`; reach them through calls starting at the deployables'
+Entrypoints. Do not assign shared code to the first consumer or duplicate it.
+Omit empty domains. Resolve ownership from consumers before allocating IDs.
 
-Derive deployable slugs from deployment service/job names; if absent, use the
-repo-relative directory containing the runtime start command. Lowercase ASCII,
-replace runs of non-alphanumerics with `-`, trim `-`. For duplicate slugs or
-reserved `data`/`external`, prefix the slug with the similarly normalized
-repo-relative deployment descriptor path (without extension). If still ambiguous,
-stop and report. One unit described in several files remains one Deployable;
-prefer the orchestrator's name over its Docker build directory.
-
-Node IDs are `<domain>.<kebab-slug>`. Choose the first applicable name in this
-precedence: deployment/service name → declared database/table/topic/bucket name
-→ declared client/target-system name → module/file stem. Use evidence declarations,
-not comments or a guessed name stripped from a filename; normalize names with the
-same kebab-case rule above. Use the deployable slug for its own node.
-Resolve same-domain collisions by
-prefixing the resource slug with its normalized relative parent path. If still
-ambiguous, report rather than assign numeric suffixes. Keep IDs after renames in
-incremental work. Shared Component/Prompt nodes live with the alphabetically first
-consuming deployable; reference that one node from other domains.
+Apply the exact [naming rules](references/naming.md): the node's own declared name
+has precedence; strip deployment interpolation and evidenced environment/prefix
+tokens before slugging; use compact semantic names, never flattened full paths.
+Different concrete kinds sharing a name use the concrete-kind suffix, e.g.
+`data.docuseal-database` and `data.docuseal-bucket`. Keep established IDs after
+renames in incremental work.
 
 Apply this granularity:
 
@@ -105,20 +106,29 @@ Apply this granularity:
 | --- | --- |
 | Deployable | Independently deployed service, worker, function bundle or scheduled job |
 | Entrypoint | Router/controller module, consumer adapter or executable script; never a route or function |
-| Component | Service module called by an entrypoint; exclude utilities, repositories, DTOs and individual methods |
+| Component | Service module that realizes a requirement OR is called directly by an Entrypoint, subject to the exclusions below |
 | DataStore | Logical database or bucket; separate tables only when explicitly named by a PRD |
 | Queue | Queue, topic, asynchronous bus or table used as a queue (classify table queues here) |
 | External | Third-party system, regardless of number of API operations |
 | Prompt | Versioned prompt file |
 
+A Component must satisfy that inclusion rule. Never create Component nodes for
+helpers, utilities, repositories, DTOs, mappers, clients, formatters or validators,
+even when called directly. Represent a client by the observed relation from its
+architectural caller to the target External, not by a client-wrapper Component.
+Trace through excluded plumbing to retain the meaningful call/read/write relation.
+Do not recursively turn every imported or called module into a Component.
+
 Use `version: 1`, `domain`, `nodes`, `relations` in each file. Every node has a
 short name, one-sentence description and the narrowest existing repo-relative
 `paths` that support its architectural role. Connect observed interactions only;
-`runs_in` goes from Entrypoint/Component to its Deployable. Store each relation in
+`runs_in` goes from owned Entrypoint/Component to its Deployable; shared-package
+nodes have none. Store each relation in
 the source node's file; sort by `(from, kind, to)` and deduplicate. Do not repeat
 derived `realized_by` or `part_of` relations in component files.
 
-Write data, then external, then deployment domains alphabetically; sort nodes by
+Write data, then external, then shared-package domains alphabetically, then
+deployment domains alphabetically; sort nodes by
 ID. Run `prd-twin check --root <repository-root>` after each file. During this
 staged pass, record forward references and empty-realization warnings until their
 owning domain is written. Fix schema/path mistakes immediately. Keep a domain
@@ -129,6 +139,8 @@ processed in bounded sections without skipping PRDs or duplicating shared nodes.
 
 For every requirement, fill `realized_by` with directly realizing Entrypoint,
 Component, Prompt and External nodes supported by the requirement and code.
+Include an Entrypoint only when the requirement describes that trigger or intake;
+an entrypoint that merely reaches the implementation is context, not realization.
 Also include Queue/DataStore nodes that the requirement names or that its
 realizing components write (including enqueue/claim/ack). Exclude unmentioned
 read-only stores and never include Deployable nodes; deployment boundaries provide
@@ -147,5 +159,6 @@ After strict success run `prd-twin view --root <repository-root>` and report the
 HTML path. Generated `.prd-twin/build/` is ignored, never committed as source.
 
 Deliver: PRDs/domains covered; assigned or disambiguated IDs and source sections;
-profile choices and any added concrete kinds; gaps and assumptions with evidence;
+profile choices and any added concrete kinds; counts per core kind and Component
+counts per deployable/shared package; gaps and assumptions with evidence;
 changed YAML paths; exact validation result and HTML path. Show the diff for review.

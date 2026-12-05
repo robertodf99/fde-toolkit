@@ -1,0 +1,13 @@
+version: 1
+domain: api
+nodes:
+- id: api.invoicing-email-intake
+  kind: component
+  name: invoicing-email-intake
+  description: Orchestrate invoice intake shared by both deployments.
+  paths:
+  - packages/api/invoicing-email-intake.ts
+relations:
+- from: api.invoicing-email-intake
+  to: services.invoice-extraction
+  kind: calls

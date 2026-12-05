@@ -54,7 +54,8 @@ Inspect newly added paths even when no existing node covers them:
 | --- | --- |
 | New/removed deployment descriptor or runtime unit | Deployable and its owning domain |
 | New/removed router, consumer adapter or executable script | Entrypoint and `runs_in` |
-| New/removed service module called by an entrypoint | Component and observed calls |
+| New/removed requirement-realizing service or service called directly by an Entrypoint | Qualifying Component and observed calls |
+| Shared-package module gains/loses consumers in several deployables | Package ownership and calls, without `runs_in` on shared nodes |
 | Queue/topic or migration introducing/removing a table queue | Queue and producer/consumer relations |
 | New/removed database, bucket or PRD-named table | DataStore and reads/writes |
 | New/removed external client integration | External and caller relations |
@@ -64,10 +65,22 @@ Inspect newly added paths even when no existing node covers them:
 
 For new nodes apply the bootstrap skill's
 [domain, ID and granularity rules](../prd-twin-index/SKILL.md#4-architecture-domain-by-domain):
-deployment slug domains, `data`/`external` shared domains, `<domain>.<kebab-slug>`
-IDs, router modules rather than individual routes. For existing nodes preserve
+deployment and shared-package domains, `data`/`external` resource domains,
+`<domain>.<kebab-slug>` IDs, router modules rather than individual routes.
+Apply the [compact naming rules](../prd-twin-index/references/naming.md): the
+node's own declared name, cleaned deployment names, and different-kind suffixes.
+Shared-package nodes use `<package-slug>.<module-slug>` and have no `runs_in`;
+reach them through calls from deployable Entrypoints. For existing nodes preserve
 the repo's convention even if it predates those rules. Reuse its profile aliases;
 add a catalog mapping only for a newly needed kind. Never extend the core.
+
+A Component must realize a requirement OR be called directly by an Entrypoint.
+Never add helpers, utilities, repositories, DTOs, mappers, clients, formatters or
+validators as Components. Trace through that plumbing to its architectural effect;
+client wrappers map to caller → External relations. Do not expand an import graph
+into hundreds of Components. Recheck the affected owner if its Component count
+exceeds roughly tens; report necessary exceptions rather than dropping coverage.
+Apply eligibility to affected existing nodes too; leave unrelated owners intact.
 
 Internal logic, tests, refactors or dependency bumps without an architectural
 trigger normally need no graph edit. Check the supplied IDs' `realized_by` before
@@ -78,8 +91,10 @@ run the strict gate, and report a no-op with the inspected diff/IDs.
 ## 3. Edit only owning files
 
 Use textual patches. Preserve unrelated bytes, comments, key order and line
-endings. Insert new nodes by ID and new relations by `(from, kind, to)` at their
-sorted positions, using the same order as bootstrap. Create a domain only for a
+endings. For each existing list, check its order independently. Insert new nodes
+by ID and relations by `(from, kind, to)` at sorted positions when that list is
+already sorted, matching bootstrap. If an existing list is unsorted, append new
+records to that list and preserve its existing order. Create a domain only for a
 new owner. Keep relation records with their source node and avoid duplicates;
 preserve existing records rather than reserializing or sorting unrelated content.
 Remove a node only when its architectural role is gone, not merely because one path was
@@ -91,9 +106,15 @@ as a scope decision and stop before editing; do not leave dangling references.
 Edit `requirements.yaml` only for the supplied IDs and explicit PRD changes;
 preserve other requirements. For new requirements follow the bootstrap skill's
 [ID allocation rules](../prd-twin-index/SKILL.md#2-requirements); never renumber.
+Multiple PRDs for the same use case stay separate documents; allocate new ones
+the next available unique `PRD-n` IDs without renumbering existing documents.
+Keep the use-case code in titles. Prefix requirement IDs with their document
+ID only on actual collisions, not merely because the use case has several PRDs.
 Apply the bootstrap skill's [realization rules](../prd-twin-index/SKILL.md#5-realization):
 link directly realizing Entrypoint/Component/Prompt/External nodes and named or
-written Queue/DataStore nodes, never Deployable nodes.
+written Queue/DataStore nodes, never Deployable nodes. Include an Entrypoint only
+when the requirement describes that trigger/intake, not just because it reaches
+the implementing service.
 Add/remove `realized_by` links based on evidence; leave missing implementation as
 a reported gap. Do not introduce fake links to pass strict checks. Keep derived
 `realized_by`/`part_of` out of component relations. Do not clean up unrelated YAML.
@@ -115,4 +136,5 @@ publish a PR without a separate request.
 
 Deliver: base SHA and requirement IDs; architecture triggers/no-op evidence;
 changed YAML files/nodes/links; gaps/assumptions and baseline diagnostics; exact
-checks/results; unrelated-file preservation result; Mermaid and CI suggestions.
+checks/results; unrelated-file preservation result; counts per core kind and
+Component counts per affected deployable/shared package; Mermaid and CI suggestions.

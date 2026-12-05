@@ -15,6 +15,8 @@ catalog appears in the profile; unused kinds do not create nodes.
 so both use declared names ahead of file stems. F1, UC06 and M3.R1 include their
 written data stores; UC06 also covers the claimed/acknowledged queue. Deployables
 provide boundary context and do not appear in `realized_by`.
+UC06 describes enrichment rather than its trigger, so `worker.jobs` is context
+and stays outside its realization list.
 
 `skill-repo-update/feature.diff` adds a confirmation service called by the router,
 a table in the existing logical database, and updates F1's source text. The
@@ -29,6 +31,31 @@ unrelated requirement records remain unchanged.
 bootstrap state, applies both patches with `git apply`, validates the resulting
 state, compares expected bytes, checks filtered Mermaid, and generates HTML.
 It does not execute the stubs or simulate agent reasoning.
+
+`unsorted-api.yaml` is an alternative legacy API domain with intentionally
+unsorted nodes and relations. Apply `feature.diff` and `unsorted-twin.diff` to
+this baseline: new records append independently to those unsorted lists, while
+the existing order and unrelated manifests stay unchanged. The ordinary
+`twin.diff` still inserts at sorted positions when the lists are sorted.
+
+## Monorepo acceptance case
+
+`skill-monorepo/` is a synthetic TS evidence tree, also never executed. Its
+expected `.prd-twin/` covers the pilot rules without customer code or data:
+
+| Rule | Evidence and expected result |
+| --- | --- |
+| Component trimming | `services.invoice-extraction` realizes requirements through an indirect call; `web.receipt-dispatch` is a direct Entrypoint callee without a requirement. Helpers, utilities, repository, DTO, mapper, formatter, validator and model client files do not become Components. The validator is even called directly by the webhook. |
+| Shared ownership | Both deployment Entrypoints call `api.invoicing-email-intake`, which calls `services.invoice-extraction`. Shared nodes belong to their package files and have no `runs_in`. |
+| Deployment cleanup | The tracked descriptor has `${...}`, `{{...}}`, `var.`/`local.` references and declared `demo`/`preview` prefix/environment values. The semantic deployable domains/IDs are `web`/`web.web` and `jobs`/`jobs.jobs`. |
+| Several PRDs per use case | Both document titles retain UC02; document IDs are PRD-1/PRD-2. Distinct F1 requirements collide and become PRD-1.F1/PRD-2.F1. Unique F2/T1 stay verbatim. F2 describes processing, so neither Entrypoint realizes it. |
+| Concrete-kind collision | Database and bucket both declare their own name `docuseal` inside the web descriptor. Their IDs are `data.docuseal-database` and `data.docuseal-bucket`, not `data.web` or full paths. |
+
+Counts: 2 Deployable, 2 Entrypoint, 3 Component, 2 DataStore, 2 External,
+0 Queue and 0 Prompt; the PRD side has 2 Module and 4 Requirement records. Of the
+Components, one belongs to `web`, one to shared package `api`, and one to shared
+package `services`. These are expected manifest contracts, not an automated
+implementation of code discovery or proof that a model follows the instructions.
 
 ## Manual skill evaluation
 
@@ -54,3 +81,5 @@ Compare against `expected/.prd-twin/` semantically, verify unrelated files
 byte-for-byte, and run the strict gate. Also try an internal-only code change:
 all manifest files should remain byte-identical. These runs test skill behavior;
 the automated patch fixture alone does not establish model compliance.
+Repeat bootstrap with `skill-monorepo` to assess the trimming/naming cases; use
+the synthetic origin basename `skill-monorepo` and compare the table above.

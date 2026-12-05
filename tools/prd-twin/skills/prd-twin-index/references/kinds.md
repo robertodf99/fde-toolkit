@@ -13,9 +13,9 @@ within each core group. Keep these names unchanged across repositories.
 | `consumer` | Entrypoint | Message-consumer adapter module |
 | `script` | Entrypoint | Executable command/job script |
 | `entrypoint` | Entrypoint | Other externally invoked module |
-| `command_handler` | Component | CQRS command-handling service module |
-| `query_handler` | Component | CQRS query-handling service module |
-| `component` | Component | Other service module invoked by an entrypoint |
+| `command_handler` | Component | CQRS command service realizing a requirement or directly called by an Entrypoint |
+| `query_handler` | Component | CQRS query service realizing a requirement or directly called by an Entrypoint |
+| `component` | Component | Other service realizing a requirement or directly called by an Entrypoint |
 | `bucket` | DataStore | Object storage bucket |
 | `table` | DataStore | Non-queue table explicitly named in a PRD |
 | `database` | DataStore | Other logical database/storage instance |
@@ -32,6 +32,12 @@ service, event-driven workers, CQRS, scripts, serverless, or a mixture. A framew
 dependency does not establish a style. Describe the evidence that supports it.
 New concrete kinds need a reason no catalog kind fits, and must map to one of the
 seven architecture core kinds. Keep the closed core and schemas unchanged.
+
+All Component kinds obey the same trimming rule: never helpers, utilities,
+repositories, DTOs, mappers, clients, formatters or validators, even if directly
+called. Model a client integration as a relation from the architectural caller
+to the External target. Shared-package services are still subject to this rule;
+package location alone does not make a module an architecture node.
 
 A command bus maps to Queue only when evidence shows asynchronous delivery
 (for example a broker, buffer or persisted pending commands). An in-process

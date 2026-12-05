@@ -1,0 +1,18 @@
+version: 1
+domain: data
+nodes:
+- id: data.docuseal-bucket
+  kind: bucket
+  name: docuseal
+  description: Retain original invoice attachments.
+  paths:
+  - deploy/runtimes.yaml
+  - packages/services/invoice-repository.ts
+- id: data.docuseal-database
+  kind: database
+  name: docuseal
+  description: Persist extracted invoice fields.
+  paths:
+  - deploy/runtimes.yaml
+  - packages/services/invoice-repository.ts
+relations: []

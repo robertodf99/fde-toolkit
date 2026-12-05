@@ -1,0 +1,22 @@
+version: 1
+domain: jobs
+nodes:
+- id: jobs.email-poller
+  kind: script
+  name: email-poller
+  description: Poll for incoming email invoices.
+  paths:
+  - apps/jobs/email-poller.ts
+- id: jobs.jobs
+  kind: worker
+  name: jobs
+  description: Deploy the email polling worker.
+  paths:
+  - deploy/runtimes.yaml
+relations:
+- from: jobs.email-poller
+  to: api.invoicing-email-intake
+  kind: calls
+- from: jobs.email-poller
+  to: jobs.jobs
+  kind: runs_in
