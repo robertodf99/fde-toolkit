@@ -63,3 +63,6 @@ class MermaidTests(unittest.TestCase):
         self.assertNotIn('<script>', result)
         self.assertNotIn('\nclick ', result)
         self.assertIn('#34;', result)
+        mutate(self.root, 'requirements.yaml', lambda d: d['requirements'][0].update(title="Upload: 'items' \"safe\" #\x01 done"))
+        self.assertEqual(render(load_model(self.root), requirement='FR-1').split('---')[1],
+                         '\ntitle: FR-1 · Upload items safe done (document)\n')

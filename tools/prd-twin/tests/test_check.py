@@ -105,14 +105,21 @@ class CheckTests(unittest.TestCase):
         self.assertTrue(any(i.level == 'error' and 'revision requires uri' in i.msg for i in check(model)))
 
     def test_local_document_uri_is_rejected_without_echoing_the_path(self):
-        def change(data):
-            document = data['documents'][0]
-            document.pop('path')
-            document['uri'] = 'file:///fictional/prd.md'
-        mutate(self.root, 'requirements.yaml', change)
-        issues = self.issues()
-        self.assertTrue(any(i.level == 'error' and 'mount-independent reference' in i.msg for i in issues))
-        self.assertFalse(any('/fictional/prd.md' in i.msg for i in issues))
+        def document(uri):
+            mutate(self.root, 'requirements.yaml', lambda d: d.update(documents=[
+                {'id': 'PRD-1', 'title': 'Requirements', 'uri': uri}]))
+        for uri in ('file:///fictional/prd.md', r'gdrive:docs\prd.md',
+                    'local:docs/../prd.md', '~/prd.md', 'C:/fictional/prd.md',
+                    'local:/fictional/prd.md', 'gdrive:~/prd.md'):
+            with self.subTest(uri=uri):
+                document(uri)
+                issues = self.issues()
+                self.assertTrue(any(i.level == 'error' and
+                                    'record a mount-independent reference, not a local path' in i.msg
+                                    for i in issues))
+                self.assertFalse(any(uri in i.msg for i in issues))
+        document('https://example.com/prd')
+        self.assertEqual(self.issues(), [])
 
     def test_document_requirement_needs_a_module_linked_to_a_document(self):
         path = self.root / '.prd-twin/requirements.yaml'
@@ -138,12 +145,14 @@ class CheckTests(unittest.TestCase):
             requirement.pop('module')
             requirement['source'] = 'inferred'
         mutate(self.root, 'requirements.yaml', change)
-        with self.assertRaises(ManifestError):
+        with self.assertRaisesRegex(ManifestError, "'paths' is a required property"):
             load_model(self.root)
-        for paths in ([], ['missing.py'], ['../']):
+        for paths, message in (([], 'paths: [] should be non-empty'),
+                               (['missing.py'], 'Declared path does not exist: missing.py'),
+                               (['../'], 'Path must be relative to root and remain inside it: ../')):
             with self.subTest(paths=paths):
                 mutate(self.root, 'requirements.yaml', lambda d: d['requirements'][0].update(paths=paths))
-                self.assertTrue(any(i.level == 'error' for i in self.issues()))
+                self.assertTrue(any(i.level == 'error' and message in i.msg for i in self.issues()))
 
     def test_inferred_scopes_are_limited_to_architecture_and_ui(self):
         def change(data):
