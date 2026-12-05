@@ -11,7 +11,7 @@ within each core group. Keep these names unchanged across repositories.
 | `mobile_app` | Deployable | Built mobile application boundary |
 | `cli` | Deployable | Distributed executable/command-line application |
 | `library` | Deployable | Published package or SDK, including a library-only repository |
-| `contract` | Deployable | Deployed proxy/diamond plus facets, or standalone contract from repository deployment scripts; not runtime factory instances |
+| `contract` | Deployable | Deployed contract system, deployed on-chain link library, or factory-created contract type; never individual runtime instances |
 | `worker` | Deployable | Independently running background consumer/process |
 | `service` | Deployable | Other independently deployed runtime |
 | `function_handler` | Entrypoint | Serverless handler entry module |
@@ -48,6 +48,12 @@ repositories, DTOs, mappers, clients, formatters or validators, even if directly
 called. Model a client integration as a relation from the architectural caller
 to the External target. Shared-package services are still subject to this rule;
 package location alone does not make a module an architecture node.
+Apply eligibility per package before grouping. If a single deployable/package/
+directory owner exceeds the target (for example >40 Components), group its
+qualifying service modules by service directory: one Component per service
+directory, with their evidence paths and observed relations. Report original and
+grouped counts and directory membership. Do not group unrelated behavior or
+promote excluded plumbing to meet a count. Facets follow the exception below.
 A qualifying module that builds a receipt or otherwise performs its own service
 behavior and also calls an External is a Component. A pure forwarding/transport
 wrapper is a client. Use observed behavior, not a filename suffix or the presence
@@ -57,6 +63,8 @@ DataStore nodes represent logical databases, buckets or caches only. Ordinary ta
 never nodes even when a PRD names them; mention them in the database description
 when useful. A database table used as a queue is a `table_queue` mapped to Queue.
 Do not add a concrete table-to-DataStore alias to evade this granularity rule.
+Declared infrastructure with no evidenced code consumer (for example an unused
+IaC bucket) is reported as unused infrastructure, not added as a node.
 
 A command bus maps to Queue only when evidence shows asynchronous delivery
 (for example a broker, buffer or persisted pending commands). An in-process
@@ -78,9 +86,27 @@ modules are Entrypoints, not one node per UI component. A monorepo frontend is
 its own Deployable calling the API router. CLI command modules are scripts;
 a library-only repo uses a library boundary plus its exported public_api module.
 
+## Package boundaries
+
+Distinguish a published SDK/library (publication/export evidence) from private
+workspace packages. A published package has a `library` Deployable and hosted
+`public_api` Entrypoints even when its implementations live in shared code.
+A private workspace package reached transitively from one app belongs to that
+app; one reached from several apps has a shared domain and no `runs_in`.
+`private: true` or workspace location alone never establishes a library Deployable.
+Use explicit publication/export configuration or release evidence; the mere
+existence of a package manifest is insufficient.
+A Solidity link library deployed to its own address is `contract`, not `library`.
+
+## Contract boundaries
+
 For smart contracts, create one contract boundary for each system deployed by
-repo scripts (proxy/diamond with facets, or standalone contract). Do not enumerate
-runtime factory-created instances. Qualifying facets run in their contract.
+repo scripts (proxy/diamond with facets, or standalone contract), plus one per
+factory-created contract **type**, never per runtime instance. A factory itself
+is a separate deployed system when deployment evidence establishes it.
+Qualifying facets run in their contract. Large facet sets are allowed as a
+reported exception to the Component target; group facets only when they are
+variants of the same behavior, never just to reduce their count.
 Off-chain code calls in-repository facets directly; it calls a blockchain External
 only for out-of-repository contracts or raw RPC/indexing. Event listeners read
 the blockchain External. Neither the network nor every ABI method is a Deployable.

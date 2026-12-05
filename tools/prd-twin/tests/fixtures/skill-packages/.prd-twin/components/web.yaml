@@ -1,0 +1,35 @@
+version: 1
+domain: web
+nodes:
+- id: web.build-notice
+  kind: component
+  name: buildNotice
+  description: Build the item update notice.
+  paths:
+  - packages/notices/src/index.ts
+- id: web.items
+  kind: router
+  name: items
+  description: Expose item updates and notices.
+  paths:
+  - apps/web/routes/items.ts
+- id: web.web
+  kind: service
+  name: web
+  description: Deploy the item web service.
+  paths:
+  - apps/web/package.json
+  - deploy/apps.yaml
+relations:
+- from: web.build-notice
+  to: web.web
+  kind: runs_in
+- from: web.items
+  to: sdk.item-api
+  kind: calls
+- from: web.items
+  to: web.build-notice
+  kind: calls
+- from: web.items
+  to: web.web
+  kind: runs_in

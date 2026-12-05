@@ -6,7 +6,11 @@ name → its declared client/target-system name → its module/file stem. A data
 inside a service descriptor uses its own database name, not the service name.
 Do not infer a target name just by removing `_client` from a file stem.
 
-Normalize the selected name: lowercase ASCII, replace runs of non-alphanumerics
+For SDK Entrypoints prefer the public export name over its implementation class
+(an export `ItemProcessor as ItemApi` uses `item-api`). Before lowercasing,
+split CamelCase/PascalCase word boundaries, including acronym-to-word boundaries:
+`ItemProcessor` → `item-processor`, `HTTPServer` → `http-server`.
+Then lowercase ASCII, replace runs of non-alphanumerics
 with `-`, trim `-`. Keep the semantic service/job/module identity. IDs have the
 form `<domain>.<slug>`; a Deployable uses its domain slug as its node slug.
 
@@ -49,8 +53,11 @@ example both independent units share a descriptor), report it rather than guess.
 
 Determine the deployable consumers by tracing transitive usage from Entrypoints,
 including calls/imports through other packages, and aggregate that set per package.
-A package used by exactly one deployable belongs to that deployment domain, even
-if it lives under `packages/`. A package used by several is shared.
+A private package used by exactly one deployable belongs to that deployment domain,
+even under `packages/`; one used by several is shared. Apply the
+[published/private package distinction](kinds.md#package-boundaries) first:
+a published facade's public_api stays hosted by its library even if its
+implementations are shared. Do not move that public boundary into a consumer app.
 
 For a shared package, take the basename of its declared package name, removing
 the scope (`@example/services` → `services`); fall back to its package directory

@@ -1,0 +1,8 @@
+confirmed:
+- docs/01-sections.md
+- docs/02-explicit.md
+excluded:
+- path: docs/feature-guide.md
+  reason: Current-feature guide without requirement items; capability evidence only.
+- path: docs/setup.md
+  reason: Technical requirements are platform prerequisites, not a PRD.

@@ -1,0 +1,10 @@
+version: 1
+domain: services
+nodes:
+- id: services.item-processor
+  kind: component
+  name: ItemProcessor
+  description: Process an item into its next state.
+  paths:
+  - packages/services/src/index.ts
+relations: []

@@ -59,6 +59,33 @@ HTML selector labels and requirement details mark **inferred**, show scope and l
 validated evidence paths. Empty module/requirement selectors are hidden. A gap is a
 separate document-requirement classification, not an inferred capability.
 
+## Mapping granularity
+
+Document records preserve explicit IDs; without IDs, one lowest feature section
+becomes one record summarizing its bullets, must/shall sentences and acceptance
+criteria. Target tens per document and report counts/exceptions. Before marking
+gap, search existing architecture names/evidence for plausible building blocks;
+a link describes architecture, not proof of every acceptance condition. Report
+inaccessible documents separately from omitted readable sections as limitations.
+See the [requirement rules](skills/prd-twin-index/references/requirements.md).
+
+Apply Component eligibility per package. When an owner exceeds the target (for
+example >40 Components), group qualifying services by service directory and
+report membership/counts. Unused infrastructure declarations are reported, not
+nodes. Published libraries/SDKs retain their library boundary and hosted public_api
+facade; private packages belong to their one consumer or a shared domain without
+`runs_in` for several consumers. A deployed on-chain link library is a contract.
+Contract systems include proxy/facets and one boundary per factory-created type,
+never per instance; large facet sets are reported exceptions, grouped only for
+variants of the same behavior. See the [catalog](skills/prd-twin-index/references/kinds.md).
+
+Code takes precedence over prose for architecture. Report mismatches, including
+pinned versions differing from in-repo source. Use tracked sources for generated
+artifacts absent in a fresh clone, not stale comments. Guides/marketing and
+platform prerequisites are not PRDs. CamelCase names become kebab-case; SDK entry
+IDs prefer public export names. Staged checks may report unknown targets until
+later domains are written; the final strict gate must resolve them.
+
 ## Agent skills
 
 Both skills run in Claude Code and Codex:
@@ -253,8 +280,9 @@ Do not commit a private term list, evaluation repository names or outputs.
 Use **any repo you choose**: one with a PRD and one without. Make fresh disposable
 clones; never install into real HOME for an evaluation. Run `prd-twin-index` with
 an explicit document list or code-only, then `check --strict` and `view`.
-Score deployable boundaries against descriptors, Entrypoint coverage, Components
-per deployable, capability count/evidence, plumbing leakage and reported gaps.
+Score deployable/package/contract boundaries against evidence, Entrypoint coverage,
+Components per owner and grouping, requirement counts per document, capability
+count/evidence, plumbing leakage, gaps and coverage limitations.
 Repeat on a fresh clone and compare ID sets, not descriptive wording. Run
 `prd-twin-update` against a past merged PR and verify scoped edits and unchanged
 unrelated YAML. Keep the clones, `.prd-twin/` and results local; never commit them

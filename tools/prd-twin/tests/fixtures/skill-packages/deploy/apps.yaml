@@ -1,0 +1,5 @@
+services:
+  web:
+    entry: apps/web/routes/items.ts
+  jobs:
+    entry: apps/jobs/sync.ts

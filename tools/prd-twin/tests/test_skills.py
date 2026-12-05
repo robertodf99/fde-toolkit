@@ -51,7 +51,8 @@ class SkillPackagingTests(unittest.TestCase):
         profile = yaml.safe_load(template.read_text())
         schema = json.loads((MODULE / 'src/prd_twin/schemas/profile.schema.json').read_text())
         jsonschema.validate(profile, schema)
-        for directory in ('skill-repo', 'skill-monorepo', 'skill-code-only', 'skill-repo-update/expected'):
+        for directory in ('skill-repo', 'skill-monorepo', 'skill-code-only', 'skill-repo-update/expected',
+                          'skill-requirements', 'skill-packages'):
             fixture = yaml.safe_load((FIXTURES / directory / '.prd-twin/profile.yaml').read_text())
             self.assertEqual(profile['node_kinds'], fixture['node_kinds'], directory)
             self.assertEqual(profile['relation_kinds'], fixture['relation_kinds'], directory)
@@ -75,6 +76,33 @@ class SkillCliMixin:
 
 
 class SkillFixtureTests(SkillCliMixin, unittest.TestCase):
+    def test_requirement_sections_fold_bullets_but_preserve_explicit_items(self):
+        root = FIXTURES / 'skill-requirements'
+        model = load_model(root)
+        self.cli(root, 'check', '--strict')
+        documents = {d.id: d.path for d in model.documents}
+        self.assertEqual(list(documents.values()), ['docs/01-sections.md', 'docs/02-explicit.md'])
+        by_document = {document: [] for document in documents}
+        modules = {m.id: m for m in model.modules}
+        for requirement in model.requirements:
+            by_document[modules[requirement.module].document].append(requirement)
+            self.assertEqual(requirement.scope, 'architecture')
+            self.assertEqual(requirement.realized_by, ['api.items'])
+        self.assertEqual([r.title for r in by_document['PRD-1']], ['Item lifecycle', 'Activity history'])
+        self.assertEqual([r.id for r in by_document['PRD-1']], ['M-1.R1', 'M-2.R1'])
+        self.assertEqual([r.id for r in by_document['PRD-2']], ['FR-1', 'FR-2', 'AC-1'])
+        self.assertIn('duplicate', by_document['PRD-1'][0].description)
+        self.assertIn('newest', by_document['PRD-1'][1].description)
+        selection = yaml.safe_load((root / 'selection.yaml').read_text())
+        self.assertEqual(selection['confirmed'], list(documents.values()))
+        self.assertEqual({d['path'] for d in selection['excluded']},
+                         {'docs/feature-guide.md', 'docs/setup.md'})
+        for excluded in selection['excluded']:
+            self.assertTrue((root / excluded['path']).is_file())
+            self.assertTrue(excluded['reason'])
+        self.cli(root, 'view')
+        self.cli(root, 'export', '--mermaid', '--requirement', 'M-1.R1')
+
     def test_confirmed_prd_selection_is_the_document_source_of_truth(self):
         selection_path = FIXTURES / 'skill-repo-selection.yaml'
         self.assertTrue(selection_path.is_file())
@@ -212,7 +240,7 @@ class MonorepoSkillFixtureTests(SkillCliMixin, unittest.TestCase):
         return root, load_model(root)
 
     def test_bootstrap_node_paths_are_sorted_bytewise(self):
-        for fixture in ('skill-repo', 'skill-monorepo'):
+        for fixture in ('skill-repo', 'skill-monorepo', 'skill-code-only', 'skill-requirements', 'skill-packages'):
             model = load_model(FIXTURES / fixture)
             for node in model.nodes:
                 with self.subTest(fixture=fixture, node=node.id):
@@ -360,3 +388,55 @@ class MonorepoSkillFixtureTests(SkillCliMixin, unittest.TestCase):
                                     and e.kind == 'runs_in' for e in model.edges))
         self.cli(root, 'view')
         self.assertIn('inferred', self.cli(root, 'export', '--mermaid', '--requirement', 'cap.manage-items'))
+
+    def test_published_facade_and_private_package_ownership(self):
+        root = FIXTURES / 'skill-packages'
+        model = load_model(root)
+        self.cli(root, 'check', '--strict')
+        nodes = {node.id: node for node in model.nodes}
+        self.assertEqual({n.id for n in model.nodes if n.core == 'Deployable'},
+                         {'web.web', 'jobs.jobs', 'sdk.sdk'})
+        self.assertEqual(nodes['sdk.sdk'].kind, 'library')
+        self.assertEqual(nodes['sdk.item-api'].kind, 'public_api')
+        self.assertEqual(nodes['sdk.item-api'].name, 'ItemApi')
+        self.assertEqual(nodes['services.item-processor'].domain, 'services')
+        self.assertEqual(nodes['web.build-notice'].domain, 'web')
+        hosting = {(e.from_id, e.to_id) for e in model.edges if e.core == 'runs_in'}
+        self.assertIn(('sdk.item-api', 'sdk.sdk'), hosting)
+        self.assertIn(('web.build-notice', 'web.web'), hosting)
+        self.assertFalse(any(source == 'services.item-processor' for source, _ in hosting))
+        callers = {e.from_id for e in model.edges if e.core == 'calls'
+                   and e.to_id == 'services.item-processor'}
+        self.assertEqual(callers, {'sdk.item-api', 'jobs.sync'})
+        facade = (root / 'packages/sdk/src/index.ts').read_text()
+        self.assertIn('ItemProcessor as ItemApi', facade)
+        self.assertFalse((root / '.prd-twin/components/notices.yaml').exists())
+        self.assertFalse(any(n.core == 'DataStore' for n in model.nodes))
+        self.assertIn('archive-unused', (root / 'deploy/resources.yaml').read_text())
+        for package in ('notices', 'services'):
+            manifest = json.loads((root / 'packages' / package / 'package.json').read_text())
+            self.assertTrue(manifest['private'])
+        published = json.loads((root / 'packages/sdk/package.json').read_text())
+        self.assertFalse(published['private'])
+        self.assertEqual(published['publishConfig']['access'], 'public')
+        self.cli(root, 'view')
+        self.cli(root, 'export', '--mermaid')
+
+    def test_contract_system_factory_type_and_deployed_link_library_boundaries(self):
+        root = FIXTURES / 'skill-code-only'
+        model = load_model(root)
+        self.cli(root, 'check', '--strict')
+        contracts = {n.id for n in model.nodes if n.kind == 'contract'}
+        self.assertEqual(contracts, {'system.system', 'vault-factory.vault-factory',
+                                     'item-vault.item-vault', 'linked-math.linked-math'})
+        facets = {n.id for n in model.nodes if n.kind == 'facet'}
+        self.assertEqual(facets, {'system.items', 'system.transfers'})
+        self.assertTrue(all(any(e.from_id == facet and e.to_id == 'system.system' and e.core == 'runs_in'
+                                for e in model.edges) for facet in facets))
+        self.assertTrue(any(e.from_id == 'vault-factory.vault-factory' and e.to_id == 'item-vault.item-vault'
+                            and e.core == 'calls' for e in model.edges))
+        factory = (root / 'contracts/VaultFactory.sol').read_text()
+        self.assertEqual(factory.count('new ItemVault('), 2)
+        linked = next(n for n in model.nodes if n.id == 'linked-math.linked-math')
+        self.assertEqual(linked.core, 'Deployable')
+        self.assertIn('library LinkedMath', (root / 'contracts/LinkedMath.sol').read_text())

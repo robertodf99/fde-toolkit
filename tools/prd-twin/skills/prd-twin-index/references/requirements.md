@@ -5,6 +5,9 @@ requirements from every Markdown file. During discovery, inspect enough content
 to propose paths with one-line reasons. Drafts, notes, ADRs and READMEs are excluded
 by default; include them in the proposal when they actually state requirements.
 Linked technical evidence may inform the graph without becoming another PRD.
+Current-feature guides and marketing descriptions contain no requirement items and
+are capability evidence, not PRDs. A "Technical requirements" or prerequisites
+section listing tools/platforms is not a PRD either; none triggers confirmation.
 
 When candidates exist without caller-supplied paths/globs, stop after the proposal and ask for human
 confirmation. Do not extract requirements, allocate IDs or write `.prd-twin/`
@@ -28,26 +31,36 @@ within that document, without creating a new document identity.
 
 ## Common PRD structure
 
-Requirement items are explicit-ID lines, list items, headings or table rows with
-an ID column matching `[A-Z]{1,6}[-_]?\d+(\.\d+)*` (for example `FR-1`, `REQ-12`,
-`US-3`); user stories ("As a … I want … so that …"); or numbered shall/must items
-inside Requirements sections. Preserve explicit IDs verbatim. Fold acceptance
-criteria into the parent's description unless they have their own explicit ID.
-Nonfunctional requirements are records too: link only nodes they explicitly
-constrain; otherwise mark gap and report it, rather than broadly linking everything.
+A requirement record is either an explicit-ID item (line, bullet, heading or table
+row matching `[A-Z]{1,6}[-_]?\d+(\.\d+)*`, e.g. `FR-1`, `REQ-12`, `US-3`) or one
+record per feature section with no explicit IDs. Use the lowest feature heading
+holding requirement content; acceptance-criteria subheadings are part of that
+feature, not separate features. Summarize its bullets, user stories, numbered
+must/shall sentences and acceptance criteria in that record's description.
+When a section has explicit IDs, preserve those records verbatim and fold
+unlabelled supporting prose into its owning item; do not add a section record.
+An acceptance criterion with its own explicit ID remains its own record.
+Target tens of records per document; report counts per document and exceptions.
+Do not discard explicit IDs to meet the target. For example, two unlabelled
+feature sections with five bullets each yield two records, not ten.
+Nonfunctional records link only building blocks they constrain, never every node.
 
 Overview, Background, Problem, Goals, Non-goals, Out of scope, Metrics, Milestones,
 Open questions, Glossary and Appendix are not requirement sections; an explicit
 requirement ID on an item overrides that exclusion. Do not treat every explanatory
 sentence or heading as a requirement.
 
-A module is the lowest heading directly containing requirement items within a
+A module is the lowest feature heading containing requirement content within a
 requirement-bearing section, in source order. A flat list under Requirements uses
 "Functional requirements"; with no headings use one module named after the document.
 Document IDs are `PRD-n` by sorted path; module IDs are `M-n`; missing requirement
 IDs are `<module>.R<n>`. Reserve explicit IDs first and retain the collision rules
 in the skill. Two documents may share a feature code in their titles while keeping
 unique document IDs.
+
+Report an inaccessible/unreadable document separately from a readable PRD with
+sections omitted from the analysis: name the omitted sections and reason as a
+coverage limitation. Never invent missing content or treat unread content as gaps.
 
 ## Modes without documents
 
@@ -72,11 +85,17 @@ Use only these optional requirement `scope` values:
 | `architecture` | Current requirement with evidenced architectural behavior; default when `scope` is omitted | Link the directly realizing nodes using the skill's realization rules. |
 | `ui` | Pure UI appearance, wording or copy with no architectural behavior | Keep `realized_by: []`; do not invent Components for presentation text. |
 | `superseded` | Historical rule explicitly replaced by another requirement or decision | Keep `realized_by: []`; report the replacement/evidence, keeping the old stable ID. |
-| `gap` | Architectural requirement with no implementation evidence after the repository evidence pass | Keep `realized_by: []`; report the missing evidence and assumption, never a fake link. |
+| `gap` | Architectural requirement with no plausible building block after the linkage search below | Keep `realized_by: []`; report the searched evidence and missing building block, never a fake link. |
 
 A UI flow that submits a job or changes persisted state has architectural behavior;
 it is not pure `ui`. A historical date alone does not establish `superseded`.
 Use `gap` for missing evidence rather than relabeling missing architecture as UI.
+Before assigning gap, search existing Entrypoint/route/job/Component names and
+their evidence for each architecture requirement. Link plausible existing building
+blocks supported by code; exact acceptance-policy correctness is a separate
+question, not a reason to omit an evidenced architectural link. Gap is only for
+requirements with no plausible building block. Report prose/code mismatches with
+code taking precedence for the map; do not rewrite the requirement's source meaning.
 Retain requirements and their stable IDs across classifications. Update a gap to
 architecture when implementation evidence appears; do not mark a linked requirement
 as implemented just because validation succeeds. On incremental work, reclassify

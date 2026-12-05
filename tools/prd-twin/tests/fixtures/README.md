@@ -27,10 +27,26 @@ No endpoints, credentials, runtime data or real-repository outputs are needed.
   directory. The test validates default/explicit architecture, ui, superseded and gap,
   including strict CLI validation. A valid gap remains an unimplemented requirement.
 - `skill-code-only/`: no PRDs; README feature prose, a deployed proxy with two facets,
-  public SDK, web route group and network evidence. The expected graph has 8 nodes,
-  8 relations and three inferred capabilities without documents/modules. Facets are
+  a factory and its created contract type, a deployed on-chain link library, public
+  SDK, web route group and network evidence. The graph has 11 nodes, 10 relations
+  and three inferred capabilities without documents/modules. Two factory creation
+  sites produce one type boundary, not instance nodes; the link library is contract
+  kind, not library. Facets are
   hosted by the contract; SDK operations call local facets directly, and event reads
   target the network External. CRUD remains one capability rather than ABI methods.
+- `skill-requirements/`: two selected PRDs. Two unlabelled feature sections fold
+  their bullets, must/shall sentences, user story and acceptance criteria into two
+  records; the explicit-ID PRD keeps three records, including an ID-bearing acceptance
+  item. Both link existing API evidence rather than becoming gaps. Every feature
+  section is covered; document counts are 2 and 3. Current-feature and setup guides
+  are excluded from PRD discovery despite a "Technical requirements" heading.
+- `skill-packages/`: pure architecture map with a published SDK facade hosted by
+  its library, private notices owned by its one web app, and a private service shared
+  by web/SDK/jobs with no `runs_in`. `ItemApi` wins over its implementation class
+  for the public ID; `ItemProcessor` becomes `item-processor`.
+  The unused IaC bucket has no code consumer and no node; report it as unused
+  infrastructure. These are eight nodes and eight relations, not one Deployable
+  per workspace package.
 
 `test_skills.py` and the CLI tests validate these contracts, IDs, evidence, catalog
 mappings and minimal patches. They do not prove that a model follows the skills.

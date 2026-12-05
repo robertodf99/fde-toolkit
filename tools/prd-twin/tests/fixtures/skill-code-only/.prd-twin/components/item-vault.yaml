@@ -1,0 +1,11 @@
+version: 1
+domain: item-vault
+nodes:
+- id: item-vault.item-vault
+  kind: contract
+  name: ItemVault
+  description: Represent the factory-created vault type once across instances.
+  paths:
+  - contracts/ItemVault.sol
+  - contracts/VaultFactory.sol
+relations: []

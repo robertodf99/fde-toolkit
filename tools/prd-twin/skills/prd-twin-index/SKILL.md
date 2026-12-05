@@ -12,8 +12,9 @@ analyzes evidence. Read [evidence.md](references/evidence.md),
 before writing; apply [naming.md](references/naming.md) to names and collisions.
 The [manifest reference](../../README.md#manifest) defines fields. Aim for roughly
 tens of Components per deployable at most, so the overview stays readable. This is
-a granularity target, not a coverage cap: if exceeded, recheck trimming and shared
-ownership, then report the count and evidence for any necessary exceptions.
+a granularity target, not a coverage cap: apply the per-package eligibility and
+service-directory grouping in [kinds.md](references/kinds.md), then report counts,
+grouping and any necessary exceptions.
 
 ## 0. Preflight
 
@@ -40,8 +41,10 @@ For explicit document paths/globs, expand tracked files with `git ls-files --
 bytewise and use the eligible list without asking again. Report invalid paths
 and unmatched explicit globs rather than silently changing the requested list.
 
-Otherwise propose candidate PRD/spec paths with one-line reasons; exclude drafts,
-notes, ADRs and READMEs unless they state requirements. If candidates exist,
+Otherwise propose candidate PRD/spec paths with one-line reasons, applying the
+[content selection rules](references/requirements.md); guides/marketing and
+prerequisites are not PRDs. Exclude drafts, notes, ADRs and READMEs unless they
+state requirements. If candidates exist,
 **STOP and ask the human to confirm/revise the list or choose "none: code-only"**.
 Wait before extracting, allocating IDs or writing manifests. If there are zero
 candidates, proceed in **code-only** mode without stopping and report that choice.
@@ -63,11 +66,16 @@ Reserve explicit IDs before allocating new ones. Only distinct requirement/modul
 records with a real ID collision across documents receive a document-ID prefix;
 repeated mentions are not new records. Invalid/remaining ambiguous IDs are reported,
 not guessed or renumbered. Keep titles short and descriptions factual.
+Create an explicit-ID record or, without explicit IDs, one per lowest feature
+section; summarize its bullets and acceptance criteria rather than splitting them.
+Target tens per document and report each document's count and exceptions. Report
+inaccessible documents separately from omitted readable sections as limitations.
 
 Use only scopes `architecture` (default), `ui`, `superseded` and `gap` according to
 [requirements.md](references/requirements.md). Pure UI/copy is `ui`; explicitly
-replaced history is `superseded`; architecture lacking evidence becomes `gap`
-and is reported. Never fabricate links to satisfy coverage. These fields require
+replaced history is `superseded`. Before gap, search existing architecture names
+and evidence as required by the reference; assign gap only when no building block is plausible.
+Never fabricate links to satisfy coverage. These fields require
 PRD Twin 0.2.0 or a compatible schema; do not extend the CLI/schema or drop metadata.
 
 ## 2b. Capabilities from code
@@ -122,9 +130,12 @@ Never add a core kind, schema field, or relation kind to make validation pass.
 
 Use `components/data.yaml` for DataStore and Queue nodes, `external.yaml` for
 External nodes, and one `<deployable-slug>.yaml` per deployment unit for its owned
-Deployable, Entrypoint, Component and Prompt nodes. Assess consumers transitively
-from deployable Entrypoints, per package: a package reached from exactly one
-deployable belongs to that deployable; one reached from several is shared.
+Deployable, Entrypoint, Component and Prompt nodes. Apply the
+[published/private package and contract boundaries](references/kinds.md#package-boundaries)
+first: published facades keep their public_api hosted by the library, including
+when implementations are shared. Assess private-package consumers transitively
+from deployable Entrypoints: exactly one means ownership by that deployable;
+several means shared.
 For qualifying modules in such a shared package, use `components/<package-slug>.yaml`
 and IDs `<package-slug>.<module-slug>` (for example
 `services.processing`, `api.intake`). These shared nodes
@@ -148,7 +159,7 @@ Apply this granularity:
 
 | Core kind | One node per |
 | --- | --- |
-| Deployable | Independently deployed service, worker, function bundle or scheduled job |
+| Deployable | Runtime, published library/SDK or contract boundary under the [catalog rules](references/kinds.md) |
 | Entrypoint | Router/controller module, consumer adapter or executable script; never a route or function |
 | Component | Service module qualifying under the [Component rules](references/kinds.md) |
 | DataStore | Logical database or bucket; apply the [store rules](references/kinds.md) |
@@ -173,8 +184,9 @@ derived `realized_by` or `part_of` relations in component files.
 Write data, then external, then shared package/directory domains alphabetically, then
 deployment domains alphabetically; sort nodes by
 ID. Run `prd-twin check --root <repository-root>` after each file. During this
-staged pass, record forward references and empty-realization warnings until their
-owning domain is written. Fix schema/path mistakes immediately. Keep a domain
+staged pass, unknown targets/forward references are expected until later domain
+files are written; record them and empty-realization warnings, then resolve all
+at the final gate. Fix schema/path mistakes immediately. Keep a domain
 inventory and an ID ledger in the working context so a large monorepo can be
 processed in bounded sections without skipping PRDs or duplicating shared nodes.
 
@@ -191,8 +203,11 @@ their writes to the requirement. Exclude unmentioned
 read-only stores and never include Deployable nodes; deployment boundaries provide
 context through `runs_in`. Sort the resulting IDs, including multiple domains
 when necessary. Do not assign arbitrary nodes to silence a
-coverage warning. Mark missing architecture implementation `scope: gap`, keep
-`realized_by: []`, and report the missing evidence. Keep pure `ui` and `superseded`
+coverage warning. Before gap, search Entrypoint/route/job/Component names and
+evidence for each architecture requirement, applying the
+[linkage search](references/requirements.md#document-requirement-scopes).
+Set `scope: gap` only when no building block is plausible, with `realized_by: []`
+and the searched evidence reported. Keep pure `ui` and `superseded`
 requirements unlinked rather than creating architecture nodes for them. Recheck
 scope against [requirements.md](references/requirements.md) after evidence review;
 classification does not prove implementation or excuse unresolved diagnostics.
@@ -209,8 +224,11 @@ After strict success run `prd-twin view --root <repository-root>` and report the
 HTML path. Generated `.prd-twin/build/` is ignored, never committed as source.
 
 Deliver: PRDs/domains covered; assigned or disambiguated IDs and source sections;
-mode and confirmed paths (if any); document/inferred counts, scope counts and each
+mode and confirmed paths (if any); requirement counts per document with exceptions,
+document/inferred counts, scope counts and each
 gap/superseded decision with evidence;
 profile choices and any added concrete kinds; counts per core kind and Component
-counts per deployable/shared package or directory; gaps and assumptions with evidence;
+counts per deployable/shared package or directory, service-directory grouping and
+reported facet exceptions; unused infrastructure, evidence mismatches and coverage
+limitations; gaps and assumptions with evidence;
 changed YAML paths; exact validation result and HTML path. Show the diff for review.

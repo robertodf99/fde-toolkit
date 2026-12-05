@@ -46,6 +46,10 @@ the PR clearly adds a PRD/spec or the human explicitly requests it; report
 ambiguous additions as candidates for the human. Update an existing
 record's path for a rename rather than creating a new document. Follow the
 [document and scope rules](../prd-twin-index/references/requirements.md).
+Current-feature guides/marketing and prerequisites are not PRDs. For conflicting
+prose, pinned dependencies or missing generated artifacts, apply the
+[evidence precedence rules](../prd-twin-index/references/evidence.md): map in-repo
+source/tracked definitions and report mismatches, never stale comments.
 
 In code-only mode, retain `source: inferred` and stable `cap.<slug>` IDs. A new
 Entrypoint/public-interface group can add one cohesive capability following the
@@ -74,7 +78,7 @@ Inspect newly added paths even when no existing node covers them:
 | New/removed requirement-realizing service or service called directly by an Entrypoint | Qualifying Component and observed calls |
 | Package or shared code/prompt directory outside packages gains/loses deployable consumers | Report proposed ownership moves; preserve existing nodes pending approval |
 | Queue/topic or migration introducing/removing a table queue | Queue and producer/consumer relations |
-| New/removed logical database or bucket | DataStore and reads/writes |
+| New/removed logical database or bucket with a code consumer | DataStore and reads/writes; report unused declarations without adding nodes |
 | New/removed external client integration | External and caller relations |
 | New/removed prompt file or prompt consumer | Prompt and caller relations |
 | Renamed/moved evidence path | Paths and references, retaining existing node IDs |
@@ -86,8 +90,10 @@ deployment and shared-package domains, `data`/`external` resource domains,
 `<domain>.<kebab-slug>` IDs, router modules rather than individual routes.
 Apply the [compact naming rules](../prd-twin-index/references/naming.md): the
 node's own declared name, cleaned deployment names, and different-kind suffixes.
-Assess transitive deployable consumers from Entrypoints per package: exactly one
-consumer means deployment ownership; several mean shared-package ownership with
+Apply [package and contract boundaries](../prd-twin-index/references/kinds.md#package-boundaries)
+first: a published facade's public_api stays hosted by its library even when its
+implementations are shared. Assess transitive deployable consumers from Entrypoints
+per private package: one consumer means deployment ownership; several mean shared-package ownership with
 `<package-slug>.<module-slug>` IDs and no `runs_in`. For shared code/prompts outside
 a declared workspace package, assess directory consumers in the same way and
 use the containing directory's basename when shared. Reach shared nodes through
@@ -110,9 +116,11 @@ adding nodes rather than silently choosing a migration. A wholly new owner with
 no modeled siblings follows the bootstrap ownership rules.
 
 Apply [Component eligibility/exclusions and store granularity](../prd-twin-index/references/kinds.md),
-tracing excluded plumbing to its architectural effect. Recheck the affected owner
-if its Component count
-exceeds roughly tens; report necessary exceptions rather than dropping coverage.
+tracing excluded plumbing to its architectural effect. Apply eligibility per
+package and service-directory grouping to new records when an owner exceeds the
+target (for example >40 Components); report membership/counts and facet exceptions.
+Report grouping proposals for existing nodes without collapsing their established
+IDs or rewriting untouched owners as a granularity cleanup.
 Report affected existing nodes that fail eligibility as granularity findings;
 never delete them for eligibility alone. Preserve their IDs and references, and
 leave unrelated owners intact. Removal requires evidence that the architectural
@@ -149,14 +157,20 @@ Edit `requirements.yaml` only for affected capabilities, supplied requirement ID
 and explicit PRD changes;
 preserve other requirements. For new requirements follow the bootstrap skill's
 [ID allocation rules](../prd-twin-index/SKILL.md#2-document-requirements); never renumber.
+New document records follow [section/explicit-ID granularity](../prd-twin-index/references/requirements.md#common-prd-structure);
+fold unlabelled bullets and acceptance criteria into their feature/item, not new
+records. Report existing over-fine records without automatically merging their IDs.
 Multiple PRDs for the same feature stay separate documents; allocate new ones
 the next available unique `PRD-n` IDs without renumbering existing documents.
 Keep the feature code in titles. Prefix requirement IDs with their document
 ID only on actual collisions, not merely because the feature has several PRDs.
 For document-sourced requirements, reclassify affected records only, using
 `scope: architecture` (or omit it for the default), `ui`, `superseded` or `gap`. Pure UI/copy is `ui`; explicitly
-replaced history is `superseded`; architecture without evidence is `gap` and is
-reported. Keep unimplemented gaps and pure UI/superseded requirements unlinked.
+replaced history is `superseded`. Before gap, search existing architecture names
+and evidence using the [linkage rule](../prd-twin-index/references/requirements.md#document-requirement-scopes);
+assign gap only when no building block is plausible. Report inaccessible documents separately
+from omitted readable sections as limitations, never invented content.
+Keep unimplemented gaps and pure UI/superseded requirements unlinked.
 When evidence implements a gap, restore architecture scope and evidenced links.
 If the CLI/schema does not support scope, report that prerequisite rather than
 dropping tags or editing the schema. Do not silently reclassify unrelated records.
@@ -193,5 +207,6 @@ changed YAML files/nodes/links; gaps/assumptions and baseline diagnostics; exact
 checks/results; proposed ownership moves and pending approvals; unrelated-file
 preservation result; counts per core kind and
 Component counts per affected deployable/shared package or directory; document
-additions with their authorization; requirement counts by scope and individual
-gaps; Mermaid and CI suggestions.
+additions with their authorization; requirement counts per affected document and
+exceptions, scope counts and individual gaps; service grouping/facet exceptions,
+unused infrastructure, evidence mismatches and coverage limitations; Mermaid and CI suggestions.

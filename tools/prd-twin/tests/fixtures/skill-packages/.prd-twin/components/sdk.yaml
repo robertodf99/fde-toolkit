@@ -1,0 +1,22 @@
+version: 1
+domain: sdk
+nodes:
+- id: sdk.item-api
+  kind: public_api
+  name: ItemApi
+  description: Expose item processing through the published facade.
+  paths:
+  - packages/sdk/src/index.ts
+- id: sdk.sdk
+  kind: library
+  name: sdk
+  description: Publish the item API facade.
+  paths:
+  - packages/sdk/package.json
+relations:
+- from: sdk.item-api
+  to: services.item-processor
+  kind: calls
+- from: sdk.item-api
+  to: sdk.sdk
+  kind: runs_in

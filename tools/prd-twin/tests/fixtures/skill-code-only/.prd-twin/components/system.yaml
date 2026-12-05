@@ -22,6 +22,9 @@ nodes:
   - contracts/Transfers.sol
 relations:
 - from: system.items
+  to: linked-math.linked-math
+  kind: calls
+- from: system.items
   to: system.system
   kind: runs_in
 - from: system.transfers

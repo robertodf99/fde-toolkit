@@ -1,0 +1,11 @@
+version: 1
+domain: linked-math
+nodes:
+- id: linked-math.linked-math
+  kind: contract
+  name: LinkedMath
+  description: Deploy the on-chain link library at its own address.
+  paths:
+  - contracts/LinkedMath.sol
+  - scripts/deploy.ts
+relations: []
