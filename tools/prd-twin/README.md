@@ -74,9 +74,13 @@ inaccessible documents separately from omitted readable sections as limitations.
 See the [requirement rules](skills/prd-twin-index/references/requirements.md).
 
 Apply Component eligibility per package. When an owner has more than 40 eligible
-Components, group by service directory; each large flat directory stays ungrouped
-with an exception report. On update, new nodes follow existing ungrouped siblings
-and grouping is proposed in the report. Report membership/counts. Unused infrastructure declarations are reported, not
+Components, group by service directory. A directory with more than 40 eligible
+modules uses the [filename-prefix helper](skills/prd-twin-index/references/kinds.md#large-flat-directories):
+prefixes need at least 3 members, buckets over 40 split further, and unmatched
+modules stay individual. Generic leading tokens are skipped. Report groups/counts
+and leftovers. Updates join an existing matching prefix group, proposing re-split
+when it passes 40; ungrouped legacy siblings stay ungrouped pending a proposal.
+Unused infrastructure declarations are reported, not
 nodes. Published libraries/SDKs retain their library boundary and hosted public_api
 facade; private packages belong to their one consumer or a shared domain without
 `runs_in` for several consumers. A deployed on-chain link library is a contract.

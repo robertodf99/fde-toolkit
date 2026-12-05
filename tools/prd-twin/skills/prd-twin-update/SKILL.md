@@ -136,9 +136,17 @@ no modeled siblings follows the bootstrap ownership rules.
 Apply [Component eligibility/exclusions and store granularity](../prd-twin-index/references/kinds.md),
 tracing excluded plumbing to its architectural effect. Apply eligibility per
 package and service-directory grouping to new nodes when an owner has more than
-40 eligible Components, with the flat-directory exception in the catalog.
-If existing siblings are ungrouped, add the new node ungrouped too and propose
-grouping in the report; do not mix a new directory group with its ungrouped siblings.
+40 eligible Components, using the catalog's
+[filename-prefix rule](../prd-twin-index/references/kinds.md#large-flat-directories)
+when one directory alone has more than 40 eligible modules.
+For a new eligible module beside existing prefix groups, use its normalized
+filename tokens to join the matching prefix group in the same directory; otherwise
+keep it individual. The helper's `path`/`groups` mode returns the most specific
+match without changing existing groups. Add the evidenced path/relations and
+report membership/counts. If a group passes 40 members, propose re-split in the
+report; do not apply it or rename/repartition existing nodes without approval.
+If the directory has only ungrouped siblings, add the new node ungrouped too and
+propose grouping in the report; do not mix a new directory group with its ungrouped siblings.
 Report membership/counts and facet exceptions.
 Report grouping proposals for existing nodes without collapsing their established
 IDs or rewriting untouched owners as a granularity cleanup.

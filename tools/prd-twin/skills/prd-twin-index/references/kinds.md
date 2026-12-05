@@ -51,11 +51,9 @@ package location alone does not make a module an architecture node.
 Apply eligibility per package before grouping. Group when one deployable/package/
 directory owner has more than **40 eligible Components**: one Component per service
 directory, with their evidence paths and observed relations. At 40 or fewer, keep
-eligible modules separate. Apply the flat-directory exception per directory,
-even when the owner has other directories: keep a flat set of 40 or more eligible
-modules ungrouped and report it (e.g. 40 flat + 1 elsewhere); never collapse a
-directory with more than 40 eligible modules into one Component. Smaller service
-directories may still be grouped normally.
+eligible modules separate. When one directory alone holds more than 40 eligible
+modules, use filename-prefix grouping below, even when the owner has other
+directories. Smaller service directories may still be grouped normally.
 Report original/grouped counts and membership. Do not group unrelated behavior or
 promote excluded plumbing to meet a count. Facets follow the exception below;
 incremental work follows the [existing-sibling rule](../../prd-twin-update/SKILL.md#2-map-paths-and-decide-whether-architecture-changed).
@@ -63,6 +61,45 @@ A qualifying module that builds a receipt or otherwise performs its own service
 behavior and also calls an External is a Component. A pure forwarding/transport
 wrapper is a client. Use observed behavior, not a filename suffix or the presence
 of a network call alone, to distinguish the two.
+
+### Large flat directories
+
+Use the stdlib-only [grouping helper](grouping.py) with the already-eligible,
+repo-relative module paths from one directory. It groups supplied filenames;
+eligibility and factual descriptions still require code evidence.
+
+1. Remove the extension and trailing test/spec markers from the base name. Split
+   on `-`, `_`, `.`, and camelCase/acronym boundaries; lowercase the tokens.
+2. Skip consecutive generic leading tokens: `index`, `main`, `utils`, `util`,
+   `helpers`, `common`, `types`, `get`, `set`, `create`, `update`, `delete`, `list`,
+   `handle`, `use`. Start each module at its next meaningful token.
+3. Bucket by the first token. At least 3 modules form a group; a bucket with more
+   than 40 splits by the next token, recursively using prefixes of 2, 3, ... tokens.
+   Buckets below 3 or modules with no further qualifying prefix stay individual.
+4. Group name is `<directory>-<prefix-tokens-joined-by-hyphens>`, normalized by
+   [naming.md](naming.md); ID is `<domain>.<group-name>`. Paths are the sorted member
+   paths; derive the description from their behavior and retain observed relations.
+   Report every group's count/member paths and the individual leftovers.
+
+The same file list gives the same groups regardless of input order. For example,
+25 `alpha-*` and 25 mixed `beta-report-*`/`beta-sync-*` modules form alpha and beta
+groups; two gamma modules stay individual. A 45-module delta family splits again.
+
+Run with the locked toolkit Python, resolving the skill's physical source first:
+
+```sh
+uv run --project <physical-skill-directory>/../.. --locked python \
+  <physical-skill-directory>/references/grouping.py < eligible-paths.json
+```
+
+Stdin is a JSON object with `paths` (eligible path strings); optional `directory`
+supplies the name for repo-root files. Output has `groups` and `individuals`.
+Group `prefix`/`count` fields are report metadata, not manifest fields. Author only
+normal Component fields. Naming collisions/unknown directory names are reported,
+not guessed. Update can pass `path` plus existing report `groups` instead: the
+helper returns a matching group name or null and leaves every group unchanged.
+Recover prefixes from existing group names/member tokens if the report is absent;
+report ambiguity. Preserve established IDs and use the update rules below.
 
 DataStore nodes represent logical databases, buckets or caches only. Ordinary tables are
 never nodes even when a PRD names them; mention them in the database description
