@@ -89,3 +89,16 @@ class MermaidTests(unittest.TestCase):
         self.assertEqual(subprocess.run(command, capture_output=True).returncode, 2)
         self.assertEqual(subprocess.run(command + ['--mermaid', '--requirement', 'missing'], capture_output=True).returncode, 2)
         self.assertEqual(subprocess.run(command + ['--mermaid', '--requirement', 'F1', '--module', 'M1'], capture_output=True).returncode, 2)
+
+    def test_overview_export_lifts_and_aggregates_edges_and_supports_filters(self):
+        model = load_model(self.root)
+        graph = render(model, overview=True)
+        self.assertNotIn('DocumentService', graph)
+        self.assertNotIn('Invoice extraction prompt', graph)
+        self.assertEqual(graph.count(' -->|'), 10)
+        self.assertIn('n_extraction_2eworker -->|"http_call #40;1#41;"| n_extraction_2eocr', graph)
+        filtered = render(model, requirement='F1', overview=True)
+        self.assertEqual(filtered.count(' -->|'), 2)
+        result = subprocess.run([sys.executable, '-m', 'prd_twin.cli', 'export', '--root', str(self.root), '--mermaid', '--overview', '--requirement', 'F1'], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, filtered)

@@ -15,15 +15,14 @@ uv run --locked prd-twin check --root examples/invoice-extraction --strict
 uv run --locked prd-twin build --root examples/invoice-extraction
 uv run --locked prd-twin view --root examples/invoice-extraction
 uv run --locked prd-twin export --mermaid --root examples/invoice-extraction
+uv run --locked prd-twin export --mermaid --overview --root examples/invoice-extraction
 uv run --locked prd-twin export --mermaid --root examples/invoice-extraction --requirement F1
 uv run --locked prd-twin export --mermaid --root examples/invoice-extraction --module M3 --out /tmp/erp.mmd
 ```
 
-Open the printed HTML path in a browser. Filter by module or requirement, select
-a node for details, and scroll to zoom. Deployable boundaries stay visible when
-their components match a filter. Mermaid filters include the realizing nodes and
-edges between them; deployment boundaries provide context. Paste the output
-inside a fenced `mermaid` block in a GitHub PR.
+Open the printed HTML path in a browser. Choose Overview or Detail, filter by
+module or requirement, select a node for details, and scroll to zoom. Paste
+Mermaid output inside a fenced `mermaid` block in a GitHub PR.
 
 To check a different repository from any directory:
 
@@ -33,9 +32,35 @@ uv run --project /path/to/fde-toolkit/tools/prd-twin --locked prd-twin check --r
 
 Alternatively, install this directory with `python3 -m pip install .` and run
 `prd-twin` directly. PyYAML safely reads YAML; jsonschema validates the closed
-manifest vocabulary. SQLite, the CLI and tests use the Python standard library.
+manifest vocabulary. SQLite and the CLI use the Python standard library; the main test suite uses
+`unittest`.
 To remove a pip installation: `python3 -m pip uninstall prd-twin`. With uv, the
 local `.venv/` and generated `.prd-twin/build/` can simply be deleted.
+
+## View levels
+
+- **Detail** shows architecture nodes and their deployment boundaries. Matching
+  `runs_in` edges are represented by containment. The layout uses bounded cose
+  iterations for small selections and a grid above 300 visible nodes, with a
+  grid fallback if a force layout returns invalid positions.
+- **Overview** shows Deployable, Queue, DataStore and External nodes, arranged
+  in columns by core kind. Nodes hosted by a Deployable collapse into that
+  deployment; unhosted Component, Entrypoint and Prompt nodes are omitted.
+  Connections are lifted to the hosting Deployables and aggregated by directed
+  source/target pair. Labels list distinct profile relation names and the total
+  original edge count, for example `calls, reads (3)`. Self-edges after lifting
+  are omitted; Detail retains genuine self-loops such as job transitions.
+
+An unfiltered graph with more than 150 nodes opens in Overview; smaller graphs
+open in Detail. Selecting a module or requirement switches to Detail. You can
+then choose Overview for that filtered selection. Reset filters restores the
+size-based default.
+
+HTML and Mermaid use the same filter rule: an edge is included only when **both
+original endpoints are directly selected by the requirements**. Deployment
+parents added as context do not introduce extra edges. Filtering happens before
+Overview lifting and aggregation. Use `export --mermaid --overview`, optionally
+with `--requirement` or `--module`, for the same Overview projection.
 
 ## Manifest
 
@@ -113,11 +138,11 @@ Files, directories and contained symlinks are accepted; paths escaping the root
 are rejected. `runs_in` points from a component/entrypoint to its Deployable.
 The view uses the first valid deployment by ID when several are declared and
 reports a warning. A non-Deployable `runs_in` target also warns. Containment
-replaces its corresponding `runs_in` edge in both views; other `runs_in` edges
-remain visible. Mermaid IDs derive from escaped node IDs, so adding a node
+replaces its corresponding `runs_in` edge in Detail; other `runs_in` edges
+remain visible when their endpoints match the selection. Mermaid IDs derive from escaped node IDs, so adding a node
 does not renumber the existing graph. Relations are architectural: no
-endpoint-type constraint matrix or code-level rules. PRD `realized_by` and `part_of` links are derived from
-`requirements.yaml`, so do not repeat them in components files.
+endpoint-type constraint matrix or code-level rules. PRD `realized_by` and
+`part_of` links are derived from `requirements.yaml`, so do not repeat them in components files.
 
 The [fictional invoice extraction example](examples/invoice-extraction/) has
 five requirements in three modules, an API, worker, database table queue,
@@ -134,7 +159,7 @@ and `export --mermaid` run validation before generating output.
 | `check [--strict]` | Diagnostics as `<file>: error: <message>` or `warning` on stderr |
 | `build [--out PATH]` | `.prd-twin/build/twin.sqlite`, printed on stdout |
 | `view [--out PATH]` | `.prd-twin/build/twin.html`, printed on stdout |
-| `export --mermaid [--out PATH] [--requirement ID \| --module ID]` | Deterministic Mermaid on stdout, or in the chosen file |
+| `export --mermaid [--overview] [--out PATH] [--requirement ID \| --module ID]` | Deterministic Mermaid on stdout, or in the chosen file |
 
 Exit codes: **0** success (warnings allowed), **1** validation errors or warnings
 with `check --strict`, **2** usage error, missing `.prd-twin/`, or I/O failure.
@@ -175,10 +200,22 @@ uv run --python 3.9 python -m unittest discover -s tests -v
 
 Tests mutate temporary copies of the example: schema and reference errors,
 warning behavior, CLI exit codes, atomic/repeatable builds, core mapping,
-HTML data escaping and deterministic/filtered Mermaid. The small example's
-index rebuild is checked against a one-second budget. For browser verification,
+HTML data escaping, deterministic/filtered Mermaid, and a synthetic manifest
+with 1,027 nodes and 4,400 edges (27 nodes / 144 aggregated edges in Overview).
+The small example's index rebuild is checked against a one-second budget. For browser verification,
 open the example HTML, filter F1, select a node and inspect its evidence and
-requirements. `make clean` removes generated example outputs.
+requirements. For repeatable headless checks with an installed Chrome browser:
+
+```sh
+uv run --with playwright python tests/browser_smoke.py
+# Optionally save example and synthetic Overview screenshots:
+uv run --with playwright python tests/browser_smoke.py --screenshots /tmp/prd-twin-screenshots
+```
+
+This optional check compares the browser and Mermaid projection rules, exercises
+levels and filters, and checks finite positions and non-overlapping Overview
+nodes. Playwright is a transient test dependency; no browser is installed by the
+script. `make clean` removes generated example outputs.
 
 [The module CI workflow](../../.github/workflows/prd-twin.yml) runs tests and
 example check/export/view smoke checks on Python 3.9 and 3.14. For a repository

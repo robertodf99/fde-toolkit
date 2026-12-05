@@ -16,6 +16,7 @@ header p { margin: 0; font-size: 13px; color: #c1ccdc; }
 label { display: grid; gap: 5px; font-size: 11px; font-weight: 650; letter-spacing: .5px; text-transform: uppercase; color: #53647b; }
 select, button { font: inherit; font-size: 13px; color: #17283e; background: #fff; border: 1px solid #cbd5e1; border-radius: 7px; padding: 9px 12px; min-height: 38px; }
 select { min-width: 220px; max-width: 350px; }
+#level { min-width: 130px; }
 button { cursor: pointer; }
 button:hover { background: #eff4fc; }
 button:focus-visible, select:focus-visible { outline: 3px solid #60a5fa; outline-offset: 2px; }
@@ -44,6 +45,7 @@ footer { padding: 10px 30px; font-size: 11px; color: #63748b; }
 <body>
 <header><div><h1>PRD Twin</h1><p id="profile">Architecture explorer</p></div><span class="badge">Requirements → architecture</span></header>
 <div class="toolbar">
+<label>Level<select id="level" aria-label="Level"><option value="overview">Overview</option><option value="detail">Detail</option></select></label>
 <label>Module<select id="module" aria-label="Module"><option value="">All modules</option></select></label>
 <label>Requirement<select id="requirement" aria-label="Requirement"><option value="">All requirements</option></select></label>
 <button id="reset" type="button">Reset filters</button><button id="fit" type="button">Fit graph</button>
@@ -60,6 +62,8 @@ footer { padding: 10px 30px; font-size: 11px; color: #63748b; }
 'use strict';
 const twin = JSON.parse(document.getElementById('twin-data').textContent);
 const byId = new Map(twin.nodes.map(node => [node.id, node]));
+const levelFilter = document.getElementById('level');
+levelFilter.value = twin.defaultLevel;
 const moduleFilter = document.getElementById('module');
 const requirementFilter = document.getElementById('requirement');
 const status = document.getElementById('status');
@@ -81,6 +85,47 @@ for (const [core, style] of Object.entries(twin.styles)) {
   const key = document.createElement('span'); key.className = 'key';
   const swatch = document.createElement('span'); swatch.className = 'swatch'; swatch.style.backgroundColor = style.colour;
   key.append(swatch, document.createTextNode(core)); document.getElementById('legend').appendChild(key);
+}
+// Keep these projection rules aligned with graph.project; the browser smoke checks parity.
+function projectGraph(selected, overview) {
+  const edges = twin.edges.filter(edge => selected.has(edge.source) && selected.has(edge.target));
+  if (!overview) {
+    const visible = new Set(selected);
+    for (const id of selected) { const node = byId.get(id); if (node.parent) visible.add(node.parent); }
+    return {nodes: twin.nodes.filter(node => visible.has(node.id)), edges};
+  }
+  const coreKinds = new Set(['Deployable', 'Queue', 'DataStore', 'External']);
+  const lift = id => byId.get(id).parent || id;
+  const visible = new Set(Array.from(selected, lift).filter(id => coreKinds.has(byId.get(id).core)));
+  const groups = new Map();
+  for (const edge of edges) {
+    const source = lift(edge.source), target = lift(edge.target);
+    if (source === target || !visible.has(source) || !visible.has(target)) continue;
+    const key = JSON.stringify([source, target]);
+    if (!groups.has(key)) groups.set(key, {source, target, kinds: new Set(), count: 0});
+    const group = groups.get(key); group.kinds.add(edge.kind); group.count++;
+  }
+  const aggregates = Array.from(groups.keys()).sort().map(key => {
+    const group = groups.get(key), kinds = Array.from(group.kinds).sort();
+    return {source: group.source, target: group.target, kinds, count: group.count,
+      kind: kinds.join(', ') + ' (' + group.count + ')'};
+  });
+  return {nodes: twin.nodes.filter(node => visible.has(node.id)).map(node => {
+    const copy = {...node}; delete copy.parent; return copy;
+  }), edges: aggregates};
+}
+function overviewPositions(nodes) {
+  const positions = {}, rows = Math.max(4, Math.ceil(Math.sqrt(nodes.length)));
+  let column = 0;
+  for (const core of ['Deployable', 'Queue', 'DataStore', 'External']) {
+    const group = nodes.filter(node => node.core === core).sort((a, b) => a.id < b.id ? -1 : 1);
+    group.forEach((node, i) => { positions[node.id] = {x: (column + Math.floor(i / rows)) * 230, y: (i % rows) * 110}; });
+    column += Math.ceil(group.length / rows);
+  }
+  return positions;
+}
+function defaultLevel() {
+  return moduleFilter.value || requirementFilter.value ? 'detail' : twin.defaultLevel;
 }
 function details(node) {
   document.getElementById('detail-name').textContent = node.name;
@@ -109,19 +154,25 @@ if (typeof cytoscape === 'undefined') {
     {selector: 'edge:loop', style: {'control-point-step-size': 100}},
     {selector: ':selected', style: {'border-color': '#2563eb', 'border-width': 3}}
   ];
-  cy = cytoscape({container: document.getElementById('graph'), elements: [], style: styles, minZoom: .15, maxZoom: 3, wheelSensitivity: .2});
+  cy = cytoscape({container: document.getElementById('graph'), elements: [], style: styles, minZoom: .01, maxZoom: 3, wheelSensitivity: .2});
   cy.on('tap', 'node', event => details(byId.get(event.target.id())));
   function updateGraph() {
     const requirements = twin.requirements.filter(r => requirementFilter.value ? r.id === requirementFilter.value : (!moduleFilter.value || r.module === moduleFilter.value));
     const filtered = Boolean(requirementFilter.value || moduleFilter.value);
     const selected = new Set(filtered ? requirements.flatMap(r => r.nodes) : twin.nodes.map(n => n.id));
-    // Keep deployment boundaries as context when a realizing component is selected.
-    for (const id of Array.from(selected)) { const node = byId.get(id); if (node.parent) selected.add(node.parent); }
-    const nodes = twin.nodes.filter(n => selected.has(n.id));
-    const edges = twin.edges.filter(e => selected.has(e.source) && selected.has(e.target));
-    cy.elements().remove();
-    cy.add([...nodes.map(data => ({data})), ...edges.map((data, i) => ({data: {...data, id: '__edge' + i}}))]);
-    cy.layout({name: 'cose', animate: false, randomize: false, nodeRepulsion: 120000, idealEdgeLength: 140, componentSpacing: 110, padding: 40}).run();
+    const {nodes, edges} = projectGraph(selected, levelFilter.value === 'overview');
+    cy.batch(() => {
+      cy.elements().remove();
+      cy.add([...nodes.map(data => ({data})), ...edges.map((data, i) => ({data: {...data, id: '__edge' + i}}))]);
+    });
+    const grid = {name: 'grid', avoidOverlap: true, padding: 40};
+    const layout = levelFilter.value === 'overview' ? {name: 'preset', positions: overviewPositions(nodes), padding: 40}
+      : nodes.length > 300 ? grid : {name: 'cose', animate: false, numIter: 250,
+      randomize: false, nodeRepulsion: 120000, idealEdgeLength: 140, componentSpacing: 110, padding: 40};
+    cy.layout(layout).run();
+    if (!cy.nodes().every(node => Number.isFinite(node.position('x')) && Number.isFinite(node.position('y')))) {
+      cy.layout(grid).run();
+    }
     status.textContent = nodes.length + ' components · ' + edges.length + ' connections';
     document.getElementById('detail-name').textContent = 'Explore the architecture';
     document.getElementById('detail-kind').textContent = '';
@@ -129,9 +180,10 @@ if (typeof cytoscape === 'undefined') {
     document.getElementById('detail-description').textContent = nodes.length ? 'Select a node to see its purpose, evidence paths and the requirements it realizes.' : 'No realizing components are declared for this selection.';
     document.getElementById('detail-extra').hidden = true;
   }
-  moduleFilter.addEventListener('change', () => { requirementsOptions(); updateGraph(); });
-  requirementFilter.addEventListener('change', updateGraph);
-  document.getElementById('reset').addEventListener('click', () => { moduleFilter.value = ''; requirementsOptions(); updateGraph(); });
+  levelFilter.addEventListener('change', updateGraph);
+  moduleFilter.addEventListener('change', () => { requirementsOptions(); levelFilter.value = defaultLevel(); updateGraph(); });
+  requirementFilter.addEventListener('change', () => { levelFilter.value = defaultLevel(); updateGraph(); });
+  document.getElementById('reset').addEventListener('click', () => { moduleFilter.value = ''; requirementsOptions(); levelFilter.value = defaultLevel(); updateGraph(); });
   document.getElementById('fit').addEventListener('click', () => cy.fit(undefined, 40));
   updateGraph();
 }

@@ -58,6 +58,15 @@ class ViewTests(unittest.TestCase):
         self.assertTrue(external[0]['integrity'].startswith('sha384-'))
         self.assertEqual(external[0]['crossorigin'], 'anonymous')
 
+    def test_unfiltered_default_changes_only_above_150_nodes(self):
+        from dataclasses import replace
+        model = load_model(self.root)
+        for count, expected in [(150, 'detail'), (151, 'overview')]:
+            model.nodes = model.nodes[:16] + [replace(model.nodes[0], id=f'extra.{i}') for i in range(count - 16)]
+            parser = PayloadParser()
+            parser.feed(render(model))
+            self.assertEqual(json.loads(parser.payload)['defaultLevel'], expected)
+
     def test_containment_replaces_runs_in_edges_but_other_runs_in_remain(self):
         def change(data):
             data['relations'].append({'from': 'api.documents-router', 'to': 'extraction.worker', 'kind': 'runs_in'})
