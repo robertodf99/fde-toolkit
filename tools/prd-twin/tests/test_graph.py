@@ -1,5 +1,6 @@
 from pathlib import Path
 import tempfile
+import json
 import unittest
 
 from helpers import copy_example, large_example
@@ -50,6 +51,24 @@ class ProjectionTests(unittest.TestCase):
         self.assertEqual({n['id'] for n in filtered_overview['nodes']}, {'api.app', 'ingestion.jobs', 'ingestion.blobs'})
         self.assertEqual(len(filtered_overview['edges']), 2)
         self.assertEqual(project(data, set(), overview=True), {'nodes': [], 'edges': []})
+
+    def test_hosted_queue_remains_a_queue_and_consumers_do_not_target_its_host(self):
+        self.model.edges.append(Edge('ingestion.jobs', 'api.app', 'runs_in', 'runs_in', 'test'))
+        overview = project(graph_data(self.model), overview=True)
+        self.assertIn('ingestion.jobs', {node['id'] for node in overview['nodes']})
+        consumes = [(edge['source'], edge['target']) for edge in overview['edges'] if 'consumes' in edge['kinds']]
+        self.assertEqual(consumes, [('extraction.worker', 'ingestion.jobs')])
+
+    def test_projection_contract_fixture_has_the_expected_detail_and_overview(self):
+        fixture = json.loads((Path(__file__).parent / 'fixtures/projection.json').read_text())
+        for level in ['detail', 'overview']:
+            with self.subTest(level=level):
+                result = project(fixture['data'], fixture['selected'], overview=level == 'overview')
+                summary = {'nodes': sorted(node['id'] for node in result['nodes']),
+                           'edges': sorted([edge['source'], edge['target'], edge['kind']] for edge in result['edges'])}
+                self.assertEqual(summary, fixture['expected'][level])
+                if level == 'overview':
+                    self.assertTrue(all('parent' not in node for node in result['nodes']))
 
     def test_large_manifest_reduces_1027_nodes_and_4400_edges_to_a_small_overview(self):
         with tempfile.TemporaryDirectory() as temp:

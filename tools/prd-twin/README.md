@@ -44,11 +44,13 @@ local `.venv/` and generated `.prd-twin/build/` can simply be deleted.
   iterations for small selections and a grid above 300 visible nodes, with a
   grid fallback if a force layout returns invalid positions.
 - **Overview** shows Deployable, Queue, DataStore and External nodes, arranged
-  in columns by core kind. Nodes hosted by a Deployable collapse into that
-  deployment; unhosted Component, Entrypoint and Prompt nodes are omitted.
-  Connections are lifted to the hosting Deployables and aggregated by directed
-  source/target pair. Labels list distinct profile relation names and the total
-  original edge count, for example `calls, reads (3)`. Self-edges after lifting
+  in columns by core kind with curved connections. Queue, DataStore and External
+  nodes remain visible even when hosted by a Deployable. Hosted Component,
+  Entrypoint and Prompt nodes collapse into their deployment; unhosted nodes of
+  those kinds are omitted.
+  Endpoints of collapsed nodes are lifted to their Deployables; connections
+  are aggregated by directed source/target pair. Labels list distinct profile
+  relation names and the total original edge count, for example `calls, reads (3)`. Self-edges after lifting
   are omitted; Detail retains genuine self-loops such as job transitions.
 
 An unfiltered graph with more than 150 nodes opens in Overview; smaller graphs
@@ -212,7 +214,12 @@ uv run --with playwright python tests/browser_smoke.py
 uv run --with playwright python tests/browser_smoke.py --screenshots /tmp/prd-twin-screenshots
 ```
 
-This optional check compares the browser and Mermaid projection rules, exercises
+Run `browser_smoke.py` as a **required manual check whenever `projectGraph`
+changes**. It remains optional for CI and requires an installed browser. The
+CI-safe unit suite and this browser check use the same hand-checked
+[projection fixture](tests/fixtures/projection.json).
+
+The browser check compares the browser and Mermaid projection rules, exercises
 levels and filters, and checks finite positions and non-overlapping Overview
 nodes. Playwright is a transient test dependency; no browser is installed by the
 script. `make clean` removes generated example outputs.

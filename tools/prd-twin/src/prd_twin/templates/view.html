@@ -95,7 +95,10 @@ function projectGraph(selected, overview) {
     return {nodes: twin.nodes.filter(node => visible.has(node.id)), edges};
   }
   const coreKinds = new Set(['Deployable', 'Queue', 'DataStore', 'External']);
-  const lift = id => byId.get(id).parent || id;
+  const lift = id => {
+    const node = byId.get(id);
+    return coreKinds.has(node.core) ? id : node.parent || id;
+  };
   const visible = new Set(Array.from(selected, lift).filter(id => coreKinds.has(byId.get(id).core)));
   const groups = new Map();
   for (const edge of edges) {
@@ -151,6 +154,7 @@ if (typeof cytoscape === 'undefined') {
     ...Object.entries(twin.styles).map(([core, style]) => ({selector: 'node[core = "' + core + '"]', style: {'background-color': style.colour, 'shape': style.shape}})),
     {selector: ':parent', style: {'background-opacity': .18, 'border-style': 'dashed', 'text-valign': 'top', 'text-margin-y': -9, 'font-weight': 'bold', 'padding': 30}},
     {selector: 'edge', style: {'label': 'data(kind)', 'width': 1.4, 'line-color': '#8d9eb4', 'target-arrow-color': '#8d9eb4', 'target-arrow-shape': 'triangle', 'curve-style': 'bezier', 'font-size': 9, 'color': '#53647b', 'text-background-color': '#f5f7fb', 'text-background-opacity': .9, 'text-background-padding': 3, 'text-rotation': 'autorotate'}},
+    {selector: 'edge.overview', style: {'curve-style': 'unbundled-bezier', 'control-point-distances': -120, 'control-point-weights': .5}},
     {selector: 'edge:loop', style: {'control-point-step-size': 100}},
     {selector: ':selected', style: {'border-color': '#2563eb', 'border-width': 3}}
   ];
@@ -163,7 +167,7 @@ if (typeof cytoscape === 'undefined') {
     const {nodes, edges} = projectGraph(selected, levelFilter.value === 'overview');
     cy.batch(() => {
       cy.elements().remove();
-      cy.add([...nodes.map(data => ({data})), ...edges.map((data, i) => ({data: {...data, id: '__edge' + i}}))]);
+      cy.add([...nodes.map(data => ({data})), ...edges.map((data, i) => ({data: {...data, id: '__edge' + i}, classes: levelFilter.value === 'overview' ? 'overview' : ''}))]);
     });
     const grid = {name: 'grid', avoidOverlap: true, padding: 40};
     const layout = levelFilter.value === 'overview' ? {name: 'preset', positions: overviewPositions(nodes), padding: 40}
@@ -173,11 +177,12 @@ if (typeof cytoscape === 'undefined') {
     if (!cy.nodes().every(node => Number.isFinite(node.position('x')) && Number.isFinite(node.position('y')))) {
       cy.layout(grid).run();
     }
-    status.textContent = nodes.length + ' components · ' + edges.length + ' connections';
+    const nodeLabel = levelFilter.value === 'overview' ? 'nodes' : 'components';
+    status.textContent = nodes.length + ' ' + nodeLabel + ' · ' + edges.length + ' connections';
     document.getElementById('detail-name').textContent = 'Explore the architecture';
     document.getElementById('detail-kind').textContent = '';
     document.getElementById('detail-id').textContent = '';
-    document.getElementById('detail-description').textContent = nodes.length ? 'Select a node to see its purpose, evidence paths and the requirements it realizes.' : 'No realizing components are declared for this selection.';
+    document.getElementById('detail-description').textContent = nodes.length ? 'Select a node to see its purpose, evidence paths and the requirements it realizes.' : levelFilter.value === 'overview' ? 'No infrastructure nodes are visible for this selection.' : 'No realizing components are declared for this selection.';
     document.getElementById('detail-extra').hidden = true;
   }
   levelFilter.addEventListener('change', updateGraph);

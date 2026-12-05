@@ -1,6 +1,7 @@
 """Optional real-browser regression: uv run --with playwright python tests/browser_smoke.py."""
 
 import argparse
+import json
 from pathlib import Path
 import tempfile
 import time
@@ -9,7 +10,7 @@ from playwright.sync_api import sync_playwright
 
 from helpers import copy_example, large_example
 from prd_twin.graph import graph_data, project, select_nodes
-from prd_twin.model import load_model, Edge
+from prd_twin.model import load_model, Edge, Requirement
 from prd_twin.view import render
 
 
@@ -41,6 +42,12 @@ def main():
                   && box.x1 < cy.width() && box.y1 < cy.height();
             }"""), 'Graph is outside the viewport or has invalid rendered bounds'
             if overview:
+                assert page.locator('#status').inner_text().startswith(str(len(expected['nodes'])) + ' nodes · ')
+                assert page.evaluate("""cy.edges().every(edge => {
+                    const source = edge.source().position(), target = edge.target().position(), middle = edge.midpoint();
+                    return Math.abs((target.x - source.x) * (middle.y - source.y)
+                      - (target.y - source.y) * (middle.x - source.x)) > 1;
+                })"""), 'Overview edges are straight through the column rows'
                 boxes = page.evaluate("cy.nodes().map(n => n.renderedBoundingBox({includeLabels: false}))")
                 assert not any(a['x1'] < b['x2'] and b['x1'] < a['x2'] and a['y1'] < b['y2'] and b['y1'] < a['y2']
                                for i, a in enumerate(boxes) for b in boxes[i + 1:]), 'Overview nodes overlap'
@@ -85,6 +92,25 @@ def main():
         page.goto(html.as_uri())
         page.get_by_label('Requirement', exact=True).select_option('F1')
         parity(model, requirement='F1')
+        model.requirements.append(Requirement('EMPTY', 'M1', 'No realization yet', '', [], 'test'))
+        html.write_text(render(model))
+        page.goto(html.as_uri())
+        page.get_by_label('Requirement', exact=True).select_option('EMPTY')
+        page.get_by_label('Level', exact=True).select_option('overview')
+        assert page.locator('#status').inner_text() == '0 nodes · 0 connections'
+        assert page.locator('#detail-description').inner_text() == 'No infrastructure nodes are visible for this selection.'
+        # Same hand-checked fixture as the CI-safe Python contract test.
+        fixture = json.loads((Path(__file__).parent / 'fixtures/projection.json').read_text())
+        for level in ['detail', 'overview']:
+            actual = page.evaluate("""({fixture, level}) => {
+                twin.nodes = fixture.data.nodes; twin.edges = fixture.data.edges;
+                byId.clear(); twin.nodes.forEach(node => byId.set(node.id, node));
+                const result = projectGraph(new Set(fixture.selected), level === 'overview');
+                return {nodes: result.nodes.map(node => node.id).sort(),
+                    edges: result.edges.map(edge => [edge.source, edge.target, edge.kind]).sort()};
+            }""", {'fixture': fixture, 'level': level})
+            assert actual == fixture['expected'][level], level
+        print('Shared projection contract fixture passed in JavaScript.')
         assert not errors, errors
         browser.close()
 

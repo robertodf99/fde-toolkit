@@ -54,7 +54,8 @@ def project(data, selected=None, overview=False):
         return {'nodes': [node for node in data['nodes'] if node['id'] in visible], 'edges': edges}
 
     def lift(id):
-        return nodes[id].get('parent', id)
+        node = nodes[id]
+        return id if node['core'] in OVERVIEW_KINDS else node.get('parent', id)
 
     visible = {lift(id) for id in selected if nodes[lift(id)]['core'] in OVERVIEW_KINDS}
     groups = {}
