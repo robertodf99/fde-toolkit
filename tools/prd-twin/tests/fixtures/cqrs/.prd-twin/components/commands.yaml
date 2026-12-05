@@ -1,9 +1,0 @@
-version: 1
-domain: commands
-nodes:
-  - {id: commands.api, kind: command_api, name: Command API, description: Accepts commands.}
-  - {id: commands.bus, kind: command_bus, name: CommandBus, description: Routes commands to handlers.}
-  - {id: commands.handler, kind: command_handler, name: CommandHandler, description: Handles submitted commands.}
-relations:
-  - {from: commands.api, to: commands.bus, kind: dispatches}
-  - {from: commands.handler, to: commands.bus, kind: handles}

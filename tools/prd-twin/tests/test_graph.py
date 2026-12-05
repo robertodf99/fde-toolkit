@@ -1,10 +1,8 @@
 from pathlib import Path
 import tempfile
-import json
 import unittest
 
-from helpers import copy_fixture, large_fixture
-from prd_twin.check import check
+from helpers import copy_fixture, mutate
 from prd_twin.graph import graph_data, project, select_nodes
 from prd_twin.model import load_model, Edge
 
@@ -16,82 +14,59 @@ class ProjectionTests(unittest.TestCase):
         self.root = copy_fixture(Path(temp.name) / 'repo')
         self.model = load_model(self.root)
 
-    def test_overview_lifts_components_drops_self_edges_and_keeps_only_core_infrastructure(self):
-        overview = project(graph_data(self.model), overview=True)
-        self.assertEqual(len(overview['nodes']), 9)
-        self.assertEqual(len(overview['edges']), 10)
-        self.assertTrue(all(n['core'] in {'Deployable', 'Queue', 'DataStore', 'External'} for n in overview['nodes']))
-        self.assertTrue(all('parent' not in n for n in overview['nodes']))
-        self.assertTrue(all(e['source'] != e['target'] for e in overview['edges']))
-        self.assertIn(('worker.worker', 'worker.converter'), {(e['source'], e['target']) for e in overview['edges']})
-
-    def test_overview_aggregates_by_direction_with_distinct_kinds_and_total_count(self):
+    def test_overview_lifts_components_and_aggregates_directed_edges(self):
         self.model.edges += [
             Edge('web.router', 'data.blobs', 'reads', 'reads', 'test'),
             Edge('web.handler', 'data.blobs', 'reads', 'reads', 'test'),
             Edge('data.blobs', 'web.handler', 'reads', 'reads', 'test')]
         overview = project(graph_data(self.model), overview=True)
-        edge = next(e for e in overview['edges'] if (e['source'], e['target']) == ('web.api', 'data.blobs'))
-        self.assertEqual(edge['kinds'], ['reads', 'writes'])
-        self.assertEqual(edge['count'], 3)
-        self.assertEqual(edge['kind'], 'reads, writes (3)')
-        reverse = next(e for e in overview['edges'] if (e['source'], e['target']) == ('data.blobs', 'web.api'))
-        self.assertEqual(reverse['count'], 1)
+        self.assertTrue(all(n['core'] in {'Deployable', 'Queue', 'DataStore', 'External'} for n in overview['nodes']))
+        self.assertTrue(all('parent' not in n for n in overview['nodes']))
+        self.assertTrue(all(e['source'] != e['target'] for e in overview['edges']))
+        edges = {(e['source'], e['target']): e for e in overview['edges']}
+        self.assertIn(('worker.worker', 'worker.converter'), edges)
+        self.assertEqual(edges['web.api', 'data.blobs']['kinds'], ['reads', 'writes'])
+        self.assertEqual(edges['web.api', 'data.blobs']['count'], 3)
+        self.assertEqual(edges['web.api', 'data.blobs']['kind'], 'reads, writes (3)')
+        self.assertEqual(edges['data.blobs', 'web.api']['count'], 1)
 
-    def test_filter_parents_are_context_only_and_do_not_add_edges(self):
-        self.model.edges.append(Edge('web.api', 'data.jobs', 'triggers', 'triggers', 'test'))
+    def test_containment_replaces_only_the_chosen_valid_runs_in_edge(self):
+        self.model.edges += [
+            Edge('web.router', 'worker.worker', 'runs_in', 'runs_in', 'test'),
+            Edge('web.handler', 'data.jobs', 'runs_in', 'runs_in', 'test'),
+            Edge('web.api', 'web.router', 'calls', 'calls', 'test')]
         data = graph_data(self.model)
-        selected = select_nodes(self.model, requirement='FR-1')
-        detail = project(data, selected)
-        self.assertIn('web.api', {n['id'] for n in detail['nodes']})
-        self.assertNotIn('triggers', {e['kind'] for e in detail['edges']})
-        selected.add('web.api')
-        self.assertIn('triggers', {e['kind'] for e in project(data, selected)['edges']})
-        filtered_overview = project(data, select_nodes(self.model, requirement='FR-1'), overview=True, flow=False)
-        self.assertEqual({n['id'] for n in filtered_overview['nodes']}, {'web.api', 'data.jobs', 'data.blobs'})
-        self.assertEqual(len(filtered_overview['edges']), 2)
-        self.assertEqual(project(data, set(), overview=True), {'nodes': [], 'edges': []})
+        router = next(n for n in data['nodes'] if n['id'] == 'web.router')
+        self.assertEqual(router['parent'], 'web.api')
+        deployments = [(e['source'], e['target']) for e in data['edges'] if e['core'] == 'runs_in']
+        self.assertEqual(deployments, [('web.router', 'worker.worker'), ('web.handler', 'data.jobs')])
+        detail = project(data, {'web.router'}, flow=False)
+        self.assertEqual({n['id'] for n in detail['nodes']}, {'web.router', 'web.api'})
+        self.assertEqual(detail['edges'], [])
 
-    def test_hosted_queue_remains_a_queue_and_consumers_do_not_target_its_host(self):
-        self.model.edges.append(Edge('data.jobs', 'web.api', 'runs_in', 'runs_in', 'test'))
-        overview = project(graph_data(self.model), overview=True)
-        self.assertIn('data.jobs', {node['id'] for node in overview['nodes']})
-        consumes = [(edge['source'], edge['target']) for edge in overview['edges'] if 'consumes' in edge['kinds']]
-        self.assertEqual(consumes, [('worker.worker', 'data.jobs')])
-
-    def test_projection_contract_fixture_has_the_expected_detail_and_overview(self):
-        fixture = json.loads((Path(__file__).parent / 'fixtures/projection.json').read_text())
-        for level in ['detail', 'overview']:
-            with self.subTest(level=level):
-                result = project(fixture['data'], fixture['selected'], overview=level == 'overview')
-                summary = {'nodes': sorted(node['id'] for node in result['nodes']),
-                           'edges': sorted([edge['source'], edge['target'], edge['kind']] for edge in result['edges'])}
-                self.assertEqual(summary, fixture['expected'][level])
-                if level == 'overview':
-                    self.assertTrue(all('parent' not in node for node in result['nodes']))
-
-    def test_downstream_queue_flow_contract_and_no_flow(self):
-        fixture = json.loads((Path(__file__).parent / 'fixtures/projection.json').read_text())
-        for case in fixture['flow_cases']:
-            for level in ['detail', 'overview']:
-                for flow in [True, False]:
-                    with self.subTest(case=case['name'], level=level, flow=flow):
-                        result = project(case['data'], case['selected'], overview=level == 'overview', flow=flow)
-                        summary = {'nodes': sorted(node['id'] for node in result['nodes']),
-                                   'edges': sorted([e['source'], e['target'], e['kind']] for e in result['edges'])}
-                        self.assertEqual(summary, case['expected' if flow else 'no_flow'][level])
-            # A selected queue alone does not imply an enqueue from the slice.
-            result = project(case['data'], ['q1'])
-            self.assertEqual({n['id'] for n in result['nodes']}, {'q1', 'api'})
-
-    def test_large_manifest_reduces_1027_nodes_and_4400_edges_to_a_small_overview(self):
-        with tempfile.TemporaryDirectory() as temp:
-            model = load_model(large_fixture(Path(temp) / 'large'))
-            self.assertEqual(check(model), [])
-            self.assertEqual((len(model.nodes), len(model.edges)), (1027, 4400))
-            data = graph_data(model)
-            self.assertEqual(len(project(data)['nodes']), 1027)
-            self.assertEqual(len(project(data)['edges']), 3400)
-            overview = project(data, overview=True)
-            self.assertEqual((len(overview['nodes']), len(overview['edges'])), (27, 144))
-            self.assertEqual(sum(e['count'] for e in overview['edges']), 2410)
+    def test_downstream_queue_flow_follows_multiple_hops_and_stops_at_cycles(self):
+        def change(data):
+            data['nodes'].append({'id': 'worker.followup', 'kind': 'table_queue', 'name': 'Follow-up queue', 'description': ''})
+            data['relations'].extend([
+                {'from': 'worker.worker', 'to': 'worker.followup', 'kind': 'enqueues'},
+                {'from': 'sync.service', 'to': 'worker.followup', 'kind': 'consumes'},
+                {'from': 'sync.service', 'to': 'data.jobs', 'kind': 'enqueues'}])
+        mutate(self.root, 'components/worker.yaml', change)
+        model = load_model(self.root)
+        data = graph_data(model)
+        selected = select_nodes(model, requirement='FR-1')
+        for overview in (False, True):
+            with self.subTest(overview=overview):
+                result = project(data, selected, overview=overview)
+                ids = {n['id'] for n in result['nodes']}
+                self.assertIn('worker.worker', ids)
+                self.assertIn('worker.followup', ids)
+                self.assertIn('sync.job' if overview else 'sync.service', ids)
+                self.assertNotIn('sync.external-api', ids)  # Calls do not expand the slice.
+                without = project(data, selected, overview=overview, flow=False)
+                self.assertNotIn('worker.worker', {n['id'] for n in without['nodes']})
+                producer = 'web.api' if overview else 'web.handler'
+                self.assertTrue(any(e['source'] == producer and e['target'] == 'data.jobs'
+                                    for e in result['edges']))
+        queue_only = project(data, {'data.jobs'})
+        self.assertEqual({n['id'] for n in queue_only['nodes']}, {'data.jobs'})

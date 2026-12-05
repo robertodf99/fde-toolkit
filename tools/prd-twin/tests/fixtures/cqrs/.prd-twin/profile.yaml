@@ -1,9 +1,0 @@
-version: 1
-name: cqrs
-node_kinds:
-  command_api: {core: Entrypoint}
-  command_bus: {core: Queue}
-  command_handler: {core: Component}
-relation_kinds:
-  dispatches: {core: calls}
-  handles: {core: consumes}

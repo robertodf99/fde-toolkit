@@ -1,1 +1,0 @@
-{"name":"@sample/jobs","private":true,"scripts":{"start":"job-runtime sync.ts"}}

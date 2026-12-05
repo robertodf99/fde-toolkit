@@ -13,17 +13,17 @@ class LoaderTests(unittest.TestCase):
         self.root = Path(self.temp.name)
         self.manifest = self.root / '.prd-twin'
         (self.manifest / 'components').mkdir(parents=True)
-        self.write('profile.yaml', {'version': 1, 'name': 'small', 'node_kinds': {'service': {'core': 'Component'}}, 'relation_kinds': {'calls': {'core': 'calls'}}})
+        self.write('profile.yaml', {'version': 1, 'name': 'small', 'node_kinds': {'service': {'core': 'Component'}}, 'relation_kinds': {'http_call': {'core': 'calls'}}})
         self.write('requirements.yaml', {'version': 1, 'documents': [], 'modules': [], 'requirements': []})
-        self.write('components/app.yaml', {'version': 1, 'domain': 'app', 'nodes': [{'id': 'app.service', 'kind': 'service', 'name': 'Service', 'description': 'A service'}], 'relations': []})
+        self.write('components/app.yaml', {'version': 1, 'domain': 'app', 'nodes': [{'id': 'app.service', 'kind': 'service', 'name': 'Service', 'description': 'A service'}], 'relations': [{'from': 'app.service', 'to': 'app.service', 'kind': 'http_call'}]})
 
     def write(self, name, data):
         (self.manifest / name).write_text(yaml.safe_dump(data))
 
-    def test_loads_typed_model_with_core_kind_and_source_file(self):
+    def test_profile_aliases_map_to_core_node_and_relation_kinds(self):
         model = load_model(self.root)
-        self.assertEqual(model.profile.name, 'small')
-        self.assertEqual(model.nodes[0].core, 'Component')
+        self.assertEqual((model.nodes[0].kind, model.nodes[0].core), ('service', 'Component'))
+        self.assertEqual((model.edges[0].kind, model.edges[0].core), ('http_call', 'calls'))
         self.assertEqual(model.nodes[0].source_file, '.prd-twin/components/app.yaml')
 
     def test_reports_yaml_and_schema_errors_with_source_files(self):

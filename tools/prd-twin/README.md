@@ -308,30 +308,22 @@ outputs get an ignore file; custom output paths are your responsibility to ignor
 From the toolkit root:
 
 ```sh
-make prd-twin-test prd-twin-test-install prd-twin-check
-make -C tools/prd-twin view-fixture export-fixture
+make prd-twin-test prd-twin-test-install
 ```
 
 From the module directory:
 
 ```sh
-make test test-install check-fixture
+make test test-install
 uv run --locked --python 3.9 python -m unittest discover -s tests -v
-uv run --with playwright python tests/browser_smoke.py
 ```
 
-The [neutral acceptance fixtures](tests/fixtures/README.md) cover document, inferred
-and pure-map modes, validation, nullable indexing, HTML escaping, filtered Mermaid,
-shared ownership and minimal updates. The large graph fixture checks 1,027 nodes /
-4,400 edges. The installer always tests with fake HOME. The module CI runs on
-Python 3.9 and 3.14 with [path filters](../../.github/workflows/prd-twin.yml).
-Run browser_smoke manually when the projection or view behavior changes. It uses
-an installed Chrome browser and transient Playwright, never installs a browser,
-and accepts `--screenshots /path/to/private-output` for visual evidence.
-
-The privacy scan covers all module paths/text, checks generic-ID conventions, and
-reads additional private terms only from `PRD_TWIN_PRIVATE_TERMS` (comma-separated).
-Do not commit a private term list, evaluation repository names or outputs.
+The tests exercise loading and validation, CLI exit codes, graph projection and
+queue flow, Mermaid filtering and escaping, safe HTML generation and repeatable,
+atomic SQLite builds. They use a small fictional repository in
+`tests/fixtures/sample`, copied into temporary directories for mutations.
+The installer tests use a disposable HOME. The module CI runs both test targets
+on Python 3.9 and 3.14 with [path filters](../../.github/workflows/prd-twin.yml).
 
 ## Manual evaluation
 

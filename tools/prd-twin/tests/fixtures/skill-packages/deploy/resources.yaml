@@ -1,3 +1,0 @@
-buckets:
-  archive-unused:
-    description: Declared infrastructure with no code consumer.

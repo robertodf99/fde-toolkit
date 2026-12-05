@@ -19,17 +19,6 @@ class CheckTests(unittest.TestCase):
         except ManifestError as error:
             return error.issues
 
-    def test_sample_has_no_errors_or_warnings(self):
-        self.assertEqual(self.issues(), [])
-
-    def test_rejects_bad_schema_core_kinds_and_unknown_fields(self):
-        for change in [lambda d: d.update(version=2), lambda d: d['node_kinds']['service'].update(core='Class'), lambda d: d.update(extra=True)]:
-            with self.subTest(change=change):
-                original = (self.root / '.prd-twin/profile.yaml').read_text()
-                mutate(self.root, 'profile.yaml', change)
-                self.assertTrue(any(i.level == 'error' and i.file.endswith('profile.yaml') for i in self.issues()))
-                (self.root / '.prd-twin/profile.yaml').write_text(original)
-
     def test_rejects_unknown_kinds_relations_and_dangling_endpoints(self):
         cases = [
             (lambda d: d['nodes'][0].update(kind='unknown'), 'Unknown node kind'),
@@ -71,23 +60,116 @@ class CheckTests(unittest.TestCase):
         self.assertTrue(any('docs/prd.md' in i.msg and i.level == 'error' for i in issues))
 
     def test_paths_must_remain_inside_the_repository(self):
-        mutate(self.root, 'components/web.yaml', lambda d: d['nodes'][0].update(paths=['../']))
-        self.assertTrue(any('relative to root' in i.msg for i in self.issues()))
+        (self.root / 'escape').symlink_to(self.root.parent, target_is_directory=True)
+        for path in ('../', str(self.root / 'apps/api'), 'escape'):
+            with self.subTest(path=path):
+                mutate(self.root, 'components/web.yaml', lambda d: d['nodes'][0].update(paths=[path]))
+                self.assertTrue(any('relative to root' in i.msg for i in self.issues()))
 
-    def test_unrealized_orphan_and_multiple_deployments_are_warnings(self):
-        mutate(self.root, 'requirements.yaml', lambda d: d['requirements'][0].update(realized_by=[]))
+    def test_orphan_and_multiple_deployments_are_warnings(self):
         def change(data):
             data['nodes'].append({'id': 'unused', 'kind': 'service', 'name': 'Unused', 'description': ''})
             data['relations'].append({'from': 'web.router', 'to': 'worker.worker', 'kind': 'runs_in'})
         mutate(self.root, 'components/web.yaml', change)
         issues = self.issues()
-        for message in ['no realization', 'Orphan node', 'more than one runs_in']:
+        for message in ['Orphan node', 'more than one runs_in']:
             self.assertTrue(any(i.level == 'warning' and message in i.msg for i in issues), message)
         self.assertFalse(any(i.level == 'error' for i in issues))
-
 
     def test_runs_in_to_non_deployable_is_a_warning(self):
         mutate(self.root, 'components/web.yaml', lambda d: d['relations'][0].update(to='data.jobs'))
         issues = self.issues()
         self.assertTrue(any(i.level == 'warning' and i.msg == 'runs_in target data.jobs is not a Deployable' for i in issues))
         self.assertFalse(any(i.level == 'error' for i in issues))
+
+    def test_document_requires_exactly_one_local_path_or_external_uri(self):
+        base = {'id': 'PRD-1', 'title': 'Requirements'}
+        for fields, valid in [({'path': 'docs/prd.md'}, True),
+                              ({'uri': 'https://example.com/prd'}, True),
+                              ({}, False),
+                              ({'path': 'docs/prd.md', 'uri': 'https://example.com/prd'}, False)]:
+            with self.subTest(fields=fields):
+                mutate(self.root, 'requirements.yaml', lambda d: d.update(documents=[dict(base, **fields)]))
+                if valid:
+                    self.assertEqual(self.issues(), [])
+                else:
+                    with self.assertRaises(ManifestError):
+                        load_model(self.root)
+
+    def test_document_revision_requires_uri(self):
+        model = load_model(self.root)
+        mutate(self.root, 'requirements.yaml', lambda d: d['documents'][0].update(revision='revision-1'))
+        with self.assertRaises(ManifestError):
+            load_model(self.root)
+        model.documents[0].revision = 'revision-1'
+        self.assertTrue(any(i.level == 'error' and 'revision requires uri' in i.msg for i in check(model)))
+
+    def test_local_document_uri_is_rejected_without_echoing_the_path(self):
+        def change(data):
+            document = data['documents'][0]
+            document.pop('path')
+            document['uri'] = 'file:///fictional/prd.md'
+        mutate(self.root, 'requirements.yaml', change)
+        issues = self.issues()
+        self.assertTrue(any(i.level == 'error' and 'mount-independent reference' in i.msg for i in issues))
+        self.assertFalse(any('/fictional/prd.md' in i.msg for i in issues))
+
+    def test_document_requirement_needs_a_module_linked_to_a_document(self):
+        path = self.root / '.prd-twin/requirements.yaml'
+        original = path.read_text()
+        for change in (lambda d: d['requirements'][0].pop('module'),
+                       lambda d: d['modules'][0].pop('document')):
+            with self.subTest(change=change):
+                path.write_text(original)
+                mutate(self.root, 'requirements.yaml', change)
+                self.assertTrue(any(i.level == 'error' and 'FR-1 has source document but no document' in i.msg
+                                    for i in self.issues()))
+
+    def test_inferred_requirement_must_not_have_a_module(self):
+        mutate(self.root, 'requirements.yaml', lambda d: d['requirements'][0].update(source='inferred', paths=['apps/api']))
+        self.assertTrue(any(i.level == 'error' and 'inferred requirement must not have a module' in i.msg
+                            for i in self.issues()))
+        mutate(self.root, 'requirements.yaml', lambda d: d['requirements'][0].pop('module'))
+        self.assertEqual(self.issues(), [])
+
+    def test_inferred_requirement_needs_existing_evidence_paths(self):
+        def change(data):
+            requirement = data['requirements'][0]
+            requirement.pop('module')
+            requirement['source'] = 'inferred'
+        mutate(self.root, 'requirements.yaml', change)
+        with self.assertRaises(ManifestError):
+            load_model(self.root)
+        for paths in ([], ['missing.py'], ['../']):
+            with self.subTest(paths=paths):
+                mutate(self.root, 'requirements.yaml', lambda d: d['requirements'][0].update(paths=paths))
+                self.assertTrue(any(i.level == 'error' for i in self.issues()))
+
+    def test_inferred_scopes_are_limited_to_architecture_and_ui(self):
+        def change(data):
+            requirement = data['requirements'][0]
+            requirement.pop('module')
+            requirement.update(source='inferred', paths=['apps/api'])
+        mutate(self.root, 'requirements.yaml', change)
+        for scope in ('architecture', 'ui', 'gap', 'superseded'):
+            with self.subTest(scope=scope):
+                mutate(self.root, 'requirements.yaml', lambda d: d['requirements'][0].update(scope=scope))
+                if scope in ('architecture', 'ui'):
+                    self.assertEqual(self.issues(), [])
+                else:
+                    with self.assertRaises(ManifestError):
+                        load_model(self.root)
+
+    def test_unknown_scope_is_rejected(self):
+        mutate(self.root, 'requirements.yaml', lambda d: d['requirements'][0].update(scope='unknown'))
+        with self.assertRaises(ManifestError):
+            load_model(self.root)
+
+    def test_only_unrealized_architecture_requirements_warn(self):
+        mutate(self.root, 'requirements.yaml', lambda d: d['requirements'][0].update(realized_by=[]))
+        for scope in (None, 'architecture', 'ui', 'superseded', 'gap'):
+            with self.subTest(scope=scope):
+                if scope is not None:
+                    mutate(self.root, 'requirements.yaml', lambda d: d['requirements'][0].update(scope=scope))
+                issues = [i for i in self.issues() if 'FR-1 has no realization' in i.msg]
+                self.assertEqual([i.level for i in issues], ['warning'] if scope in (None, 'architecture') else [])

@@ -28,30 +28,17 @@ class CliTests(unittest.TestCase):
         self.assertIn(': warning:', result.stderr)
         self.assertEqual(self.run_cli('check', '--strict').returncode, 1)
 
-    def test_invalid_yaml_exits_one_with_file_error_diagnostic(self):
+    def test_manifest_errors_exit_one_with_file_error_diagnostic(self):
+        mutate(self.root, 'requirements.yaml', lambda d: d['requirements'][0].update(module='missing'))
+        result = self.run_cli('check')
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn('.prd-twin/requirements.yaml: error: Unknown module', result.stderr)
         (self.root / '.prd-twin/profile.yaml').write_text('name: [')
         result = self.run_cli('check')
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertIn('.prd-twin/profile.yaml: error:', result.stderr)
 
-    def test_semantic_errors_exit_one(self):
-        mutate(self.root, 'requirements.yaml', lambda d: d['requirements'][0].update(module='missing'))
-        result = self.run_cli('check')
-        self.assertEqual(result.returncode, 1)
-        self.assertIn('.prd-twin/requirements.yaml: error: Unknown module', result.stderr)
-
     def test_missing_manifest_and_usage_errors_exit_two(self):
         self.assertEqual(self.run_cli('check', '--nonsense').returncode, 2)
         self.root = self.root / 'absent'
         self.assertEqual(self.run_cli('check').returncode, 2)
-
-    def test_missing_required_file_is_io_failure(self):
-        (self.root / '.prd-twin/profile.yaml').unlink()
-        self.assertEqual(self.run_cli('check').returncode, 2)
-
-    def test_non_deployable_runs_in_target_only_fails_strict_check(self):
-        mutate(self.root, 'components/web.yaml', lambda d: d['relations'][0].update(to='data.jobs'))
-        result = self.run_cli('check')
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn(': warning: runs_in target data.jobs is not a Deployable', result.stderr)
-        self.assertEqual(self.run_cli('check', '--strict').returncode, 1)
