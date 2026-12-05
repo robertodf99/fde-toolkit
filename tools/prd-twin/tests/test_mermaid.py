@@ -81,7 +81,8 @@ class MermaidTests(unittest.TestCase):
         command = [sys.executable, '-m', 'prd_twin.cli', 'export', '--root', str(self.root)]
         output = subprocess.run(command + ['--mermaid', '--requirement', 'F1'], capture_output=True, text=True)
         self.assertEqual(output.returncode, 0, output.stderr)
-        self.assertTrue(output.stdout.startswith('flowchart LR'))
+        self.assertTrue(output.stdout.startswith('---\ntitle: '))
+        self.assertIn('document\n---\nflowchart LR', output.stdout)
         path = self.root / 'diagram.mmd'
         written = subprocess.run(command + ['--mermaid', '--requirement', 'F1', '--out', str(path)], capture_output=True, text=True)
         self.assertEqual(written.returncode, 0, written.stderr)

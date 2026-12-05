@@ -28,7 +28,8 @@
           "id",
           "title"
         ]
-      }
+      },
+      "default": []
     },
     "modules": {
       "type": "array",
@@ -51,10 +52,10 @@
         },
         "required": [
           "id",
-          "name",
-          "document"
+          "name"
         ]
-      }
+      },
+      "default": []
     },
     "requirements": {
       "type": "array",
@@ -93,23 +94,65 @@
               "gap"
             ],
             "default": "architecture"
+          },
+          "source": {
+            "enum": [
+              "document",
+              "inferred"
+            ],
+            "default": "document"
+          },
+          "paths": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
           }
         },
         "required": [
           "id",
-          "module",
           "title",
           "description",
           "realized_by"
+        ],
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "source": {
+                  "const": "inferred"
+                }
+              },
+              "required": [
+                "source"
+              ]
+            },
+            "then": {
+              "required": [
+                "paths"
+              ],
+              "properties": {
+                "paths": {
+                  "minItems": 1
+                },
+                "scope": {
+                  "enum": [
+                    "architecture",
+                    "ui"
+                  ]
+                }
+              }
+            }
+          }
         ]
-      }
+      },
+      "default": []
     }
   },
   "required": [
-    "version",
-    "documents",
-    "modules",
-    "requirements"
+    "version"
   ],
   "$schema": "https://json-schema.org/draft/2020-12/schema"
 }

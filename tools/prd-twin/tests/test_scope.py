@@ -66,4 +66,5 @@ class ScopeTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         result = subprocess.run(command + ['export', '--mermaid', '--requirement', 'F1', '--root', str(self.root)], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertTrue(result.stdout.startswith('flowchart LR'))
+        self.assertTrue(result.stdout.startswith('---\ntitle: '))
+        self.assertIn('document\n---\nflowchart LR', result.stdout)

@@ -23,7 +23,12 @@ def render(model, requirement=None, module=None, overview=False, flow=True):
     parents = {node['id']: node['parent'] for node in nodes.values() if 'parent' in node}
     deployables = set() if overview else {node_id for node_id in selected if nodes[node_id]['core'] == 'Deployable'}
     deployables.update(parents[node_id] for node_id in selected if node_id in parents)
-    lines = ['flowchart LR']
+    lines = []
+    if requirement is not None:
+        record = next(r for r in model.requirements if r.id == requirement)
+        title = ' '.join(re.sub(r'[^A-Za-z0-9 ._-]', ' ', f'{record.id} · {record.title} ({record.source})').split())
+        lines.extend(['---', 'title: ' + title, '---'])
+    lines.append('flowchart LR')
 
     def emit(node_id, indent='  '):
         node = nodes[node_id]

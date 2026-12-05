@@ -18,7 +18,7 @@ def check(model):
             issue(item, f'Duplicate id {item.id} (first declared in {seen[item.id]})')
         seen[item.id] = item.source_file
     nodes = {node.id: node for node in model.nodes}
-    modules = {module.id for module in model.modules}
+    modules = {module.id: module for module in model.modules}
     documents = {document.id for document in model.documents}
     linked = set()
     deployments = Counter()
@@ -37,11 +37,14 @@ def check(model):
             if edge.to_id in nodes and nodes[edge.to_id].core != 'Deployable':
                 issue(edge, f'runs_in target {edge.to_id} is not a Deployable', 'warning')
     for module in model.modules:
-        if module.document not in documents:
+        if module.document is not None and module.document not in documents:
             issue(module, f'Unknown document {module.document} for {module.id}')
     for requirement in model.requirements:
-        if requirement.module not in modules:
+        if requirement.module is not None and requirement.module not in modules:
             issue(requirement, f'Unknown module {requirement.module} for {requirement.id}')
+        owner = modules.get(requirement.module)
+        if requirement.source == 'document' and (owner is None or owner.document not in documents):
+            issue(requirement, f'Requirement {requirement.id} has source document but no document; mark it inferred')
         if requirement.scope == 'architecture' and not requirement.realized_by:
             issue(requirement, f'Requirement {requirement.id} has no realization', 'warning')
         for node in requirement.realized_by:
@@ -53,7 +56,7 @@ def check(model):
             issue(node, f'Orphan node {node.id}', 'warning')
         if deployments[node.id] > 1:
             issue(node, f'Node {node.id} has more than one runs_in', 'warning')
-    for item in model.nodes + model.documents:
+    for item in model.nodes + model.documents + model.requirements:
         paths = item.paths if hasattr(item, 'paths') else ([item.path] if item.path else [])
         for path in paths:
             target = (model.root / path).resolve()

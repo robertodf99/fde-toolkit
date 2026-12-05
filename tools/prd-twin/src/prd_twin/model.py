@@ -45,19 +45,21 @@ class Document:
 class Module:
     id: str
     name: str
-    document: str
+    document: Optional[str]
     source_file: str
 
 
 @dataclass
 class Requirement:
     id: str
-    module: str
+    module: Optional[str]
     title: str
     description: str
     realized_by: List[str]
     source_file: str
     scope: str = "architecture"
+    source: str = "document"
+    paths: List[str] = field(default_factory=list)
 
 
 @dataclass
@@ -92,9 +94,10 @@ class Model:
     edges: List[Edge]
 
     def derived_edges(self):
-        edges = [Edge(m.id, m.document, 'part_of', 'part_of', m.source_file) for m in self.modules]
+        edges = [Edge(m.id, m.document, 'part_of', 'part_of', m.source_file) for m in self.modules if m.document is not None]
         for requirement in self.requirements:
-            edges.append(Edge(requirement.id, requirement.module, 'part_of', 'part_of', requirement.source_file))
+            if requirement.module is not None:
+                edges.append(Edge(requirement.id, requirement.module, 'part_of', 'part_of', requirement.source_file))
             edges.extend(Edge(requirement.id, node, 'realized_by', 'realized_by', requirement.source_file)
                          for node in requirement.realized_by)
         return edges
@@ -144,15 +147,16 @@ def load_model(root):
         return data
 
     profile_data = read(directory / 'profile.yaml', 'profile')
-    requirements = read(directory / 'requirements.yaml', 'requirements')
+    requirement_path = directory / 'requirements.yaml'
+    requirements = read(requirement_path, 'requirements') if requirement_path.exists() else {'version': 1}
     components = [(path, read(path, 'components')) for path in sorted((directory / 'components').glob('*.yaml'))]
     if issues:
         raise ManifestError(issues)
     profile = Profile(source_file='.prd-twin/profile.yaml', **{k: v for k, v in profile_data.items() if k != 'version'})
     source = '.prd-twin/requirements.yaml'
-    documents = [Document(source_file=source, **data) for data in requirements['documents']]
-    modules = [Module(source_file=source, **data) for data in requirements['modules']]
-    required = [Requirement(source_file=source, **data) for data in requirements['requirements']]
+    documents = [Document(source_file=source, **data) for data in requirements.get('documents', [])]
+    modules = [Module(source_file=source, **{'document': None, **data}) for data in requirements.get('modules', [])]
+    required = [Requirement(source_file=source, **{'module': None, **data}) for data in requirements.get('requirements', [])]
     nodes, edges = [], []
     for path, data in components:
         source = path.relative_to(root).as_posix()
