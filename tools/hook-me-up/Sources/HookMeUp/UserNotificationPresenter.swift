@@ -114,7 +114,14 @@ final class UserNotificationPresenter: NSObject, NotificationPresenting {
         content.body = spec.body
         content.threadIdentifier = spec.threadIdentifier
         content.categoryIdentifier = spec.categoryIdentifier
-        content.sound = spec.playsSound ? .default : nil
+        if spec.playsSound {
+            content.sound =
+                switch spec.sound {
+                case .default: .default
+                case .input: UNNotificationSound(named: UNNotificationSoundName("Glass.aiff"))
+                case .info: UNNotificationSound(named: UNNotificationSoundName("Tink.aiff"))
+                }
+        }
         if spec.clientImage != nil, let attachment { content.attachments = [attachment] }
         return content
     }

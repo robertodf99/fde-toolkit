@@ -255,6 +255,21 @@ an INFO reminder to review `/hooks`; no app-server call or Codex installation is
 required. Neither setup nor doctor writes trust state, config.toml or project hooks.
 
 
+## Notification sounds
+
+`NativeNotification` selects a fixed `NotificationSound`: input for permission,
+question and plan entries (Glass), info for Finished and Waiting (Tink).
+`NotificationSpec.playsSound` is false for timed-out entries; `NotificationLedger`
+also suppresses sound on follow-ups, including the next question and reply hints.
+The installer's test notification retains the default sound.
+
+`UserNotificationPresenter` maps those selections to named `Glass.aiff` and
+`Tink.aiff` sounds. [UserNotifications searches the app bundle and app-container
+sound folders](https://developer.apple.com/documentation/usernotifications/unnotificationsound/init%28named%3A%29),
+so `scripts/build-app.sh` copies the two files from `/System/Library/Sounds` into
+`Contents/Resources` before signing. Apple audio files are never stored in the
+repository. Sounds are fixed in the app and have no configuration setting.
+
 ## Client symbols in notifications
 
 `NotificationSpec.clientImage` is a pure selection of the source client's symbol.

@@ -171,7 +171,8 @@ stays outside quiet mode and delivers the final summary once the whole task is d
   shows the next dialogs. Each queued hook's timeout runs from its arrival, so requests
   that arrived with it usually time out too and only show as a silent "Timed out".
 - Answering needs an unlocked Mac, so nothing can be approved from the lock screen.
-- Notifications are grouped per repository, play the default sound once, and
+- Notifications are grouped per repository, play Glass when input is needed or
+  Tink for Finished and Waiting for your reply (once per entry), and
   disappear when the request is answered here, cancelled, or the session moves on. A
   request you answer in the terminal goes away when the session finishes its turn or
   you send the next prompt, not at once.
