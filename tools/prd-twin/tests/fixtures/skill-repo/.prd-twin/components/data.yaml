@@ -5,7 +5,7 @@ nodes:
     kind: table_queue
     name: jobs
     description: Retain order IDs until consumers acknowledge enrichment.
-    paths: [db/schema.sql, apps/worker/jobs.py]
+    paths: [apps/worker/jobs.py, db/schema.sql]
   - id: data.orders
     kind: database
     name: orders

@@ -55,7 +55,7 @@ Inspect newly added paths even when no existing node covers them:
 | New/removed deployment descriptor or runtime unit | Deployable and its owning domain |
 | New/removed router, consumer adapter or executable script | Entrypoint and `runs_in` |
 | New/removed requirement-realizing service or service called directly by an Entrypoint | Qualifying Component and observed calls |
-| Shared-package module gains/loses consumers in several deployables | Package ownership and calls, without `runs_in` on shared nodes |
+| Package or shared code/prompt directory outside packages gains/loses deployable consumers | Report proposed ownership moves; preserve existing nodes pending approval |
 | Queue/topic or migration introducing/removing a table queue | Queue and producer/consumer relations |
 | New/removed database, bucket or PRD-named table | DataStore and reads/writes |
 | New/removed external client integration | External and caller relations |
@@ -78,10 +78,21 @@ calls from deployable Entrypoints. For existing nodes preserve
 the repo's convention even if it predates those rules. Reuse its profile aliases;
 add a catalog mapping only for a newly needed kind. Never extend the core.
 
+If changed consumers imply an ownership move, report the current and proposed
+domains with evidence; do not move or edit otherwise untouched existing nodes or
+their `runs_in` relations. Until a human explicitly approves that move, new nodes
+in the affected package/directory follow their modeled siblings' existing domain,
+even when bootstrap would now choose a shared domain. Preserve existing IDs.
+If siblings have conflicting existing domains, report the ambiguity before
+adding nodes rather than silently choosing a migration. A wholly new owner with
+no modeled siblings follows the bootstrap ownership rules.
+
 A Component must realize a requirement OR be called directly by an Entrypoint.
 Never add helpers, utilities, repositories, DTOs, mappers, clients, formatters or
 validators as Components. Trace through that plumbing to its architectural effect;
-client wrappers map to caller → External relations. Do not expand an import graph
+client wrappers map to caller → External relations. A qualifying module with its own
+service behavior plus an External call is a Component; a pure forwarding wrapper
+is an excluded client. Do not expand an import graph
 into hundreds of Components. Recheck the affected owner if its Component count
 exceeds roughly tens; report necessary exceptions rather than dropping coverage.
 Report affected existing nodes that fail eligibility as granularity findings;
@@ -98,7 +109,9 @@ run the strict gate, and report a no-op with the inspected diff/IDs.
 ## 3. Edit only owning files
 
 Use textual patches. Preserve unrelated bytes, comments, key order and line
-endings. For each existing list, check its order independently. Insert new nodes
+endings. Preserve existing evidence-path order, even when unsorted; bootstrap's
+bytewise path sorting does not authorize an incremental reorder. For each node
+or relation list, check its order independently. Insert new nodes
 by ID and relations by `(from, kind, to)` at sorted positions when that list is
 already sorted, matching bootstrap. If an existing list is unsorted, append new
 records to that list and preserve its existing order. Create a domain only for a
@@ -106,7 +119,9 @@ new owner. Keep relation records with their source node and avoid duplicates;
 preserve existing records rather than reserializing or sorting unrelated content.
 Remove a node only when its architectural role is gone, not merely because one path was
 deleted; update every affected incoming relation and requirement reference. If a
-node moves domains, keep its stable ID and report that historical prefix.
+human has explicitly approved a scoped ownership move, keep stable IDs and report
+their historical prefixes. Without approval, report the proposed move and retain
+the existing ownership as described above.
 If removal affects requirement IDs outside the supplied set, report those IDs
 as a scope decision and stop before editing; do not leave dangling references.
 
@@ -118,8 +133,10 @@ the next available unique `PRD-n` IDs without renumbering existing documents.
 Keep the use-case code in titles. Prefix requirement IDs with their document
 ID only on actual collisions, not merely because the use case has several PRDs.
 Apply the bootstrap skill's [realization rules](../prd-twin-index/SKILL.md#5-realization):
-link directly realizing Entrypoint/Component/Prompt/External nodes and named or
-written Queue/DataStore nodes, never Deployable nodes. Include an Entrypoint only
+link directly realizing Entrypoint/Component/Prompt/External nodes. Also link
+Queue/DataStore nodes named by the requirement or written directly by its realizing Components through
+excluded plumbing only, never by traversing other Components' writes; never link
+Deployable nodes. Include an Entrypoint only
 when the requirement describes that trigger/intake, not just because it reaches
 the implementing service.
 Add/remove `realized_by` links based on evidence; leave missing implementation as
@@ -143,5 +160,6 @@ publish a PR without a separate request.
 
 Deliver: base SHA and requirement IDs; architecture triggers/no-op evidence;
 changed YAML files/nodes/links; gaps/assumptions and baseline diagnostics; exact
-checks/results; unrelated-file preservation result; counts per core kind and
+checks/results; proposed ownership moves and pending approvals; unrelated-file
+preservation result; counts per core kind and
 Component counts per affected deployable/shared package or directory; Mermaid and CI suggestions.

@@ -83,3 +83,6 @@ deployment duplicates with the descriptor prefix above, other domain collisions
 or remaining node collisions are reported, not solved with numeric suffixes or
 ever-longer paths. Incremental updates preserve established IDs and report any
 necessary ownership move rather than renaming the whole graph to this convention.
+Follow the [update ownership rule](../../prd-twin-update/SKILL.md#2-map-paths-and-decide-whether-architecture-changed):
+pending human approval, preserve existing nodes and place new siblings in their
+existing domain instead of applying an automatic ownership migration.

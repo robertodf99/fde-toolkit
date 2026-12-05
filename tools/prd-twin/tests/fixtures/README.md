@@ -33,7 +33,7 @@ state, compares expected bytes, checks filtered Mermaid, and generates HTML.
 It does not execute the stubs or simulate agent reasoning.
 
 `unsorted-api.yaml` is an alternative legacy API domain with intentionally
-unsorted nodes and relations. Apply `feature.diff` and `unsorted-twin.diff` to
+unsorted nodes, relations and an evidence-path list. Apply `feature.diff` and `unsorted-twin.diff` to
 this baseline: new records append independently to those unsorted lists, while
 the existing order and unrelated manifests stay unchanged. The ordinary
 `twin.diff` still inserts at sorted positions when the lists are sorted.
@@ -51,11 +51,26 @@ expected `.prd-twin/` covers the pilot rules without customer code or data:
 | Several PRDs per use case | Both document titles retain UC02; document IDs are PRD-1/PRD-2. Distinct F1 requirements collide and become PRD-1.F1/PRD-2.F1. Unique F2/T1 stay verbatim. F2 describes processing, so neither Entrypoint realizes it. |
 | Concrete-kind collision | Database and bucket both declare their own name `docuseal` inside the web descriptor. Their IDs are `data.docuseal-database` and `data.docuseal-bucket`, not `data.web` or full paths. |
 
+The receipt service builds the subject/body from invoice fields and delegates
+delivery to `notifications/mailer-client.ts`. That pure forwarding wrapper
+declares the External target and is excluded from Components. An External call
+does not disqualify a module that has its own service behavior. Bootstrap node
+paths are bytewise sorted; incremental examples preserve existing path order.
+
 Counts: 2 Deployable, 2 Entrypoint, 3 Component, 2 DataStore, 2 External,
 0 Queue and 1 Prompt; the PRD side has 2 Module and 4 Requirement records. Of the
 Components, one belongs to `web`, one to shared package `api`, and one to shared
 package `services`. These are expected manifest contracts, not an automated
 implementation of code discovery or proof that a model follows the instructions.
+
+`skill-monorepo-update/feature.diff` adds a scheduled Entrypoint under `apps/jobs`
+that imports notifications, making the package shared. `twin.diff` is the scoped
+update while the ownership move is pending human approval: existing nodes and
+relations stay untouched, and new `web.reminder` follows its sibling's historical
+domain. See the [expected ownership report](skill-monorepo-update/ownership-notes.md).
+The test applies both patches, runs strict validation, compares every existing
+node/relation, checks the unchanged receipt record's bytes, and verifies that
+only the two affected domain files and requirements changed.
 
 ## Manual skill evaluation
 
