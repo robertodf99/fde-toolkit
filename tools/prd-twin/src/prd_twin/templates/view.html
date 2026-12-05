@@ -92,7 +92,7 @@ const allEdges = data.edges.map(e => ({...e, source: byId.get(e.source), target:
   .filter(e => e.source && e.target);
 const hidden = {edges: new Set(), nodes: new Set(), groups: new Set()};
 let nodes = [], edges = [], neighbours = new Map(), selected = null, hovered = null;
-let matches = new Set(), query = '', width = 0, height = 0, scale = 1, tx = 0, ty = 0;
+let query = '', width = 0, height = 0, scale = 1, tx = 0, ty = 0;
 let framePending = false, ticksLeft = 0, dragging = null, pointer = null;
 let initialFit = true;
 let sizing = 'degree', labelMode = 'auto', showArrows = false;
@@ -165,7 +165,7 @@ makeToggles('groups', new Set(data.nodes.map(groupKey)), 'groups', () => '#77738
 
 function rebuild() {
   query = $('search').value.trim().toLocaleLowerCase();
-  nodes = data.nodes.filter(n => !hidden.nodes.has(n.core) && !hidden.groups.has(groupKey(n)) && n.name.toLocaleLowerCase().includes(query));
+  nodes = data.nodes.filter(n => !hidden.nodes.has(n.core) && !hidden.groups.has(groupKey(n)) && (n.name + ' ' + n.id).toLocaleLowerCase().includes(query));
   const visible = new Set(nodes.map(n => n.id));
   edges = allEdges.filter(e => !hidden.edges.has(e.kind) && visible.has(e.source.id) && visible.has(e.target.id));
   neighbours = new Map(nodes.map(n => [n.id, new Set([n.id])]));
@@ -184,13 +184,12 @@ function rebuild() {
   hovered = null;
   $('counts').textContent = nodes.length + ' / ' + data.nodes.length + ' nodes · ' + edges.length + ' / ' + allEdges.length + ' edges';
   $('empty').hidden = nodes.length !== 0;
-  matches = new Set(nodes.map(n => n.id));
-  $('matches').textContent = query ? matches.size + ' matching nodes' : '';
+  $('matches').textContent = query ? nodes.length + ' matching nodes' : '';
   reheat();
 }
 function emphasis(n) {
   const focus = hovered || selected;
-  return (!query || matches.has(n.id)) && (!focus || neighbours.get(focus.id)?.has(n.id));
+  return !focus || neighbours.get(focus.id)?.has(n.id);
 }
 function draw() {
   ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
@@ -226,7 +225,7 @@ function draw() {
     ctx.globalAlpha = bright ? 1 : .12;
     ctx.fillStyle = data.colours[n.core] || '#a3a3b0';
     ctx.beginPath(); ctx.arc(n.x, n.y, r, 0, Math.PI * 2); ctx.fill();
-    if (n === selected || n === hovered || (query && matches.has(n.id))) {
+    if (n === selected || n === hovered) {
       ctx.strokeStyle = n === selected ? '#f0eafa' : '#c6b6eb'; ctx.lineWidth = 1.5 / scale;
       ctx.beginPath(); ctx.arc(n.x, n.y, r + 4 / scale, 0, Math.PI * 2); ctx.stroke();
     }
@@ -236,7 +235,7 @@ function draw() {
 }
 function drawLabels() {
   if (labelMode === 'off') return;
-  const priority = n => n === selected ? 3 : n === hovered ? 2 : query && matches.has(n.id) ? 1 : 0;
+  const priority = n => n === selected ? 3 : n === hovered ? 2 : query ? 1 : 0;
   const candidates = [...nodes].sort((a, b) => priority(b) - priority(a) || radius(b) - radius(a));
   const placed = [];
   ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillStyle = '#c9c6d2';
