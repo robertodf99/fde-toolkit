@@ -48,12 +48,14 @@ repositories, DTOs, mappers, clients, formatters or validators, even if directly
 called. Model a client integration as a relation from the architectural caller
 to the External target. Shared-package services are still subject to this rule;
 package location alone does not make a module an architecture node.
-Apply eligibility per package before grouping. If a single deployable/package/
-directory owner exceeds the target (for example >40 Components), group its
-qualifying service modules by service directory: one Component per service
-directory, with their evidence paths and observed relations. Report original and
-grouped counts and directory membership. Do not group unrelated behavior or
-promote excluded plumbing to meet a count. Facets follow the exception below.
+Apply eligibility per package before grouping. Group when one deployable/package/
+directory owner has more than **40 eligible Components**: one Component per service
+directory, with their evidence paths and observed relations. At 40 or fewer, keep
+eligible modules separate. If all eligible modules sit in one flat directory,
+keep them ungrouped and report the exception rather than collapse the whole owner.
+Report original/grouped counts and membership. Do not group unrelated behavior or
+promote excluded plumbing to meet a count. Facets follow the exception below;
+incremental work follows the [existing-sibling rule](../../prd-twin-update/SKILL.md#2-map-paths-and-decide-whether-architecture-changed).
 A qualifying module that builds a receipt or otherwise performs its own service
 behavior and also calls an External is a Component. A pure forwarding/transport
 wrapper is a client. Use observed behavior, not a filename suffix or the presence
@@ -88,14 +90,15 @@ a library-only repo uses a library boundary plus its exported public_api module.
 
 ## Package boundaries
 
-Distinguish a published SDK/library (publication/export evidence) from private
+Distinguish a published SDK/library from private
 workspace packages. A published package has a `library` Deployable and hosted
 `public_api` Entrypoints even when its implementations live in shared code.
 A private workspace package reached transitively from one app belongs to that
 app; one reached from several apps has a shared domain and no `runs_in`.
-`private: true` or workspace location alone never establishes a library Deployable.
-Use explicit publication/export configuration or release evidence; the mere
-existence of a package manifest is insufficient.
+`private: true` establishes a private workspace package, not a published library.
+Publication needs `publishConfig`, release or registry evidence; `exports` alone
+and workspace location are insufficient. Exports define the public interface
+after publication has been established.
 A Solidity link library deployed to its own address is `contract`, not `library`.
 
 ## Contract boundaries
@@ -104,6 +107,7 @@ For smart contracts, create one contract boundary for each system deployed by
 repo scripts (proxy/diamond with facets, or standalone contract), plus one per
 factory-created contract **type**, never per runtime instance. A factory itself
 is a separate deployed system when deployment evidence establishes it.
+Use `calls` from the factory boundary to the created-type boundary.
 Qualifying facets run in their contract. Large facet sets are allowed as a
 reported exception to the Component target; group facets only when they are
 variants of the same behavior, never just to reduce their count.

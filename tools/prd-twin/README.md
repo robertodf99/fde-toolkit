@@ -65,16 +65,23 @@ Document records preserve explicit IDs; without IDs, one lowest feature section
 becomes one record summarizing its bullets, must/shall sentences and acceptance
 criteria. Target tens per document and report counts/exceptions. Before marking
 gap, search existing architecture names/evidence for plausible building blocks;
-a link describes architecture, not proof of every acceptance condition. Report
+a link describes architecture, not proof of every acceptance condition. Every
+realization link needs a code-path citation in the bootstrap report; without
+evidenced links a document architecture requirement is gap. Modules group sibling
+unlabelled sections under their parent heading. Explicit IDs lead their item or
+ID column and are followed by `:` or whitespace, not merely mentioned mid-text. Report
 inaccessible documents separately from omitted readable sections as limitations.
 See the [requirement rules](skills/prd-twin-index/references/requirements.md).
 
-Apply Component eligibility per package. When an owner exceeds the target (for
-example >40 Components), group qualifying services by service directory and
-report membership/counts. Unused infrastructure declarations are reported, not
+Apply Component eligibility per package. When an owner has more than 40 eligible
+Components, group by service directory; a single flat directory stays ungrouped
+with an exception report. On update, new nodes follow existing ungrouped siblings
+and grouping is proposed in the report. Report membership/counts. Unused infrastructure declarations are reported, not
 nodes. Published libraries/SDKs retain their library boundary and hosted public_api
 facade; private packages belong to their one consumer or a shared domain without
 `runs_in` for several consumers. A deployed on-chain link library is a contract.
+Publication needs publishConfig/release/registry evidence; exports alone does not
+establish it, and `private: true` means private.
 Contract systems include proxy/facets and one boundary per factory-created type,
 never per instance; large facet sets are reported exceptions, grouped only for
 variants of the same behavior. See the [catalog](skills/prd-twin-index/references/kinds.md).
@@ -85,6 +92,7 @@ artifacts absent in a fresh clone, not stale comments. Guides/marketing and
 platform prerequisites are not PRDs. CamelCase names become kebab-case; SDK entry
 IDs prefer public export names. Staged checks may report unknown targets until
 later domains are written; the final strict gate must resolve them.
+These staged checks exit non-zero with `Unknown relation endpoint`.
 
 ## Agent skills
 
@@ -93,7 +101,8 @@ Both skills run in Claude Code and Codex:
 - [prd-twin-index](skills/prd-twin-index/SKILL.md) bootstraps selected PRDs, code-only
   capabilities or a pure map. Zero PRD candidates proceeds without a confirmation
   stop; selected documents become the `requirements.yaml` document source of truth.
-- [prd-twin-update](skills/prd-twin-update/SKILL.md) patches only affected records.
+- [prd-twin-update](skills/prd-twin-update/SKILL.md) patches only affected nodes,
+  relations and requirements.
   Document mode uses touched IDs; code-only mode derives affected capabilities from
   requirement/node evidence overlap with the diff. Pure maps have no requirement edits.
 

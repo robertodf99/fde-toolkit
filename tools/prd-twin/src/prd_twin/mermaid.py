@@ -26,7 +26,7 @@ def render(model, requirement=None, module=None, overview=False, flow=True):
     lines = []
     if requirement is not None:
         record = next(r for r in model.requirements if r.id == requirement)
-        title = ' '.join(re.sub(r'''[\x00-\x1f\x7f:'"#`]''', ' ', f'{record.id} · {record.title} ({record.source})').split())
+        title = ' '.join(re.sub(r'''[\x00-\x1f\x7f-\x9f:'"#`]''', ' ', f'{record.id} · {record.title} ({record.source})').split())
         lines.extend(['---', 'title: ' + title, '---'])
     lines.append('flowchart LR')
 

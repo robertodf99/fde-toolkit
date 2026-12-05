@@ -117,8 +117,11 @@ no modeled siblings follows the bootstrap ownership rules.
 
 Apply [Component eligibility/exclusions and store granularity](../prd-twin-index/references/kinds.md),
 tracing excluded plumbing to its architectural effect. Apply eligibility per
-package and service-directory grouping to new records when an owner exceeds the
-target (for example >40 Components); report membership/counts and facet exceptions.
+package and service-directory grouping to new nodes when an owner has more than
+40 eligible Components, with the flat-directory exception in the catalog.
+If existing siblings are ungrouped, add the new node ungrouped too and propose
+grouping in the report; do not mix a new directory group with its ungrouped siblings.
+Report membership/counts and facet exceptions.
 Report grouping proposals for existing nodes without collapsing their established
 IDs or rewriting untouched owners as a granularity cleanup.
 Report affected existing nodes that fail eligibility as granularity findings;
@@ -142,9 +145,9 @@ bytewise path sorting does not authorize an incremental reorder. For each node
 or relation list, check its order independently. Insert new nodes
 by ID and relations by `(from, kind, to)` at sorted positions when that list is
 already sorted, matching bootstrap. If an existing list is unsorted, append new
-records to that list and preserve its existing order. Create a domain only for a
-new owner. Keep relation records with their source node and avoid duplicates;
-preserve existing records rather than reserializing or sorting unrelated content.
+nodes/relations to that list and preserve its existing order. Create a domain only
+for a new owner. Keep relations with their source node and avoid duplicates;
+preserve existing nodes/relations rather than reserializing or sorting unrelated content.
 Remove a node only when its architectural role is gone, not merely because one path was
 deleted; update every affected incoming relation and requirement reference. If a
 human has explicitly approved a scoped ownership move, keep stable IDs and report
@@ -168,7 +171,8 @@ For document-sourced requirements, reclassify affected records only, using
 `scope: architecture` (or omit it for the default), `ui`, `superseded` or `gap`. Pure UI/copy is `ui`; explicitly
 replaced history is `superseded`. Before gap, search existing architecture names
 and evidence using the [linkage rule](../prd-twin-index/references/requirements.md#document-requirement-scopes);
-assign gap only when no building block is plausible. Report inaccessible documents separately
+assign gap when no code-supported building block exists. Cite code paths for each
+affected realization link in the report. Report inaccessible documents separately
 from omitted readable sections as limitations, never invented content.
 Keep unimplemented gaps and pure UI/superseded requirements unlinked.
 When evidence implements a gap, restore architecture scope and evidenced links.
@@ -192,7 +196,7 @@ a reported gap for document requirements. Do not introduce fake links to pass st
 Run `prd-twin check --root <repository-root> --strict`; fix only caused or scoped
 diagnostics, at most five repair rounds. Stop and report remaining failures
 without weakening validation. Inspect `git diff -- .prd-twin` and confirm only
-owning files and scoped records changed; compare unrelated files with their
+owning files and scoped nodes/relations or requirements changed; compare unrelated files with their
 pre-edit bytes, including pre-existing changes.
 
 After strict success, run `prd-twin export --mermaid --root <repository-root>

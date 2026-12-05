@@ -1,6 +1,7 @@
 # Acceptance fixtures
 
-All source trees here are synthetic evidence stubs, never executed or deployed.
+All source trees here are synthetic. Only the isolated in-memory Python API in
+`skill-requirements` is executed to verify its evidence; nothing is deployed.
 No endpoints, credentials, runtime data or real-repository outputs are needed.
 
 - `sample/`: document-based map with 16 architecture nodes and 21 explicit edges.
@@ -38,7 +39,12 @@ No endpoints, credentials, runtime data or real-repository outputs are needed.
   their bullets, must/shall sentences, user story and acceptance criteria into two
   records; the explicit-ID PRD keeps three records, including an ID-bearing acceptance
   item. Both link existing API evidence rather than becoming gaps. Every feature
-  section is covered; document counts are 2 and 3. Current-feature and setup guides
+  section is covered; document counts are 2 and 3. The two unlabelled sections share
+  their parent Requirements module. `bootstrap-report.yaml` cites code paths and
+  symbols for every realization pair; the API test verifies lifecycle, visibility,
+  missing-key rejection and activity ordering instead of relying on route-name strings.
+  `id-cases.yaml` distinguishes leading IDs from mid-text technical references.
+  Current-feature and setup guides
   are excluded from PRD discovery despite a "Technical requirements" heading.
 - `skill-packages/`: pure architecture map with a published SDK facade hosted by
   its library, private notices owned by its one web app, and a private service shared
@@ -47,6 +53,12 @@ No endpoints, credentials, runtime data or real-repository outputs are needed.
   The unused IaC bucket has no code consumer and no node; report it as unused
   infrastructure. These are eight nodes and eight relations, not one Deployable
   per workspace package.
+- `skill-grouping.yaml`: generated owners with 40 eligible modules plus excluded
+  helpers, 41 modules across directories, 41 modules in a flat directory, and an
+  update adding a 41st module beside ungrouped siblings. Expected outputs retain
+  coverage, group only the split-directory bootstrap case, and propose grouping
+  without migrating legacy nodes. The staged-check test temporarily omits a domain:
+  `check` exits non-zero with `Unknown relation endpoint` until it is restored.
 
 `test_skills.py` and the CLI tests validate these contracts, IDs, evidence, catalog
 mappings and minimal patches. They do not prove that a model follows the skills.

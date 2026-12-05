@@ -1,3 +1,3 @@
 services:
   api:
-    entry: src/items.ts
+    entry: src/items.py

@@ -74,7 +74,7 @@ inaccessible documents separately from omitted readable sections as limitations.
 Use only scopes `architecture` (default), `ui`, `superseded` and `gap` according to
 [requirements.md](references/requirements.md). Pure UI/copy is `ui`; explicitly
 replaced history is `superseded`. Before gap, search existing architecture names
-and evidence as required by the reference; assign gap only when no building block is plausible.
+and evidence as required by the reference; assign gap when no code-supported building block exists.
 Never fabricate links to satisfy coverage. These fields require
 PRD Twin 0.2.0 or a compatible schema; do not extend the CLI/schema or drop metadata.
 
@@ -185,7 +185,8 @@ Write data, then external, then shared package/directory domains alphabetically,
 deployment domains alphabetically; sort nodes by
 ID. Run `prd-twin check --root <repository-root>` after each file. During this
 staged pass, unknown targets/forward references are expected until later domain
-files are written; record them and empty-realization warnings, then resolve all
+files are written: checks exit non-zero with `Unknown relation endpoint`.
+Record these and empty-realization warnings, then resolve all
 at the final gate. Fix schema/path mistakes immediately. Keep a domain
 inventory and an ID ledger in the working context so a large monorepo can be
 processed in bounded sections without skipping PRDs or duplicating shared nodes.
@@ -206,8 +207,11 @@ when necessary. Do not assign arbitrary nodes to silence a
 coverage warning. Before gap, search Entrypoint/route/job/Component names and
 evidence for each architecture requirement, applying the
 [linkage search](references/requirements.md#document-requirement-scopes).
-Set `scope: gap` only when no building block is plausible, with `realized_by: []`
-and the searched evidence reported. Keep pure `ui` and `superseded`
+Set `scope: gap` when no code-supported building block exists, with `realized_by: []`
+and the searched evidence reported. For every `realized_by` pair cite a code path
+and relevant entrypoint/route/job/component symbol in the bootstrap report;
+names/prose alone are insufficient. Remove unsupported links; no evidenced links
+means gap for a document architecture requirement. Keep pure `ui` and `superseded`
 requirements unlinked rather than creating architecture nodes for them. Recheck
 scope against [requirements.md](references/requirements.md) after evidence review;
 classification does not prove implementation or excuse unresolved diagnostics.
@@ -225,7 +229,7 @@ HTML path. Generated `.prd-twin/build/` is ignored, never committed as source.
 
 Deliver: PRDs/domains covered; assigned or disambiguated IDs and source sections;
 mode and confirmed paths (if any); requirement counts per document with exceptions,
-document/inferred counts, scope counts and each
+document/inferred counts, code citations per realization link, scope counts and each
 gap/superseded decision with evidence;
 profile choices and any added concrete kinds; counts per core kind and Component
 counts per deployable/shared package or directory, service-directory grouping and

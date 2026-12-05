@@ -12,7 +12,7 @@ nodes:
   name: items
   description: Expose item lifecycle and history operations.
   paths:
-  - src/items.ts
+  - src/items.py
 relations:
 - from: api.items
   to: api.api

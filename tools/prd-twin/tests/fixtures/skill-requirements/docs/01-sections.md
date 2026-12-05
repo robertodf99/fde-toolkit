@@ -8,6 +8,8 @@
 - The API shall update existing items.
 - As an editor I want to list items so that I can choose one.
 
+References to S3, HTTP2 and ISO27001 in supporting prose are not requirement IDs.
+
 #### Acceptance criteria
 
 - Reject duplicate keys.

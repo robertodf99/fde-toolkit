@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import re
+import runpy
 import shutil
 import subprocess
 import sys
@@ -76,6 +77,16 @@ class SkillCliMixin:
 
 
 class SkillFixtureTests(SkillCliMixin, unittest.TestCase):
+    def test_explicit_ids_lead_the_normalized_item_and_have_a_separator(self):
+        reference = (SKILLS / 'prd-twin-index/references/requirements.md').read_text()
+        pattern = re.search(r'```regex\n([^\n]+)\n```', reference)
+        self.assertIsNotNone(pattern, 'Publish the anchored explicit-ID pattern.')
+        cases = yaml.safe_load((FIXTURES / 'skill-requirements/id-cases.yaml').read_text())
+        for case in cases:
+            with self.subTest(item=case['item']):
+                match = re.match(pattern.group(1), case['item'])
+                self.assertEqual(match.group(1) if match else None, case['id'])
+
     def test_requirement_sections_fold_bullets_but_preserve_explicit_items(self):
         root = FIXTURES / 'skill-requirements'
         model = load_model(root)
@@ -89,7 +100,8 @@ class SkillFixtureTests(SkillCliMixin, unittest.TestCase):
             self.assertEqual(requirement.scope, 'architecture')
             self.assertEqual(requirement.realized_by, ['api.items'])
         self.assertEqual([r.title for r in by_document['PRD-1']], ['Item lifecycle', 'Activity history'])
-        self.assertEqual([r.id for r in by_document['PRD-1']], ['M-1.R1', 'M-2.R1'])
+        self.assertEqual([r.id for r in by_document['PRD-1']], ['M-1.R1', 'M-1.R2'])
+        self.assertEqual([m.name for m in model.modules if m.document == 'PRD-1'], ['Requirements'])
         self.assertEqual([r.id for r in by_document['PRD-2']], ['FR-1', 'FR-2', 'AC-1'])
         self.assertIn('duplicate', by_document['PRD-1'][0].description)
         self.assertIn('newest', by_document['PRD-1'][1].description)
@@ -102,6 +114,33 @@ class SkillFixtureTests(SkillCliMixin, unittest.TestCase):
             self.assertTrue(excluded['reason'])
         self.cli(root, 'view')
         self.cli(root, 'export', '--mermaid', '--requirement', 'M-1.R1')
+
+    def test_each_fixture_realization_cites_executable_code_evidence(self):
+        root = FIXTURES / 'skill-requirements'
+        model = load_model(root)
+        report = yaml.safe_load((root / 'bootstrap-report.yaml').read_text())
+        self.assertEqual(report['document_counts'], {'PRD-1': 2, 'PRD-2': 3})
+        expected = {(r.id, node) for r in model.requirements for node in r.realized_by}
+        self.assertEqual({(e['requirement'], e['node']) for e in report['realization_evidence']}, expected)
+        api = runpy.run_path(str(root / 'src/items.py'))
+        for evidence in report['realization_evidence']:
+            self.assertEqual(evidence['path'], 'src/items.py')
+            node = next(n for n in model.nodes if n.id == evidence['node'])
+            self.assertIn(evidence['path'], node.paths)
+            self.assertTrue(callable(api[evidence['symbol']]))
+        store, activity = {}, []
+        api['create_item'](store, activity, 'item-a', 'Alpha', visible=True)
+        api['create_item'](store, activity, 'item-b', 'Beta', visible=False)
+        self.assertEqual(api['list_visible_items'](store), [{'key': 'item-a', 'label': 'Alpha'}])
+        with self.assertRaises(ValueError):
+            api['create_item'](store, activity, 'item-a', 'Duplicate')
+        updated = api['update_item'](store, activity, 'item-a', 'Updated')
+        self.assertEqual(updated['label'], 'Updated')
+        self.assertEqual(api['get_item'](store, 'item-a'), updated)
+        with self.assertRaises(KeyError):
+            api['get_item'](store, 'absent')
+        self.assertEqual([event['action'] for event in api['list_activity'](activity, 'item-a')],
+                         ['updated', 'created'])
 
     def test_confirmed_prd_selection_is_the_document_source_of_truth(self):
         selection_path = FIXTURES / 'skill-repo-selection.yaml'
@@ -416,6 +455,8 @@ class MonorepoSkillFixtureTests(SkillCliMixin, unittest.TestCase):
         for package in ('notices', 'services'):
             manifest = json.loads((root / 'packages' / package / 'package.json').read_text())
             self.assertTrue(manifest['private'])
+            self.assertIn('exports', manifest)
+            self.assertNotIn('publishConfig', manifest)
         published = json.loads((root / 'packages/sdk/package.json').read_text())
         self.assertFalse(published['private'])
         self.assertEqual(published['publishConfig']['access'], 'public')

@@ -1,0 +1,27 @@
+# Compact generators for synthetic source files and expected manifests, not LLM output.
+cases:
+- name: at-limit
+  directories: {alpha: 20, beta: 20}
+  excluded_helpers: 2
+  expected_components: 40
+  expected_layout: modules
+  report: none
+- name: above-limit
+  directories: {alpha: 21, beta: 20}
+  excluded_helpers: 2
+  expected_components: 2
+  expected_layout: directories
+  report: grouped
+- name: flat-above-limit
+  directories: {flat: 41}
+  excluded_helpers: 0
+  expected_components: 41
+  expected_layout: modules
+  report: flat-directory-exception
+- name: update-ungrouped-siblings
+  directories: {alpha: 20, beta: 21}
+  excluded_helpers: 0
+  expected_components: 41
+  expected_layout: modules
+  existing_ungrouped: 40
+  report: propose-grouping

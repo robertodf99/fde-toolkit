@@ -8,12 +8,9 @@ documents:
   path: docs/02-explicit.md
 modules:
 - id: M-1
-  name: Item lifecycle
+  name: Requirements
   document: PRD-1
 - id: M-2
-  name: Activity history
-  document: PRD-1
-- id: M-3
   name: Item access
   document: PRD-2
 requirements:
@@ -24,27 +21,27 @@ requirements:
     duplicate keys and return updated items.
   realized_by:
   - api.items
-- id: M-2.R1
-  module: M-2
+- id: M-1.R2
+  module: M-1
   title: Activity history
   description: List creation and edit activity through the API, newest first, including
     newly created items.
   realized_by:
   - api.items
 - id: FR-1
-  module: M-3
+  module: M-2
   title: List visible items
   description: The API lists visible items with each key and label.
   realized_by:
   - api.items
 - id: FR-2
-  module: M-3
+  module: M-2
   title: Retrieve an item
   description: The API retrieves an existing item by key.
   realized_by:
   - api.items
 - id: AC-1
-  module: M-3
+  module: M-2
   title: Reject missing keys
   description: The API rejects a missing item key.
   realized_by:

@@ -31,9 +31,18 @@ within that document, without creating a new document identity.
 
 ## Common PRD structure
 
-A requirement record is either an explicit-ID item (line, bullet, heading or table
-row matching `[A-Z]{1,6}[-_]?\d+(\.\d+)*`, e.g. `FR-1`, `REQ-12`, `US-3`) or one
-record per feature section with no explicit IDs. Use the lowest feature heading
+A requirement record is either an explicit-ID item or one record per feature
+section with no explicit IDs. An ID must lead the item or heading after removing
+Markdown bullet/heading markup, or lead its table's ID column, followed by `:` or
+whitespace. Match that normalized payload with:
+
+```regex
+^([A-Z]{1,6}[-_]?\d+(?:\.\d+)*)(?=[:\s])
+```
+
+Examples are `FR-1:`, `REQ-12 ` and `US-3:`. Mid-text references to S3, HTTP2 or
+ISO27001 are not explicit IDs and do not split a section into extra records.
+Use the lowest feature heading
 holding requirement content; acceptance-criteria subheadings are part of that
 feature, not separate features. Summarize its bullets, user stories, numbered
 must/shall sentences and acceptance criteria in that record's description.
@@ -50,9 +59,13 @@ Open questions, Glossary and Appendix are not requirement sections; an explicit
 requirement ID on an item overrides that exclusion. Do not treat every explanatory
 sentence or heading as a requirement.
 
-A module is the lowest feature heading containing requirement content within a
-requirement-bearing section, in source order. A flat list under Requirements uses
-"Functional requirements"; with no headings use one module named after the document.
+For a document without explicit IDs, the module is the parent heading of each
+record's feature section, or the document itself when there is no parent heading.
+Sibling feature sections therefore share a module (e.g. Item lifecycle and
+Activity history under Requirements are two records in one Requirements module).
+For documents with explicit IDs, use the lowest heading directly containing the
+items; a flat list uses Functional requirements and no headings uses the document.
+Allocate modules in source order.
 Document IDs are `PRD-n` by sorted path; module IDs are `M-n`; missing requirement
 IDs are `<module>.R<n>`. Reserve explicit IDs first and retain the collision rules
 in the skill. Two documents may share a feature code in their titles while keeping
@@ -85,7 +98,7 @@ Use only these optional requirement `scope` values:
 | `architecture` | Current requirement with evidenced architectural behavior; default when `scope` is omitted | Link the directly realizing nodes using the skill's realization rules. |
 | `ui` | Pure UI appearance, wording or copy with no architectural behavior | Keep `realized_by: []`; do not invent Components for presentation text. |
 | `superseded` | Historical rule explicitly replaced by another requirement or decision | Keep `realized_by: []`; report the replacement/evidence, keeping the old stable ID. |
-| `gap` | Architectural requirement with no plausible building block after the linkage search below | Keep `realized_by: []`; report the searched evidence and missing building block, never a fake link. |
+| `gap` | Architectural requirement with no code-supported building block after the linkage search below | Keep `realized_by: []`; report the searched evidence and missing building block, never a fake link. |
 
 A UI flow that submits a job or changes persisted state has architectural behavior;
 it is not pure `ui`. A historical date alone does not establish `superseded`.
@@ -93,8 +106,11 @@ Use `gap` for missing evidence rather than relabeling missing architecture as UI
 Before assigning gap, search existing Entrypoint/route/job/Component names and
 their evidence for each architecture requirement. Link plausible existing building
 blocks supported by code; exact acceptance-policy correctness is a separate
-question, not a reason to omit an evidenced architectural link. Gap is only for
-requirements with no plausible building block. Report prose/code mismatches with
+question, not a reason to omit an evidenced architectural link. Every `realized_by`
+pair must cite a repo-relative code path and relevant entrypoint/route/job/component
+symbol in the bootstrap report; a name or prose alone is not evidence. Omit links
+without code evidence; if none remains for a document architecture requirement,
+mark gap and report the searched evidence. Report prose/code mismatches with
 code taking precedence for the map; do not rewrite the requirement's source meaning.
 Retain requirements and their stable IDs across classifications. Update a gap to
 architecture when implementation evidence appears; do not mark a linked requirement

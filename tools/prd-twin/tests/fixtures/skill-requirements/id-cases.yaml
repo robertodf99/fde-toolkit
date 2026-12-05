@@ -1,0 +1,11 @@
+# Item/heading markup has been removed; ID-column examples keep trailing space.
+- {item: 'FR-1: List items', id: FR-1}
+- {item: 'REQ-12 Retrieve an item', id: REQ-12}
+- {item: 'US-3.1: Edit an item', id: US-3.1}
+- {item: 'AC-1 ', id: AC-1}
+- {item: 'Store items in S3', id: null}
+- {item: 'Use HTTP2 for transport', id: null}
+- {item: 'Follow ISO27001 guidance', id: null}
+- {item: 'Mention FR-1 as context', id: null}
+- {item: 'FR-1x is a label', id: null}
+- {item: 'FR-1.List items', id: null}
