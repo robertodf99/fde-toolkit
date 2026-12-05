@@ -98,7 +98,31 @@ class MermaidTests(unittest.TestCase):
         self.assertEqual(graph.count(' -->|'), 10)
         self.assertIn('n_extraction_2eworker -->|"http_call #40;1#41;"| n_extraction_2eocr', graph)
         filtered = render(model, requirement='F1', overview=True)
-        self.assertEqual(filtered.count(' -->|'), 2)
+        self.assertEqual(filtered.count(' -->|'), 3)
+        self.assertEqual(render(model, requirement='F1', overview=True, flow=False).count(' -->|'), 2)
         result = subprocess.run([sys.executable, '-m', 'prd_twin.cli', 'export', '--root', str(self.root), '--mermaid', '--overview', '--requirement', 'F1'], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout, filtered)
+
+    def test_requirement_and_module_follow_queue_hops_unless_no_flow_is_requested(self):
+        def change(data):
+            data['nodes'].append({'id': 'extraction.followup', 'kind': 'table_queue', 'name': 'Follow-up queue', 'description': ''})
+            data['relations'].extend([
+                {'from': 'extraction.worker', 'to': 'extraction.followup', 'kind': 'enqueues'},
+                {'from': 'integrations.service', 'to': 'extraction.followup', 'kind': 'consumes'},
+                {'from': 'integrations.service', 'to': 'ingestion.jobs', 'kind': 'enqueues'}])
+        mutate(self.root, 'components/extraction.yaml', change)
+        model = load_model(self.root)
+        for flag, id, kwargs in [('--requirement', 'F1', {'requirement': 'F1'}), ('--module', 'M1', {'module': 'M1'})]:
+            graph = render(model, **kwargs)
+            self.assertIn('Extraction worker', graph)
+            self.assertIn('ErpSyncService', graph)
+            self.assertNotIn('ERP API', graph)  # Calls do not expand the slice.
+            without = render(model, flow=False, **kwargs)
+            self.assertNotIn('Extraction worker', without)
+            self.assertNotIn('ErpSyncService', without)
+            command = [sys.executable, '-m', 'prd_twin.cli', 'export', '--root', str(self.root), '--mermaid', flag, id]
+            for args, expected in [([], graph), (['--no-flow'], without)]:
+                result = subprocess.run(command + args, capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout, expected)

@@ -27,6 +27,7 @@ def main(argv=None):
     export_parser.add_argument('--out', type=Path)
     export_parser.add_argument('--mermaid', action='store_true', required=True)
     export_parser.add_argument('--overview', action='store_true', help='Lift component connections to infrastructure nodes')
+    export_parser.add_argument('--no-flow', action='store_true', help='Limit slices to explicit realization links')
     filters = export_parser.add_mutually_exclusive_group()
     filters.add_argument('--requirement')
     filters.add_argument('--module')
@@ -42,7 +43,7 @@ def main(argv=None):
         if any(issue.level == 'error' for issue in issues) or (getattr(args, 'strict', False) and issues):
             return 1
         if args.command == 'export':
-            content = render_mermaid(model, args.requirement, args.module, args.overview)
+            content = render_mermaid(model, args.requirement, args.module, args.overview, not args.no_flow)
             if args.out:
                 args.out.parent.mkdir(parents=True, exist_ok=True)
                 args.out.write_text(content, encoding='utf-8')

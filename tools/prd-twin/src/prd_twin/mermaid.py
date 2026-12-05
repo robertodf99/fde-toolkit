@@ -12,8 +12,9 @@ def _label(value):
                    for char in value.replace('\n', ' ').replace('\r', ' '))
 
 
-def render(model, requirement=None, module=None, overview=False):
-    projection = project(graph_data(model), select_nodes(model, requirement, module), overview)
+def render(model, requirement=None, module=None, overview=False, flow=True):
+    selected = None if requirement is None and module is None else select_nodes(model, requirement, module)
+    projection = project(graph_data(model), selected, overview, flow)
     nodes = {node['id']: node for node in projection['nodes']}
     selected = set(nodes)
     # Escape punctuation, including underscores, so sanitisation is injective and stable.

@@ -28,8 +28,13 @@ def main():
         errors = []
         page.on('pageerror', lambda error: errors.append(str(error)))
 
-        def parity(model, requirement=None, module=None, overview=False):
-            expected = project(graph_data(model), select_nodes(model, requirement, module), overview)
+        def screenshot(filename):
+            # Let the canvas finish repainting after a synchronous layout/fit.
+            page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
+            page.screenshot(path=str(args.screenshots / filename), full_page=True)
+
+        def parity(model, requirement=None, module=None, overview=False, flow=True):
+            expected = project(graph_data(model), select_nodes(model, requirement, module), overview, flow)
             actual = page.evaluate("""() => ({nodes: cy.nodes().map(n => n.id()).sort(),
                 edges: cy.edges().map(e => [e.data('source'), e.data('target'), e.data('kind')]).sort()})""")
             assert actual['nodes'] == sorted(n['id'] for n in expected['nodes'])
@@ -59,6 +64,8 @@ def main():
             start = time.monotonic()
             page.goto(html.as_uri(), timeout=20000)
             page.wait_for_function("typeof cy !== 'undefined' && cy && cy.nodes().length > 0")
+            assert page.get_by_label('Downstream flow', exact=True).count() == 1
+            assert page.get_by_label('Downstream flow', exact=True).is_checked()
             default = 'overview' if name == 'large' else 'detail'
             assert page.get_by_label('Level', exact=True).input_value() == default
             parity(model, overview=default == 'overview')
@@ -66,7 +73,7 @@ def main():
             parity(model, overview=True)
             if args.screenshots:
                 filename = 'view-overview.png' if name == 'large' else 'view.png'
-                page.screenshot(path=str(args.screenshots / filename), full_page=True)
+                screenshot(filename)
             page.get_by_label('Level', exact=True).select_option('detail')
             parity(model)
             # Filtering always switches from Overview to Detail.
@@ -74,8 +81,17 @@ def main():
             page.get_by_label('Requirement', exact=True).select_option('F1')
             assert page.get_by_label('Level', exact=True).input_value() == 'detail'
             parity(model, requirement='F1')
+            if args.screenshots and name == 'example':
+                screenshot('view-flow.png')
+            page.get_by_label('Downstream flow', exact=True).uncheck()
+            parity(model, requirement='F1', flow=False)
+            page.get_by_label('Downstream flow', exact=True).check()
+            parity(model, requirement='F1')
             page.get_by_label('Level', exact=True).select_option('overview')
             parity(model, requirement='F1', overview=True)
+            page.get_by_label('Downstream flow', exact=True).uncheck()
+            parity(model, requirement='F1', overview=True, flow=False)
+            page.get_by_label('Downstream flow', exact=True).check()
             page.get_by_label('Module', exact=True).select_option('M1')
             assert page.get_by_label('Level', exact=True).input_value() == 'detail'
             parity(model, module='M1')
@@ -111,18 +127,21 @@ def main():
         page.evaluate("cy.getElementById('api.documents-router').emit('tap')")
         assert 'Scope: superseded' in page.locator('#requirements').inner_text()
         if args.screenshots:
-            page.screenshot(path=str(args.screenshots / 'view-scope.png'), full_page=True)
+            screenshot('view-scope.png')
         # Same hand-checked fixture as the CI-safe Python contract test.
         fixture = json.loads((Path(__file__).parent / 'fixtures/projection.json').read_text())
-        for level in ['detail', 'overview']:
-            actual = page.evaluate("""({fixture, level}) => {
-                twin.nodes = fixture.data.nodes; twin.edges = fixture.data.edges;
-                byId.clear(); twin.nodes.forEach(node => byId.set(node.id, node));
-                const result = projectGraph(new Set(fixture.selected), level === 'overview');
-                return {nodes: result.nodes.map(node => node.id).sort(),
-                    edges: result.edges.map(edge => [edge.source, edge.target, edge.kind]).sort()};
-            }""", {'fixture': fixture, 'level': level})
-            assert actual == fixture['expected'][level], level
+        for case in [fixture] + fixture['flow_cases']:
+            for level in ['detail', 'overview']:
+                for flow in [True, False]:
+                    actual = page.evaluate("""({fixture, level, flow}) => {
+                        twin.nodes = fixture.data.nodes; twin.edges = fixture.data.edges;
+                        byId.clear(); twin.nodes.forEach(node => byId.set(node.id, node));
+                        const result = projectGraph(new Set(fixture.selected), level === 'overview', flow);
+                        return {nodes: result.nodes.map(node => node.id).sort(),
+                            edges: result.edges.map(edge => [edge.source, edge.target, edge.kind]).sort()};
+                    }""", {'fixture': case, 'level': level, 'flow': flow})
+                    expected = case['expected'] if flow else case.get('no_flow', case['expected'])
+                    assert actual == expected[level], (case.get('name', 'base'), level, flow)
         print('Shared projection contract fixture passed in JavaScript.')
         assert not errors, errors
         browser.close()

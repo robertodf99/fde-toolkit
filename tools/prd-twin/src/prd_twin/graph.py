@@ -44,10 +44,46 @@ def graph_data(model):
     }
 
 
-def project(data, selected=None, overview=False):
-    """Filter original endpoints first; deployment context never introduces edges."""
+def downstream_nodes(data, selected):
+    """Follow enqueue/consume queue hops only, including aliases and cycles."""
     nodes = {node['id']: node for node in data['nodes']}
-    selected = set(nodes) if selected is None else set(selected)
+    producers, consumers = {}, {}
+    for edge in data['edges']:
+        if nodes[edge['target']]['core'] != 'Queue':
+            continue
+        if edge['core'] == 'enqueues':
+            producers.setdefault(edge['source'], []).append(edge['target'])
+        elif edge['core'] == 'consumes':
+            consumers.setdefault(edge['target'], []).append(edge['source'])
+    selected = set(selected)
+    pending = list(selected)
+    visited_nodes, visited_queues = set(), set()
+    while pending:
+        source = pending.pop()
+        if source in visited_nodes:
+            continue
+        visited_nodes.add(source)
+        for queue in producers.get(source, []):
+            if queue in visited_queues:
+                continue
+            visited_queues.add(queue)
+            selected.add(queue)
+            for consumer in consumers.get(queue, []):
+                selected.add(consumer)
+                if consumer not in visited_nodes:
+                    pending.append(consumer)
+    return selected
+
+
+def project(data, selected=None, overview=False, flow=True):
+    """Expand queue flow before filtering endpoints; parents remain context only."""
+    nodes = {node['id']: node for node in data['nodes']}
+    if selected is None:
+        selected = set(nodes)
+    elif flow:
+        selected = downstream_nodes(data, selected)
+    else:
+        selected = set(selected)
     edges = [edge for edge in data['edges'] if edge['source'] in selected and edge['target'] in selected]
     if not overview:
         visible = selected | {nodes[id]['parent'] for id in selected if 'parent' in nodes[id]}

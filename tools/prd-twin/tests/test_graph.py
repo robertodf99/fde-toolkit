@@ -47,7 +47,7 @@ class ProjectionTests(unittest.TestCase):
         self.assertNotIn('triggers', {e['kind'] for e in detail['edges']})
         selected.add('api.app')
         self.assertIn('triggers', {e['kind'] for e in project(data, selected)['edges']})
-        filtered_overview = project(data, select_nodes(self.model, requirement='F1'), overview=True)
+        filtered_overview = project(data, select_nodes(self.model, requirement='F1'), overview=True, flow=False)
         self.assertEqual({n['id'] for n in filtered_overview['nodes']}, {'api.app', 'ingestion.jobs', 'ingestion.blobs'})
         self.assertEqual(len(filtered_overview['edges']), 2)
         self.assertEqual(project(data, set(), overview=True), {'nodes': [], 'edges': []})
@@ -69,6 +69,20 @@ class ProjectionTests(unittest.TestCase):
                 self.assertEqual(summary, fixture['expected'][level])
                 if level == 'overview':
                     self.assertTrue(all('parent' not in node for node in result['nodes']))
+
+    def test_downstream_queue_flow_contract_and_no_flow(self):
+        fixture = json.loads((Path(__file__).parent / 'fixtures/projection.json').read_text())
+        for case in fixture['flow_cases']:
+            for level in ['detail', 'overview']:
+                for flow in [True, False]:
+                    with self.subTest(case=case['name'], level=level, flow=flow):
+                        result = project(case['data'], case['selected'], overview=level == 'overview', flow=flow)
+                        summary = {'nodes': sorted(node['id'] for node in result['nodes']),
+                                   'edges': sorted([e['source'], e['target'], e['kind']] for e in result['edges'])}
+                        self.assertEqual(summary, case['expected' if flow else 'no_flow'][level])
+            # A selected queue alone does not imply an enqueue from the slice.
+            result = project(case['data'], ['q1'])
+            self.assertEqual({n['id'] for n in result['nodes']}, {'q1', 'api'})
 
     def test_large_manifest_reduces_1027_nodes_and_4400_edges_to_a_small_overview(self):
         with tempfile.TemporaryDirectory() as temp:

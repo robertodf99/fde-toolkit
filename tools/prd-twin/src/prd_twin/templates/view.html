@@ -17,6 +17,7 @@ label { display: grid; gap: 5px; font-size: 11px; font-weight: 650; letter-spaci
 select, button { font: inherit; font-size: 13px; color: #17283e; background: #fff; border: 1px solid #cbd5e1; border-radius: 7px; padding: 9px 12px; min-height: 38px; }
 select { min-width: 220px; max-width: 350px; }
 #level { min-width: 130px; }
+.flow-control { display: flex; align-items: center; gap: 6px; min-height: 38px; white-space: nowrap; text-transform: none; letter-spacing: 0; font-weight: 500; }
 button { cursor: pointer; }
 button:hover { background: #eff4fc; }
 button:focus-visible, select:focus-visible { outline: 3px solid #60a5fa; outline-offset: 2px; }
@@ -48,6 +49,7 @@ footer { padding: 10px 30px; font-size: 11px; color: #63748b; }
 <label>Level<select id="level" aria-label="Level"><option value="overview">Overview</option><option value="detail">Detail</option></select></label>
 <label>Module<select id="module" aria-label="Module"><option value="">All modules</option></select></label>
 <label>Requirement<select id="requirement" aria-label="Requirement"><option value="">All requirements</option></select></label>
+<label class="flow-control"><input type="checkbox" id="flow" aria-label="Downstream flow" checked>Downstream flow</label>
 <button id="reset" type="button">Reset filters</button><button id="fit" type="button">Fit graph</button>
 <p id="status" role="status">Loading graph…</p>
 </div>
@@ -64,6 +66,7 @@ const twin = JSON.parse(document.getElementById('twin-data').textContent);
 const byId = new Map(twin.nodes.map(node => [node.id, node]));
 const levelFilter = document.getElementById('level');
 levelFilter.value = twin.defaultLevel;
+const flowFilter = document.getElementById('flow');
 const moduleFilter = document.getElementById('module');
 const requirementFilter = document.getElementById('requirement');
 const status = document.getElementById('status');
@@ -86,8 +89,34 @@ for (const [core, style] of Object.entries(twin.styles)) {
   const swatch = document.createElement('span'); swatch.className = 'swatch'; swatch.style.backgroundColor = style.colour;
   key.append(swatch, document.createTextNode(core)); document.getElementById('legend').appendChild(key);
 }
+function downstreamNodes(selected) {
+  const producers = new Map(), consumers = new Map();
+  function append(map, key, value) { if (!map.has(key)) map.set(key, []); map.get(key).push(value); }
+  for (const edge of twin.edges) {
+    if (byId.get(edge.target).core !== 'Queue') continue;
+    if (edge.core === 'enqueues') append(producers, edge.source, edge.target);
+    else if (edge.core === 'consumes') append(consumers, edge.target, edge.source);
+  }
+  selected = new Set(selected);
+  const pending = Array.from(selected), visitedNodes = new Set(), visitedQueues = new Set();
+  while (pending.length) {
+    const source = pending.pop();
+    if (visitedNodes.has(source)) continue;
+    visitedNodes.add(source);
+    for (const queue of producers.get(source) || []) {
+      if (visitedQueues.has(queue)) continue;
+      visitedQueues.add(queue); selected.add(queue);
+      for (const consumer of consumers.get(queue) || []) {
+        selected.add(consumer);
+        if (!visitedNodes.has(consumer)) pending.push(consumer);
+      }
+    }
+  }
+  return selected;
+}
 // Keep these projection rules aligned with graph.project; the browser smoke checks parity.
-function projectGraph(selected, overview) {
+function projectGraph(selected, overview, flow = true) {
+  if (flow) selected = downstreamNodes(selected);
   const edges = twin.edges.filter(edge => selected.has(edge.source) && selected.has(edge.target));
   if (!overview) {
     const visible = new Set(selected);
@@ -164,7 +193,7 @@ if (typeof cytoscape === 'undefined') {
     const requirements = twin.requirements.filter(r => requirementFilter.value ? r.id === requirementFilter.value : (!moduleFilter.value || r.module === moduleFilter.value));
     const filtered = Boolean(requirementFilter.value || moduleFilter.value);
     const selected = new Set(filtered ? requirements.flatMap(r => r.nodes) : twin.nodes.map(n => n.id));
-    const {nodes, edges} = projectGraph(selected, levelFilter.value === 'overview');
+    const {nodes, edges} = projectGraph(selected, levelFilter.value === 'overview', filtered && flowFilter.checked);
     cy.batch(() => {
       cy.elements().remove();
       cy.add([...nodes.map(data => ({data})), ...edges.map((data, i) => ({data: {...data, id: '__edge' + i}, classes: levelFilter.value === 'overview' ? 'overview' : ''}))]);
@@ -187,6 +216,7 @@ if (typeof cytoscape === 'undefined') {
     document.getElementById('detail-extra').hidden = true;
   }
   levelFilter.addEventListener('change', updateGraph);
+  flowFilter.addEventListener('change', updateGraph);
   moduleFilter.addEventListener('change', () => { requirementsOptions(); levelFilter.value = defaultLevel(); updateGraph(); });
   requirementFilter.addEventListener('change', () => { levelFilter.value = defaultLevel(); updateGraph(); });
   document.getElementById('reset').addEventListener('click', () => { moduleFilter.value = ''; requirementsOptions(); levelFilter.value = defaultLevel(); updateGraph(); });

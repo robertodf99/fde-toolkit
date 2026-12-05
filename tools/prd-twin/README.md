@@ -17,6 +17,7 @@ uv run --locked prd-twin view --root examples/invoice-extraction
 uv run --locked prd-twin export --mermaid --root examples/invoice-extraction
 uv run --locked prd-twin export --mermaid --overview --root examples/invoice-extraction
 uv run --locked prd-twin export --mermaid --root examples/invoice-extraction --requirement F1
+uv run --locked prd-twin export --mermaid --root examples/invoice-extraction --requirement F1 --no-flow
 uv run --locked prd-twin export --mermaid --root examples/invoice-extraction --module M3 --out /tmp/erp.mmd
 ```
 
@@ -63,9 +64,20 @@ open in Detail. Selecting a module or requirement switches to Detail. You can
 then choose Overview for that filtered selection. Reset filters restores the
 size-based default.
 
-HTML and Mermaid use the same filter rule: an edge is included only when **both
-original endpoints are directly selected by the requirements**. Deployment
-parents added as context do not introduce extra edges. Filtering happens before
+HTML and Mermaid use the same slice rule. Start with the requirement/module's
+realizing nodes. **Downstream flow is on by default:** for each selected node
+that enqueues to a Queue, include that Queue and all nodes that consume it.
+Repeat from the consumers until there are no new queue hops. Profile aliases
+use their core `enqueues`/`consumes` relations; only core Queue targets expand
+flow. Queues with no consumers remain visible, and cycles terminate safely.
+Calls, reads, writes and deployment containment do not expand the slice. A Queue
+selected on its own does not add consumers without an enqueue from the slice.
+
+Show edges whose original endpoints are both in the resulting selected set.
+Deployment parents added as context do not introduce edges or start new flow.
+Uncheck **Downstream flow** in the HTML or pass `export --mermaid --no-flow` to
+use only explicit realization links. The setting affects slices; an unfiltered
+view still includes the whole graph. Expansion and filtering happen before
 Overview lifting and aggregation. Use `export --mermaid --overview`, optionally
 with `--requirement` or `--module`, for the same Overview projection.
 
@@ -174,7 +186,7 @@ and `export --mermaid` run validation before generating output.
 | `check [--strict]` | Diagnostics as `<file>: error: <message>` or `warning` on stderr |
 | `build [--out PATH]` | `.prd-twin/build/twin.sqlite`, printed on stdout |
 | `view [--out PATH]` | `.prd-twin/build/twin.html`, printed on stdout |
-| `export --mermaid [--overview] [--out PATH] [--requirement ID \| --module ID]` | Deterministic Mermaid on stdout, or in the chosen file |
+| `export --mermaid [--overview] [--no-flow] [--out PATH] [--requirement ID \| --module ID]` | Deterministic Mermaid on stdout, or in the chosen file |
 
 Exit codes: **0** success (warnings allowed), **1** validation errors or warnings
 with `check --strict`, **2** usage error, missing `.prd-twin/`, or I/O failure.
@@ -215,7 +227,8 @@ uv run --python 3.9 python -m unittest discover -s tests -v
 
 Tests mutate temporary copies of the example: schema and reference errors,
 warning behavior, CLI exit codes, atomic/repeatable builds, core mapping,
-HTML data escaping, deterministic/filtered Mermaid, and a synthetic manifest
+requirement scopes, transitive queue flow, HTML data escaping,
+deterministic/filtered Mermaid, and a synthetic manifest
 with 1,027 nodes and 4,400 edges (27 nodes / 144 aggregated edges in Overview).
 The small example's index rebuild is checked against a one-second budget. For browser verification,
 open the example HTML, filter F1, select a node and inspect its evidence and
