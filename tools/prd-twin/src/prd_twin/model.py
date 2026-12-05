@@ -3,10 +3,28 @@
 from dataclasses import dataclass, field
 import json
 from pathlib import Path
+import re
 from typing import Dict, List, Optional
 
 import yaml
 from jsonschema import Draft202012Validator
+
+
+MOUNT_REFERENCE_ERROR = 'record a mount-independent reference, not a local path'
+
+
+def is_local_document_uri(value):
+    def local_path(text):
+        return text.startswith(('/', '~', '\\')) or bool(re.match(r'^[A-Za-z]:[\\/]', text))
+
+    if local_path(value):
+        return True
+    scheme, separator, reference = value.partition(':')
+    if scheme.lower() == 'file':
+        return True
+    if reference.startswith('//') and scheme.lower() != 'local':
+        return reference.startswith('///') or '\\' in reference
+    return bool(separator) and local_path(reference)
 
 
 @dataclass(frozen=True)
@@ -145,7 +163,13 @@ def load_model(root):
         errors = sorted(Draft202012Validator(schema).iter_errors(data), key=lambda e: str(list(e.path)))
         for error in errors:
             location = '.'.join(str(part) for part in error.path) or '<root>'
-            issues.append(Issue('error', source, f'{location}: {error.message}'))
+            parts = list(error.path)
+            message = error.message
+            if (schema_name == 'requirements' and len(parts) == 3 and parts[0] == 'documents'
+                    and parts[2] == 'uri' and isinstance(error.instance, str)
+                    and is_local_document_uri(error.instance)):
+                message = MOUNT_REFERENCE_ERROR
+            issues.append(Issue('error', source, f'{location}: {message}'))
         return data
 
     profile_data = read(directory / 'profile.yaml', 'profile')

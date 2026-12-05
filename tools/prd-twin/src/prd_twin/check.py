@@ -3,7 +3,7 @@
 from collections import Counter
 from pathlib import Path
 
-from .model import Issue
+from .model import Issue, MOUNT_REFERENCE_ERROR, is_local_document_uri
 
 
 def check(model):
@@ -40,6 +40,8 @@ def check(model):
         if module.document is not None and module.document not in documents:
             issue(module, f'Unknown document {module.document} for {module.id}')
     for document in model.documents:
+        if document.uri is not None and is_local_document_uri(document.uri):
+            issue(document, f'Document {document.id}: {MOUNT_REFERENCE_ERROR}')
         if document.revision is not None and document.uri is None:
             issue(document, f'Document {document.id} revision requires uri')
     for requirement in model.requirements:

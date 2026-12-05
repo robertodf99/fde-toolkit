@@ -31,6 +31,42 @@ within that document, without creating a new document identity.
 
 ## External PRDs
 
+### Files on disk and synced folders
+
+A caller may select any local file or folder outside the repo, including synced
+Google Drive for desktop, OneDrive, Dropbox or Box Drive folders. Real files have
+content: read `.md`/`.txt` directly; read `.docx`/`.pdf`/`.odt` only with a text
+extractor already installed (e.g. pandoc or pdftotext), never install one. If none
+is installed, use the source's MCP connector when available and able to identify
+that file; otherwise report and skip the file as a coverage limitation.
+
+Native cloud `.gdoc`/`.gsheet`/`.gslides` files are JSON stubs, not content.
+Project only their `doc_id` field with an available local JSON reader; do not
+print/use/retain account/email fields. Fetch content by that id through the source
+connector; missing connector/authentication means STOP/report. Record the cloud
+URL, e.g. `https://docs.google.com/document/d/FAKE_PRD_ID/edit` for a `.gdoc`.
+Use the corresponding spreadsheets/presentation URL for the other Google stubs.
+
+Never record absolute local paths in manifests or reports; roots are transient
+tool inputs only. For a disk-read file use its cloud URL when known, otherwise a
+mount-independent `<provider>:<path>` below the synced root or caller-given folder:
+`gdrive:Shared drives/Product/prd.md`, `onedrive:Specs/prd.docx`,
+`dropbox:Product/prd.pdf`, `box:Product/prd.odt`, or `local:specs/prd.md`.
+Use the provider established by caller/sync-root context, otherwise `local`;
+never guess a cloud URL from a filename. For a single file without a supplied or
+known synced root, use its parent as the transient root.
+Normalize relative path separators to `/`. Revision is the content file's mtime
+as UTC ISO 8601, e.g. `2000-01-01T00:00:00Z`, not the extraction time.
+Stub mtime is not a cloud content revision; use connector modifiedTime/version.
+
+Use the same selection filter, common PRD parsing, no-copy policy, path-then-URI
+ordering and confirmation gate for discovered folders. Keep only successfully
+read document records, report skipped files, and stop if all selected sources
+are unreadable. Disk-read provenance is reported alongside the mount-independent
+reference and revision; never persist machine-specific roots or source content.
+
+### Cloud sources
+
 Explicit external links/file IDs use the source's available MCP connector to
 read/export text or Markdown; only an explicitly named external folder permits
 external candidate discovery, and its proposed documents require confirmation.
@@ -46,6 +82,9 @@ The CLI stores metadata and never fetches a URI. Update refetches only affected
 documents or on request; a changed revision is reported as "document revised",
 with re-extraction/revision changes only on request. Unreachable connectors leave
 records unchanged. An external extraction retains `source: document`.
+URI accepts any `<scheme>:<reference>`; `file:` references and absolute/home paths
+are rejected, including when a local path follows the scheme. URI references are
+metadata only: the CLI never resolves them against the local filesystem.
 
 ## Common PRD structure
 

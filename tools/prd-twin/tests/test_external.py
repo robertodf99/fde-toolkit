@@ -1,10 +1,14 @@
 from contextlib import closing
+from datetime import datetime, timezone
 import json
+import os
 from pathlib import Path
 import shutil
 import socket
 import sqlite3
 import tempfile
+import subprocess
+import sys
 import unittest
 from unittest.mock import patch
 
@@ -54,11 +58,51 @@ class ExternalDocumentTests(SkillCliMixin, unittest.TestCase):
             self.assertEqual(check(load_model(self.root)), [])
         for fields in ({}, {'path': 'entry.py', 'uri': 'gdrive://FAKE_PRD_ID'},
                        {'path': 'entry.py', 'revision': 'fake'}, {'uri': ''},
-                       {'uri': 'not-a-uri'}, {'uri': 'https://'}, {'uri': 'gdrive://has space'}):
+                       {'uri': 'not-a-uri'}, {'uri': 'https://'}, {'uri': 'gdrive:'}):
             with self.subTest(fields=fields):
                 self.document(dict(base, **fields))
                 with self.assertRaises(ManifestError):
                     load_model(self.root)
+
+    def test_mount_independent_references_need_no_access_to_the_source(self):
+        cases = json.loads((FIXTURES / 'local-documents/references.json').read_text())
+        for uri in cases['uris']:
+            with self.subTest(uri=uri):
+                self.document(dict(id='PRD-1', title='Item requirements', uri=uri,
+                                   revision=cases['revision']))
+                with patch.object(socket.socket, 'connect', side_effect=AssertionError('No network reads')):
+                    model = load_model(self.root)
+                    self.assertEqual(check(model), [])
+                self.cli(self.root, 'check', '--strict')
+        source = self.root.parent / 'synced-source.md'
+        source.write_text('# Synthetic requirements\n')
+        os.utime(source, (946684800, 946684800))
+        revision = datetime.fromtimestamp(source.stat().st_mtime, timezone.utc).isoformat().replace('+00:00', 'Z')
+        self.assertEqual(revision, cases['revision'])
+
+    def test_local_path_uris_have_a_clear_error_without_echoing_the_path(self):
+        fake_absolute = '/' + 'Users' + '/x/prd.md'
+        for uri in ('file:///fake/prd.md', 'FILE:fake.md', fake_absolute, '~/prd.md',
+                    r'C:\fake\prd.md', 'C:/fake/prd.md', 'local:' + fake_absolute,
+                    'gdrive:~/prd.md', r'onedrive:C:\fake\prd.md', 'local:///fake/prd.md'):
+            with self.subTest(uri=uri):
+                self.document(dict(id='PRD-1', title='Item requirements', uri=uri))
+                result = subprocess.run([sys.executable, '-m', 'prd_twin.cli', 'check', '--strict',
+                                         '--root', str(self.root)], text=True, capture_output=True)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn('record a mount-independent reference, not a local path', result.stderr)
+                self.assertNotIn(uri, result.stderr)
+
+    def test_native_stub_fixture_retains_only_document_identity(self):
+        stub = json.loads((FIXTURES / 'local-documents/fake.gdoc').read_text())
+        uri = 'https://docs.google.com/document/d/' + stub['doc_id'] + '/edit'
+        self.document(dict(id='PRD-1', title='Item requirements', uri=uri))
+        model = load_model(self.root)
+        self.assertEqual(check(model), [])
+        self.assertEqual(model.documents[0].uri, 'https://docs.google.com/document/d/FAKE_PRD_ID/edit')
+        metadata = (self.root / '.prd-twin/requirements.yaml').read_text()
+        self.assertNotIn('account', metadata)
+        self.assertNotIn('email', metadata)
 
     def test_path_validation_is_unchanged(self):
         self.document(dict(id='PRD-1', title='Local requirements', path='missing.md'))
@@ -76,3 +120,9 @@ class ExternalDocumentTests(SkillCliMixin, unittest.TestCase):
         update = (SKILLS / 'prd-twin-update/SKILL.md').read_text()
         self.assertIn('document revised', update)
         self.assertIn('refetch only', update)
+        reference = (SKILLS / 'prd-twin-index/references/requirements.md').read_text()
+        for instruction in ('doc_id', '.gdoc', '.gsheet', '.gslides', 'extractor',
+                            'never install', 'absolute local paths', 'mtime', 'UTC ISO 8601'):
+            self.assertIn(instruction, reference)
+        self.assertIn('mtime', update)
+        self.assertIn('comparison unavailable', update)

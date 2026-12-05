@@ -96,11 +96,24 @@ These staged checks exit non-zero with `Unknown relation endpoint`.
 
 ## External PRDs
 
-Give the bootstrap skill explicit document links/file IDs, or an external folder
+For cloud sources, give the bootstrap skill explicit links/file IDs or a cloud folder
 whose candidate list you will confirm. It discovers an available MCP connector
 for that source, reads/exports text or Markdown and applies the same common PRD
 rules. Missing connectors or authentication stop extraction with a report;
 there is no curl fallback. Discovery otherwise stays repo-only.
+
+Caller-provided local/synced folders (Google Drive for desktop, OneDrive, Dropbox,
+Box Drive or any local folder) use disk first: read Markdown/text directly, and
+DOCX/PDF/ODT with an already-installed extractor only. Never install an extractor;
+without one, use the source connector if available, otherwise report/skip the file.
+Native `.gdoc`/`.gsheet`/`.gslides` JSON stubs contain no document content: read
+only `doc_id`, ignore account/email fields and use the connector by id; no connector
+means stop/report. Keep the cloud URL when known, otherwise a mount-independent
+reference such as `gdrive:Shared drives/Product/prd.md`, `onedrive:Specs/prd.docx`
+or `local:specs/prd.md`. Never store absolute local paths or copy source content.
+For disk-read content, revision is file mtime in UTC ISO 8601. Discovered folders
+still need confirmation. Update compares mtime only with a caller-provided folder;
+otherwise it reports comparison unavailable. Stubs use cloud revisions, not stub mtime.
 
 Keep fetched content out of the repo and `.prd-twin`; only metadata and extracted
 requirements/modules are retained. For example:
@@ -115,6 +128,8 @@ documents:
 
 A document needs exactly one `path` or `uri`; revision is optional and only valid
 with URI. Connector references such as `gdrive://FAKE_PRD_ID` are also accepted.
+URI accepts `<scheme>:<reference>` including relative paths with spaces; `file:`
+and absolute/home paths are rejected with a mount-independent-reference diagnostic.
 Number repo documents by bytewise path first, then external documents by URI.
 External requirements retain `source: document` and ordinary module/ID rules.
 The CLI never fetches URIs. The view's Documents disclosure shows source/revision,

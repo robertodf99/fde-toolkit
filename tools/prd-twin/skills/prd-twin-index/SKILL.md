@@ -41,7 +41,20 @@ For explicit document paths/globs, expand tracked files with `git ls-files --
 bytewise and use the eligible list without asking again. Report invalid paths
 and unmatched explicit globs rather than silently changing the requested list.
 
-For caller-supplied external links, file IDs or folders, search available tools
+For a caller-supplied local file/folder outside the repo, read real files directly
+before considering a connector: Markdown/text as-is; DOCX/PDF/ODT only through a
+text extractor already installed, never install one. Without an extractor use
+the source's MCP connector if available and resolvable; otherwise report and skip
+that file as a coverage limitation. Native cloud stubs (`.gdoc`, `.gsheet`,
+`.gslides`) contain no document content: emit only `doc_id` from their JSON,
+ignoring account/email fields, then fetch by id through the connector. Missing
+connector/authentication for a stub means STOP/report, not invented content.
+Store the cloud URL when known; otherwise use a mount-independent
+`<provider>:<relative-path>` below the synced root or caller's folder, never an
+absolute local path. For disk-read content, revision is file mtime in UTC ISO 8601;
+stub content uses connector revision instead. Follow the [local source rules](references/requirements.md#external-prds).
+
+For caller-supplied external links, file IDs or cloud folders, search available tools
 by source name (e.g. Google Drive/Docs, Notion, Confluence or SharePoint) for an
 MCP connector. Fetch each selected document through that connector as text/Markdown
 and apply the same selection filter and common PRD structure. If no connector is
@@ -55,6 +68,12 @@ Candidate discovery stays repo-only unless the caller names an external folder.
 Folder candidates need human confirmation; explicit external document selections
 need no second approval. See [External PRDs](references/requirements.md#external-prds).
 
+Caller-named local folders use the same selection filter and confirmation gate as
+discovered cloud folders; explicit files need no second confirmation. Do not copy
+local source content into the repo or `.prd-twin`. Report skipped sources and
+retain only successfully read selections; if all selected files are unreadable,
+stop rather than switch to code-only.
+
 When no explicit document selection was supplied, propose repo PRD/spec candidates
 with one-line reasons, applying the
 [content selection rules](references/requirements.md); guides/marketing and
@@ -65,7 +84,7 @@ Wait before extracting, allocating IDs or writing manifests. With neither select
 documents nor PRD candidates, proceed in **code-only** mode without stopping and report that choice.
 Non-PRD feature prose remains evidence for capabilities, not another document.
 
-The selected paths/URIs become exactly `requirements.yaml` → `documents`, the source
+The successfully read selected paths/URIs become exactly `requirements.yaml` → `documents`, the source
 of truth. Document mode never supplements them with inferred capabilities unless
 the caller explicitly requests **mixed mode**. Code-only mode has no document or
 module records. Read the whole repository's architecture evidence in every mode.
@@ -244,7 +263,8 @@ After strict success run `prd-twin view --root <repository-root>` and report the
 HTML path. Generated `.prd-twin/build/` is ignored, never committed as source.
 
 Deliver: PRDs/domains covered; assigned or disambiguated IDs and source sections;
-mode and confirmed paths (if any); requirement counts per document with exceptions,
+mode and confirmed repo paths/mount-independent references (if any), disk/connector
+provenance and revision (never absolute local paths); requirement counts per document with exceptions,
 document/inferred counts, code citations per realization link, scope counts and each
 gap/superseded decision with evidence;
 profile choices and any added concrete kinds; counts per core kind and Component

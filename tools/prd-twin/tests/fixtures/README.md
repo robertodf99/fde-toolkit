@@ -65,6 +65,10 @@ No endpoints, credentials, runtime data or real-repository outputs are needed.
   HTTP(S) as links, connector references as text and revision text safely.
   ID cases cover bare IDs and document-level prefix evidence; grouping cases also
   cover 40 flat + 1 elsewhere and 41 flat + 2 elsewhere without collapsing the flat set.
+- `local-documents/`: fake native-cloud stub identity and provider-relative
+  references, including spaces, with a fixed UTC modification-time revision.
+  Tests keep synthetic source files outside the temporary target repo, retain
+  only the stub document id and reject local paths without echoing them in errors.
 
 `test_skills.py` and the CLI tests validate these contracts, IDs, evidence, catalog
 mappings and minimal patches. They do not prove that a model follows the skills.

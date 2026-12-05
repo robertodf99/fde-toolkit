@@ -46,7 +46,16 @@ the PR clearly adds a PRD/spec or the human explicitly requests it; report
 ambiguous additions as candidates for the human. Update an existing
 record's path for a rename rather than creating a new document. Follow the
 [document and scope rules](../prd-twin-index/references/requirements.md).
-For `uri` documents, refetch only when the change touches that document's
+For disk-read documents, compare the content file's mtime only when the caller
+provides the folder and the source can be resolved beneath it. Otherwise report
+**comparison unavailable** and preserve records; never guess a machine-specific
+mount from the URI. Use the caller context or bootstrap provenance to distinguish
+disk reads from connector reads, including when both use a cloud URL. If that
+provenance is unknown, report the mtime comparison unavailable rather than equate
+a connector revision with file mtime. A changed mtime means **document revised**;
+re-extract/update the recorded revision only on request. For stubs use the cloud
+connector revision, never stub mtime.
+For other `uri` documents, refetch only when the change touches that document's
 requirements or the caller asks. Use the source's available MCP connector and
 the bootstrap [external-document rules](../prd-twin-index/references/requirements.md#external-prds).
 Compare its revision with the recorded value: changed means report **document revised**;
