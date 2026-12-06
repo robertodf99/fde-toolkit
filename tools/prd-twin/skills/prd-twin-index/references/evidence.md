@@ -5,8 +5,8 @@ From the repository root, collect this inventory before reading domains:
 ```sh
 git ls-files | LC_ALL=C sort
 git ls-files -- '*.md' '*.mdx' '*.rst' '*.txt' '*.adoc' '*.pdf' '*.docx' | LC_ALL=C sort
-git ls-files -- '*Dockerfile*' '*compose*.yml' '*compose*.yaml' '*.tf' '*.tf.json' '*cron*' '*Procfile*' '*Chart.yaml' '*values*.yaml' '*deployment*.yaml' '*deployment*.yml' '*serverless*' '*vercel.json' '*package.json' '*pyproject.toml' '*Cargo.toml' '*go.mod' '*.csproj' '*pom.xml' 'hardhat.config.*' '*foundry.toml' '*serverless.yml' '*template.yaml' '*cdk.json' '*app.json' '*AndroidManifest.xml' '*Info.plist' '*pubspec.yaml' | LC_ALL=C sort
-git ls-files -- '*.yaml' '*.yml' '*.json' '*.toml' '*.sql' '*.py' '*.ts' '*.tsx' '*.js' '*.go' '*.rs' '*.java' '*.kt' '*.cs' '*.rb' '*.php' '*.sh' '*.sol' '*.vy' '*.move' '*.swift' '*.dart' '*.kt' '*prompt*' | LC_ALL=C sort
+git ls-files -- '*Dockerfile*' '*compose*.yml' '*compose*.yaml' '*.tf' '*.tf.json' '*cron*' '*Procfile*' '*Chart.yaml' '*values*.yaml' '*deployment*.yaml' '*deployment*.yml' '*serverless*' '*vercel.json' '*package.json' '*pyproject.toml' '*Cargo.toml' '*go.mod' '*.csproj' '*pom.xml' '*serverless.yml' '*template.yaml' '*cdk.json' '*app.json' '*AndroidManifest.xml' '*Info.plist' '*pubspec.yaml' | LC_ALL=C sort
+git ls-files -- '*.yaml' '*.yml' '*.json' '*.toml' '*.sql' '*.py' '*.ts' '*.tsx' '*.js' '*.go' '*.rs' '*.java' '*.kt' '*.cs' '*.rb' '*.php' '*.sh' '*.swift' '*.dart' '*.kt' '*prompt*' | LC_ALL=C sort
 ```
 
 Git pathspec `*` spans directories here. The first, complete list is the coverage
@@ -71,12 +71,8 @@ Never invent content for either case. When evidence disagrees, code wins for the
 architecture; retain the PRD's source meaning and report the mismatch.
 
 For code-only capabilities, consult non-PRD README/docs feature lists first, then
-Entrypoint groups, contract facets/public interfaces and SDK/library exports.
+Entrypoint groups and SDK/library exports.
 Frontend/mobile routes are architectural entry modules, not every UI component.
-Trace serverless deployment descriptors to function handlers. For contract systems,
-read deployment scripts, proxy/diamond/facet wiring and factory-created types,
-following [contract boundaries](kinds.md#contract-boundaries); omit runtime
-instances. Off-chain code calls in-repository facets directly; use a blockchain
-External for out-of-repository contracts, raw RPC/indexing and event reads.
+Trace serverless deployment descriptors to function handlers.
 Published package exports and CLI command modules provide boundaries even without
-a long-running server. Do not execute builds, deployment scripts or chain calls.
+a long-running server. Do not execute builds or deployment scripts.

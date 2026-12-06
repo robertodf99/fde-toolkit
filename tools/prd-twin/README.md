@@ -50,8 +50,8 @@ An explicit list/globs bypasses the question. Inference alongside selected docum
 requires an explicit mixed-mode request. Inferred capabilities describe observed
 behavior, never invented product intent or missing features.
 
-The skill builds architecture first, then groups feature prose, Entrypoint groups,
-contract interfaces and SDK exports into cohesive capabilities. It merges CRUD and
+The skill builds architecture first, then groups feature prose, Entrypoint groups
+and SDK exports into cohesive capabilities. It merges CRUD and
 excludes operational/development plumbing. It targets roughly one capability per
 entry group, tens per repo at most, with counts and exceptions reported.
 
@@ -73,22 +73,20 @@ ID column and are followed by `:` or whitespace, not merely mentioned mid-text. 
 inaccessible documents separately from omitted readable sections as limitations.
 See the [requirement rules](skills/prd-twin-index/references/requirements.md).
 
-Apply Component eligibility per package. When an owner has more than 40 eligible
-Components, group by service directory. A directory with more than 40 eligible
-modules uses the [filename-prefix helper](skills/prd-twin-index/references/kinds.md#large-flat-directories):
-prefixes need at least 3 members, buckets over 40 split further, and unmatched
-modules stay individual. Generic leading tokens are skipped. Report groups/counts
-and leftovers. Updates join an existing matching prefix group, proposing re-split
-when it passes 40; ungrouped legacy siblings stay ungrouped pending a proposal.
+Map one Component per eligible top-level service area under the source root; see the [rules](skills/prd-twin-index/references/kinds.md#component-service-areas).
+Loose root modules join the area matching their first filename word, or `<domain>.core`.
+Use `<domain>.<area-slug>` IDs (kind suffix on collisions), area names and behavioral descriptions.
+Area paths point to directories; core paths list sorted loose files.
+New files in an area need no edit; new areas add nodes; loose files join an area or core.
+Preserve existing per-file IDs and propose any collapse instead of applying it.
+
 Unused infrastructure declarations are reported, not
 nodes. Published libraries/SDKs retain their library boundary and hosted public_api
 facade; private packages belong to their one consumer or a shared domain without
-`runs_in` for several consumers. A deployed on-chain link library is a contract.
+`runs_in` for several consumers.
 Publication needs publishConfig/release/registry evidence; exports alone does not
 establish it, and `private: true` means private.
-Contract systems include proxy/facets and one boundary per factory-created type,
-never per instance; large facet sets are reported exceptions, grouped only for
-variants of the same behavior. See the [catalog](skills/prd-twin-index/references/kinds.md).
+See the [catalog](skills/prd-twin-index/references/kinds.md).
 
 Code takes precedence over prose for architecture. Report mismatches, including
 pinned versions differing from in-repo source. Use tracked sources for generated
@@ -184,7 +182,7 @@ Use prd-twin-update for this PR against origin/main.
 See the [document/scope conventions](skills/prd-twin-index/references/requirements.md),
 [kind catalog](skills/prd-twin-index/references/kinds.md), and
 [naming rules](skills/prd-twin-index/references/naming.md). The catalog covers HTTP,
-workers, serverless, frontend/mobile, CLI, library/SDK and smart-contract systems
+workers, serverless, frontend/mobile, CLI and library/SDK systems
 without adding core kinds. Profile aliases always map to the closed core.
 
 Preview removal with `bash /path/to/fde-toolkit/tools/prd-twin/install.sh --uninstall`;
@@ -334,8 +332,8 @@ on Python 3.9 and 3.14 with [path filters](../../.github/workflows/prd-twin.yml)
 Use **any repo you choose**: one with a PRD and one without. Make fresh disposable
 clones; never install into real HOME for an evaluation. Run `prd-twin-index` with
 an explicit document list or code-only, then `check --strict` and `view`.
-Score deployable/package/contract boundaries against evidence, Entrypoint coverage,
-Components per owner and grouping, requirement counts per document, capability
+Score deployable/package boundaries against evidence, Entrypoint coverage,
+Components per owner and service areas, requirement counts per document, capability
 count/evidence, plumbing leakage, gaps and coverage limitations.
 Repeat on a fresh clone and compare ID sets, not descriptive wording. Run
 `prd-twin-update` against a past merged PR and verify scoped edits and unchanged

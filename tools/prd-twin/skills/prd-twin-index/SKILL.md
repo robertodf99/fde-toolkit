@@ -10,11 +10,10 @@ across domains and languages. The CLI validates YAML; the agent discovers and
 analyzes evidence. Read [evidence.md](references/evidence.md),
 [kinds.md](references/kinds.md), and the [profile template](references/profile.yaml)
 before writing; apply [naming.md](references/naming.md) to names and collisions.
-The [manifest reference](../../README.md#manifest) defines fields. Aim for roughly
-tens of Components per deployable at most, so the overview stays readable. This is
-a granularity target, not a coverage cap: apply the per-package eligibility and
-service-directory grouping in [kinds.md](references/kinds.md), then report counts,
-grouping and any necessary exceptions.
+The [manifest reference](../../README.md#manifest) defines fields. Apply the
+per-package eligibility, service areas and soft count target in
+[kinds.md](references/kinds.md#component-service-areas), then report counts and
+any owners above the target.
 
 ## 0. Preflight
 
@@ -123,11 +122,10 @@ this evidence order:
 2. Entrypoint groups: router/controller resource groups, GraphQL/RPC services,
    CLI command modules, scheduled jobs, consumers, serverless handlers and
    frontend/mobile route or screen groups.
-3. Smart-contract facets and public interfaces.
-4. Public SDK/library export groups.
+3. Public SDK/library export groups.
 
 Group one cohesive resource/concern into a user-meaningful feature area; merge
-CRUD operations. Never create one capability per route, function or ABI method.
+CRUD operations. Never create one capability per route or function.
 Exclude health checks, metrics, migrations, development/test tooling, internal
 admin scaffolding and auth plumbing; a user-facing sign-in flow is a capability.
 Aim for roughly one capability per Entrypoint group, tens per repository at most.
@@ -166,13 +164,13 @@ Never add a core kind, schema field, or relation kind to make validation pass.
 Use `components/data.yaml` for DataStore and Queue nodes, `external.yaml` for
 External nodes, and one `<deployable-slug>.yaml` per deployment unit for its owned
 Deployable, Entrypoint, Component and Prompt nodes. Apply the
-[published/private package and contract boundaries](references/kinds.md#package-boundaries)
+[published/private package boundaries](references/kinds.md#package-boundaries)
 first: published facades keep their public_api hosted by the library, including
 when implementations are shared. Assess private-package consumers transitively
 from deployable Entrypoints: exactly one means ownership by that deployable;
 several means shared.
 For qualifying modules in such a shared package, use `components/<package-slug>.yaml`
-and IDs `<package-slug>.<module-slug>` (for example
+and IDs following the [node granularity rules](references/kinds.md) (for example
 `services.processing`, `api.intake`). These shared nodes
 have no `runs_in`; reach them through calls starting at the deployables'
 Entrypoints. For code or prompts outside a declared workspace package, assess
@@ -194,9 +192,9 @@ Apply this granularity:
 
 | Core kind | One node per |
 | --- | --- |
-| Deployable | Runtime, published library/SDK or contract boundary under the [catalog rules](references/kinds.md) |
-| Entrypoint | Router/controller module, consumer adapter or executable script; never a route or function |
-| Component | Service module qualifying under the [Component rules](references/kinds.md) |
+| Deployable | Runtime or published library/SDK boundary under the [catalog rules](references/kinds.md) |
+| Entrypoint | Router/controller subdirectory (loose root router modules stay one each), consumer adapter or executable script; frontend/mobile routes unchanged |
+| Component | Service area under the [Component rules](references/kinds.md#component-service-areas) |
 | DataStore | Logical database or bucket; apply the [store rules](references/kinds.md) |
 | Queue | Queue, topic, asynchronous bus or table used as a queue (classify table queues here) |
 | External | Third-party system, regardless of number of API operations |
@@ -268,7 +266,7 @@ provenance and revision (never absolute local paths); requirement counts per doc
 document/inferred counts, code citations per realization link, scope counts and each
 gap/superseded decision with evidence;
 profile choices and any added concrete kinds; counts per core kind and Component
-counts per deployable/shared package or directory, service-directory grouping and
-reported facet exceptions; unused infrastructure, evidence mismatches and coverage
+counts per deployable/shared package or directory, service-area membership and
+owners above the soft target; unused infrastructure, evidence mismatches and coverage
 limitations; gaps and assumptions with evidence;
 changed YAML paths; exact validation result and HTML path. Show the diff for review.

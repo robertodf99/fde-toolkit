@@ -64,7 +64,8 @@ the scope (`@example/services` → `services`); fall back to its package directo
 basename. Outside a declared workspace package, aggregate usage per containing
 code/prompt directory and use its basename when shared: `common/` → `common`,
 `prompts/extract.md` → `prompts.extract`. These shared nodes have no `runs_in`.
-Use the qualifying module's own name as the node slug. Package paths
+Use the [service-area rules](kinds.md#component-service-areas) for Component slugs;
+other nodes use their own names. Package paths
 such as `packages/services/src/items/extraction.ts` belong in `paths`, never
 flattened into `packages-services-src-items-extraction` IDs. Shared ownership
 does not override the [Component rules](kinds.md). If two owners produce
@@ -98,6 +99,6 @@ prefix; preserve the existing nodes' legacy `runs_in` until the move is approved
 
 Reserve `cap` for inferred capability IDs. Derive a stable kebab-case verb-object
 or resource title (`cap.manage-items`, `cap.transfer-items`), not a route, function
-signature, ABI method or full path. Merge CRUD operations into one feature area.
+signature or full path. Merge CRUD operations into one feature area.
 Report collisions and keep established slugs on updates; inferred capabilities
 have no document/module IDs and never masquerade as PRD requirements.

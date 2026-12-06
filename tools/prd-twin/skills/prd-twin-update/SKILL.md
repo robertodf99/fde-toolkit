@@ -105,14 +105,15 @@ Inspect newly added paths even when no existing node covers them:
 For new nodes apply the bootstrap skill's
 [domain, ID and granularity rules](../prd-twin-index/SKILL.md#4-architecture-domain-by-domain):
 deployment and shared-package domains, `data`/`external` resource domains,
-`<domain>.<kebab-slug>` IDs, router modules rather than individual routes.
+`<domain>.<kebab-slug>` IDs and the catalog's
+[Entrypoint rules](../prd-twin-index/references/kinds.md#stack-guidance).
 Apply the [compact naming rules](../prd-twin-index/references/naming.md): the
 node's own declared name, cleaned deployment names, and different-kind suffixes.
-Apply [package and contract boundaries](../prd-twin-index/references/kinds.md#package-boundaries)
+Apply [package boundaries](../prd-twin-index/references/kinds.md#package-boundaries)
 first: a published facade's public_api stays hosted by its library even when its
 implementations are shared. Assess transitive deployable consumers from Entrypoints
 per private package: one consumer means deployment ownership; several mean shared-package ownership with
-`<package-slug>.<module-slug>` IDs and no `runs_in`. For shared code/prompts outside
+the catalog's node slugs and no `runs_in`. For shared code/prompts outside
 a declared workspace package, assess directory consumers in the same way and
 use the containing directory's basename when shared. Reach shared nodes through
 calls from deployable Entrypoints. For existing nodes preserve
@@ -134,22 +135,18 @@ adding nodes rather than silently choosing a migration. A wholly new owner with
 no modeled siblings follows the bootstrap ownership rules.
 
 Apply [Component eligibility/exclusions and store granularity](../prd-twin-index/references/kinds.md),
-tracing excluded plumbing to its architectural effect. Apply eligibility per
-package and service-directory grouping to new nodes when an owner has more than
-40 eligible Components, using the catalog's
-[filename-prefix rule](../prd-twin-index/references/kinds.md#large-flat-directories)
-when one directory alone has more than 40 eligible modules.
-For a new eligible module beside existing prefix groups, use its normalized
-filename tokens to join the matching prefix group in the same directory; otherwise
-keep it individual. The helper's `path`/`groups` mode returns the most specific
-match without changing existing groups. Add the evidenced path/relations and
-report membership/counts. If a group passes 40 members, propose re-split in the
-report; do not apply it or rename/repartition existing nodes without approval.
-If the directory has only ungrouped siblings, add the new node ungrouped too and
-propose grouping in the report; do not mix a new directory group with its ungrouped siblings.
-Report membership/counts and facet exceptions.
-Report grouping proposals for existing nodes without collapsing their established
-IDs or rewriting untouched owners as a granularity cleanup.
+tracing excluded plumbing to its architectural effect. Follow the
+[service-area rules](../prd-twin-index/references/kinds.md#component-service-areas)
+for new Components. A new file under an existing area needs no node or path edit;
+update observed relations or realization only when they change. A new eligible
+top-level subdirectory adds one area node; a nested subdirectory stays in its
+existing area. A new loose root file joins its matching sibling area or core;
+update the core's file paths when needed. Preserve existing path order and insert
+new core paths in bytewise order without reordering established entries.
+For existing per-file graphs, preserve established IDs and report any proposed
+collapse into areas; never apply it automatically or rewrite untouched owners.
+Report area membership/counts and owners above the catalog's soft target without
+automatically splitting areas.
 Report affected existing nodes that fail eligibility as granularity findings;
 never delete them for eligibility alone. Preserve their IDs and references, and
 leave unrelated owners intact. Removal requires evidence that the architectural
@@ -238,5 +235,6 @@ checks/results; proposed ownership moves and pending approvals; unrelated-file
 preservation result; counts per core kind and
 Component counts per affected deployable/shared package or directory; document
 additions with their authorization; requirement counts per affected document and
-exceptions, scope counts and individual gaps; service grouping/facet exceptions,
-unused infrastructure, evidence mismatches and coverage limitations; Mermaid and CI suggestions.
+exceptions, scope counts and individual gaps; service-area membership and owners
+above the soft target; unused infrastructure, evidence mismatches and coverage
+limitations; Mermaid and CI suggestions.
