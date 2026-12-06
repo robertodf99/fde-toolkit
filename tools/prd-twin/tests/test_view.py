@@ -129,8 +129,10 @@ class ViewTests(unittest.TestCase):
         self.assertEqual(len(parser.scripts), 3)
 
     def test_graph_includes_prd_nodes_and_derived_links_offline(self):
+        html = render(load_model(self.root))
         parser = PayloadParser()
-        parser.feed(render(load_model(self.root)))
+        parser.feed(html)
+        self.assertNotIn('id="groups"', html)
         data = json.loads(parser.payload)
         nodes = {node['id']: node for node in data['nodes']}
         self.assertEqual(nodes['PRD-1']['core'], 'Document')
