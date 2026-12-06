@@ -32,6 +32,9 @@ details[open] > summary::before { content: '▾'; }
 .options { padding: 8px 0 0 2px; }
 .toggle { display: flex; align-items: center; gap: 9px; min-height: 26px; cursor: pointer; }
 .dot { width: 7px; height: 7px; border-radius: 50%; flex: 0 0 7px; }
+.line-swatch { width: 16px; height: 0; border-top: 2px solid currentColor; flex: 0 0 16px; }
+.line-swatch.dashed { border-top-style: dashed; }
+.legend-note { color: #85858f; font-size: 10px; line-height: 1.4; padding: 7px 0 0 2px; }
 .toggle .name { flex: 1; overflow-wrap: anywhere; }
 .toggle input { accent-color: #9c92c3; width: 12px; height: 12px; margin: 0; }
 .setting { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; }
@@ -62,7 +65,7 @@ footer { padding: 12px 16px; border-top: 1px solid #35353e; font-size: 11px; col
     <label id="search-label" for="search">Filter by name</label>
     <input id="search" type="search" placeholder="Find a node…" autocomplete="off">
     <div id="matches" role="status"></div>
-    <details open><summary>EDGE TYPES</summary><div id="edge-types" class="options"></div></details>
+    <details open><summary>EDGE TYPES</summary><div class="legend-note">Dashed: PRD structure and traceability</div><div id="edge-types" class="options"></div></details>
     <details open><summary>NODES</summary><div id="node-types" class="options"></div></details>
     <details open><summary>GROUPS</summary><div id="groups" class="options"></div></details>
     <details open><summary>SIZING</summary><div class="options"><label class="setting" for="sizing">Node size<select id="sizing"><option value="degree">Degree</option><option value="uniform">Uniform</option></select></label></div></details>
@@ -124,6 +127,7 @@ function updateSizing() {
 }
 function groupKey(n) { return n.domain === null ? 'prd' : 'domain:' + n.domain; }
 function groupLabel(key) { return key === 'prd' ? 'PRD' : key.slice(7) === 'PRD' ? 'PRD (domain)' : key.slice(7); }
+function isDashed(core) { return core === 'realized_by' || core === 'part_of'; }
 function schedule() {
   if (!framePending) { framePending = true; requestAnimationFrame(frame); }
 }
@@ -144,10 +148,18 @@ function frame() {
   else if (initialFit) { initialFit = false; fit(); }
   draw();
 }
-function makeToggles(target, values, category, colour, display = value => value) {
+function makeToggles(target, values, category, colour, display = value => value, coreFor = null) {
   for (const value of [...values].sort((a, b) => display(a).localeCompare(display(b)))) {
     const label = document.createElement('label'); label.className = 'toggle';
-    const dot = document.createElement('span'); dot.className = 'dot'; dot.style.backgroundColor = colour(value);
+    const swatch = document.createElement('span');
+    if (coreFor) {
+      const dashed = isDashed(coreFor(value));
+      swatch.className = 'line-swatch' + (dashed ? ' dashed' : '');
+      swatch.style.color = colour(value);
+      if (dashed) swatch.title = 'Dashed: PRD structure and traceability';
+    } else {
+      swatch.className = 'dot'; swatch.style.backgroundColor = colour(value);
+    }
     const text = document.createElement('span'); text.className = 'name'; text.textContent = display(value);
     const input = document.createElement('input'); input.type = 'checkbox'; input.checked = true;
     input.setAttribute('aria-label', display(value));
@@ -155,11 +167,11 @@ function makeToggles(target, values, category, colour, display = value => value)
       if (input.checked) hidden[category].delete(value); else hidden[category].add(value);
       rebuild();
     });
-    label.append(dot, text, input); $(target).append(label);
+    label.append(swatch, text, input); $(target).append(label);
   }
 }
 const relationCore = new Map(data.edges.map(e => [e.kind, e.core]));
-makeToggles('edge-types', new Set(data.edges.map(e => e.kind)), 'edges', kind => data.edgeColours[relationCore.get(kind)]);
+makeToggles('edge-types', new Set(data.edges.map(e => e.kind)), 'edges', kind => data.edgeColours[relationCore.get(kind)], value => value, kind => relationCore.get(kind));
 makeToggles('node-types', new Set(data.nodes.map(n => n.core)), 'nodes', core => data.colours[core]);
 makeToggles('groups', new Set(data.nodes.map(groupKey)), 'groups', () => '#777382', groupLabel);
 
@@ -203,7 +215,7 @@ function draw() {
     ctx.globalAlpha = bright ? (focus ? .9 : edgeAlpha) : .035;
     ctx.strokeStyle = ctx.fillStyle = data.edgeColours[e.core] || '#888894';
     ctx.lineWidth = (bright && focus ? 1.8 : 1.15) / Math.sqrt(scale);
-    ctx.setLineDash(e.core === 'realized_by' || e.core === 'part_of' ? [4 / scale, 4 / scale] : []);
+    ctx.setLineDash(isDashed(e.core) ? [4 / scale, 4 / scale] : []);
     ctx.beginPath();
     if (a === b) {
       const r = radius(a);
