@@ -3,252 +3,427 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PRD Twin · Architecture explorer</title>
+<title>PRD Twin · Graph</title>
 <style>
-[hidden] { display: none !important; }
-:root { color-scheme: light; font-family: system-ui, -apple-system, sans-serif; color: #17283e; background: #f5f7fb; }
+:root { color-scheme: dark; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; color: #bdbdc6; background: #19191e; }
 * { box-sizing: border-box; }
-body { margin: 0; }
-header { padding: 22px 30px 18px; background: #12243a; color: #f8fafc; display: flex; justify-content: space-between; align-items: center; gap: 20px; }
-h1 { margin: 0 0 4px; font-size: 23px; letter-spacing: -.5px; }
-header p { margin: 0; font-size: 13px; color: #c1ccdc; }
-.badge { border: 1px solid #53677f; border-radius: 20px; padding: 7px 12px; color: #d7e5f7; font-size: 12px; white-space: nowrap; }
-.toolbar { display: flex; align-items: end; flex-wrap: wrap; gap: 14px; padding: 18px 30px; border-bottom: 1px solid #dfe5ed; background: white; }
-label { display: grid; gap: 5px; font-size: 11px; font-weight: 650; letter-spacing: .5px; text-transform: uppercase; color: #53647b; }
-select, button { font: inherit; font-size: 13px; color: #17283e; background: #fff; border: 1px solid #cbd5e1; border-radius: 7px; padding: 9px 12px; min-height: 38px; }
-select { min-width: 220px; max-width: 350px; }
-#level { min-width: 130px; }
-.flow-control { display: flex; align-items: center; gap: 6px; min-height: 38px; white-space: nowrap; text-transform: none; letter-spacing: 0; font-weight: 500; }
-button { cursor: pointer; }
-button:hover { background: #eff4fc; }
-button:focus-visible, select:focus-visible { outline: 3px solid #60a5fa; outline-offset: 2px; }
-#status { font-size: 12px; color: #63748b; margin: 0 0 11px auto; }
-main { display: grid; grid-template-columns: minmax(0, 1fr) 300px; height: calc(100vh - 244px); min-height: 450px; }
-.graph { min-width: 0; position: relative; background: radial-gradient(#dbe3ee .7px, transparent .7px); background-size: 16px 16px; }
-#graph { width: 100%; height: 100%; }
-.hint { position: absolute; bottom: 14px; left: 22px; color: #607087; background: #ffffffed; padding: 7px 10px; border-radius: 6px; font-size: 11px; pointer-events: none; }
-aside { padding: 24px; background: white; border-left: 1px solid #dfe5ed; overflow-y: auto; }
-aside h2 { font-size: 17px; line-height: 1.4; margin: 0 0 12px; overflow-wrap: anywhere; }
-aside h3 { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: #63748b; margin: 24px 0 9px; }
-aside p, aside li { font-size: 13px; line-height: 1.65; overflow-wrap: anywhere; }
-#detail-kind { color: #4a6486; font-size: 12px; }
-#detail-id { color: #63748b; font-family: ui-monospace, monospace; font-size: 11px; }
-ul { padding-left: 17px; }
-#paths { font-family: ui-monospace, monospace; font-size: 11px; }
-#documents-details { margin-top: 24px; }
-#documents-details summary { cursor: pointer; font-size: 13px; font-weight: 600; }
-.legend { padding: 15px 30px; border-top: 1px solid #dfe5ed; display: flex; align-items: center; flex-wrap: wrap; gap: 18px; background: white; font-size: 11px; color: #53647b; }
-.legend strong { text-transform: uppercase; letter-spacing: .6px; font-size: 10px; }
-.key { display: inline-flex; gap: 6px; align-items: center; }
-.swatch { width: 11px; height: 11px; border: 1px solid #52617955; border-radius: 3px; }
-footer { padding: 10px 30px; font-size: 11px; color: #63748b; }
-@media (max-width: 760px) { header { padding: 18px; } .badge { display: none; } .toolbar { padding: 14px; } select { min-width: 160px; max-width: 92vw; } #status { margin-left: 0; } main { grid-template-columns: 1fr; height: auto; } .graph { height: 60vh; min-height: 400px; } aside { min-height: 200px; border-top: 1px solid #dfe5ed; } .legend { padding: 14px; } }
+body { margin: 0; overflow: hidden; }
+button, input, select { font: inherit; color: inherit; }
+button, select { background: #29292f; border: 1px solid #3c3c46; border-radius: 5px; }
+button { cursor: pointer; padding: 6px 9px; }
+button:hover { background: #35353e; color: #ededf4; }
+:focus-visible { outline: 2px solid #a5b4fc; outline-offset: 3px; }
+[hidden] { display: none !important; }
+#graph { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
+#sidebar { position: fixed; left: 18px; top: 18px; bottom: 18px; width: 248px; display: flex; flex-direction: column; background: #222227f5; border: 1px solid #36363f; border-radius: 9px; box-shadow: 0 8px 32px #0003; }
+header { padding: 17px 17px 13px; border-bottom: 1px solid #35353d; }
+.brand { font-size: 10px; letter-spacing: .16em; color: #85858f; text-transform: uppercase; margin-bottom: 7px; }
+h1 { font-size: 15px; font-weight: 600; color: #dedee7; margin: 0 24px 0 0; overflow-wrap: anywhere; }
+#collapse { position: absolute; right: 12px; top: 15px; border: 0; padding: 2px 6px; background: transparent; font-size: 18px; }
+#controls { overflow-y: auto; scrollbar-width: thin; flex: 1; padding: 14px 16px; }
+#search-label { display: block; color: #a4a4b0; font-size: 11px; margin-bottom: 7px; }
+#search { width: 100%; padding: 9px 10px; background: #19191f; border: 1px solid #3b3b46; border-radius: 5px; outline-offset: 2px; }
+#search::placeholder { color: #73737f; }
+#matches { min-height: 16px; font-size: 10px; margin: 6px 0 3px; color: #aaa4cf; }
+details { border-top: 1px solid #35353e; padding: 12px 0; }
+summary { cursor: pointer; font-size: 10px; font-weight: 650; letter-spacing: .12em; color: #aeacbc; list-style: none; user-select: none; }
+summary::before { content: '▸'; display: inline-block; width: 16px; color: #777782; }
+details[open] > summary::before { content: '▾'; }
+.options { padding: 8px 0 0 2px; }
+.toggle { display: flex; align-items: center; gap: 9px; min-height: 26px; cursor: pointer; }
+.dot { width: 7px; height: 7px; border-radius: 50%; flex: 0 0 7px; }
+.line-swatch { display: block; align-self: center; width: 16px; height: 4px; flex: 0 0 16px; overflow: visible; }
+.line-swatch svg { display: block; }
+.legend-note { color: #85858f; font-size: 10px; line-height: 1.4; padding: 7px 0 0 2px; }
+.toggle .name { flex: 1; overflow-wrap: anywhere; }
+.toggle input { accent-color: #9c92c3; width: 12px; height: 12px; margin: 0; }
+.setting { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; }
+select { padding: 5px; max-width: 125px; }
+footer { padding: 12px 16px; border-top: 1px solid #35353e; font-size: 11px; color: #9797a3; }
+#show-sidebar { position: fixed; top: 18px; left: 18px; }
+#tools { position: fixed; right: 22px; bottom: 22px; display: flex; align-items: center; gap: 12px; }
+#hint { font-size: 11px; color: #777782; }
+#details { position: fixed; right: 18px; top: 18px; bottom: 72px; width: 302px; padding: 21px; overflow-y: auto; background: #24242af7; border: 1px solid #3c3c46; border-radius: 9px; box-shadow: 0 8px 32px #0004; }
+#close-details { float: right; padding: 0 6px; border: 0; background: transparent; font-size: 20px; }
+#details h2 { font-size: 19px; line-height: 1.4; color: #e0dfe9; margin: 14px 14px 5px 0; overflow-wrap: anywhere; }
+#details h3 { font-size: 10px; color: #92909e; text-transform: uppercase; letter-spacing: .1em; margin: 22px 0 9px; }
+#details p { line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+#details .identifier { color: #8e8b9b; font: 11px ui-monospace, monospace; overflow-wrap: anywhere; }
+#details .meta { color: #a8a4ba; font-size: 11px; }
+#details .linked { display: block; width: 100%; text-align: left; margin: 6px 0; padding: 9px; line-height: 1.4; }
+#details a { color: #beb0ed; overflow-wrap: anywhere; }
+#details code { display: block; font-size: 11px; padding: 5px 0; overflow-wrap: anywhere; }
+#empty { position: fixed; top: 48%; left: 50%; color: #9995aa; pointer-events: none; }
+@media (max-width: 700px) { #sidebar { width: 215px; left: 10px; top: 10px; bottom: 60px; } #details { width: min(302px, calc(100vw - 30px)); right: 10px; } #hint { display: none; } }
 </style>
-<script src="https://cdn.jsdelivr.net/npm/cytoscape@3.30.4/dist/cytoscape.min.js" integrity="sha384-H3uzGzTfGHUAumB8+s4GEdfFwzAceN9wCCndN8AXubWKFIPuBSWKKtWDx7RhSf/z" crossorigin="anonymous"></script>
 </head>
 <body>
-<header><div><h1>PRD Twin</h1><p id="profile">Architecture explorer</p></div><span class="badge">Requirements → architecture</span></header>
-<div class="toolbar">
-<label>Level<select id="level" aria-label="Level"><option value="overview">Overview</option><option value="detail">Detail</option></select></label>
-<label id="module-control" __MODULE_HIDDEN__>Module<select id="module" aria-label="Module"><option value="">All modules</option></select></label>
-<label id="requirement-control" __REQUIREMENT_HIDDEN__>Requirement<select id="requirement" aria-label="Requirement"><option value="">All requirements</option></select></label>
-<label class="flow-control"><input type="checkbox" id="flow" aria-label="Downstream flow" checked>Downstream flow</label>
-<button id="reset" type="button">Reset filters</button><button id="fit" type="button">Fit graph</button>
-<p id="status" role="status">Loading graph…</p>
-</div>
-<main>
-<section class="graph" aria-label="Architecture graph"><div id="graph"></div><span class="hint">Scroll to zoom · Drag to pan · Select a node for details</span></section>
-<aside aria-label="Component details"><h2 id="detail-name">Explore the architecture</h2><p id="detail-kind"></p><p id="detail-id"></p><p id="detail-description">Select a node to see its purpose, evidence paths and the requirements it realizes.</p><div id="detail-extra" hidden><h3>Evidence paths</h3><ul id="paths"></ul><div id="requirement-links"><h3>Requirements</h3><ul id="requirements"></ul></div></div><details id="documents-details" hidden><summary>Documents</summary><ul id="documents-list"></ul></details></aside>
-</main>
-<div class="legend" id="legend"><strong>Core kinds</strong></div>
-<footer>View of the versioned specification · Evidence paths are optional · Deployment boundaries group their components</footer>
+<canvas id="graph" aria-label="Knowledge graph. Drag nodes to move them, drag the background to pan, scroll to zoom, and click a node for details."></canvas>
+<aside id="sidebar" aria-label="Graph controls">
+  <header><div class="brand">PRD Twin / Graph</div><h1 id="profile"></h1><button id="collapse" aria-label="Collapse sidebar">‹</button></header>
+  <div id="controls">
+    <label id="search-label" for="search">Filter by name</label>
+    <input id="search" type="search" placeholder="Find a node…" autocomplete="off">
+    <div id="matches" role="status"></div>
+    <details open><summary>EDGE TYPES</summary><div class="legend-note">Dashed/dotted: PRD structure and traceability</div><div id="edge-types" class="options"></div></details>
+    <details open><summary>NODES</summary><div id="node-types" class="options"></div></details>
+    <details open><summary>GROUPS</summary><div id="groups" class="options"></div></details>
+    <details open><summary>SIZING</summary><div class="options"><label class="setting" for="sizing">Node size<select id="sizing"><option value="degree">Degree</option><option value="uniform">Uniform</option></select></label></div></details>
+    <details open><summary>DISPLAY</summary><div class="options">
+      <label class="setting" for="labels">Labels<select id="labels"><option value="auto">Auto</option><option value="always">Always</option><option value="off">Off</option></select></label>
+      <label class="setting" for="arrows">Arrows<input id="arrows" type="checkbox"></label>
+    </div></details>
+  </div>
+  <footer id="counts" role="status"></footer>
+</aside>
+<button id="show-sidebar" aria-label="Expand sidebar" hidden>☰ Graph controls</button>
+<aside id="details" aria-label="Node details" hidden><button id="close-details" aria-label="Close details">×</button><div id="detail-content"></div></aside>
+<div id="empty" hidden>No visible nodes</div>
+<div id="tools"><span id="hint">Drag to explore · Scroll to zoom · Esc to clear</span><button id="fit">Fit graph</button></div>
 <script id="twin-data" type="application/json">__TWIN_DATA__</script>
+<script>__TWIN_RUNTIME__</script>
 <script>
 'use strict';
-const twin = JSON.parse(document.getElementById('twin-data').textContent);
-const byId = new Map(twin.nodes.map(node => [node.id, node]));
-const levelFilter = document.getElementById('level');
-levelFilter.value = twin.defaultLevel;
-const flowFilter = document.getElementById('flow');
-const moduleFilter = document.getElementById('module');
-const requirementFilter = document.getElementById('requirement');
-const status = document.getElementById('status');
-document.getElementById('profile').textContent = twin.profile + ' · Architecture explorer';
-function option(select, value, label) {
-  const element = document.createElement('option');
-  element.value = value; element.textContent = label; select.appendChild(element);
+const data = JSON.parse(document.getElementById('twin-data').textContent);
+const $ = id => document.getElementById(id);
+$('profile').textContent = data.profile;
+document.title = data.profile + ' · PRD Twin';
+const canvas = $('graph'), ctx = canvas.getContext('2d');
+const byId = new Map(data.nodes.map(n => [n.id, n]));
+data.nodes.forEach(n => { n.label = n.name.length > 36 ? n.name.slice(0, 35) + '…' : n.name; });
+const allEdges = data.edges.map(e => ({...e, source: byId.get(e.source), target: byId.get(e.target)}))
+  .filter(e => e.source && e.target);
+const hidden = {edges: new Set(), nodes: new Set(), groups: new Set()};
+let nodes = [], edges = [], neighbours = new Map(), selected = null, hovered = null;
+let query = '', width = 0, height = 0, scale = 1, tx = 0, ty = 0;
+let framePending = false, ticksLeft = 0, dragging = null, pointer = null;
+let initialFit = true;
+let sizing = 'degree', labelMode = 'auto', showArrows = false;
+let degreeMin = 0, degreeMax = 0;
+const simulation = d3.forceSimulation([]).stop().alphaDecay(.028).velocityDecay(.35)
+  .force('link', d3.forceLink([]).id(n => n.id).distance(100).strength(.25))
+  .force('charge', d3.forceManyBody().strength(-180).distanceMax(650))
+  .force('collide', d3.forceCollide().radius(collisionRadius))
+  .force('x', d3.forceX(0).strength(.018)).force('y', d3.forceY(0).strength(.018));
+
+function radius(n) {
+  if (sizing === 'uniform') return 5;
+  // Use the visible degree range: leaves stay small even in a well-connected graph.
+  const span = degreeMax - degreeMin;
+  return 4 + (span > 0 ? 17 * Math.sqrt(Math.max(0, (n.degree - degreeMin) / span)) : 0);
 }
-twin.modules.forEach(module => option(moduleFilter, module.id, module.id + ' · ' + module.name));
-function requirementsOptions() {
-  requirementFilter.replaceChildren();
-  option(requirementFilter, '', 'All requirements');
-  twin.requirements.filter(r => !moduleFilter.value || r.module === moduleFilter.value)
-    .forEach(r => option(requirementFilter, r.id, r.id + ' · ' + r.title + (r.source === 'inferred' ? ' · inferred' : '')));
+function labelSize(n) { return 9 + radius(n) * .26; }
+function labelFont(n, zoom = 1) {
+  return (radius(n) >= 18 ? '600 ' : '400 ') + (labelSize(n) / Math.sqrt(zoom)) + 'px -apple-system, BlinkMacSystemFont, sans-serif';
 }
-requirementsOptions();
-const documentDetails = document.getElementById('documents-details');
-documentDetails.hidden = twin.documents.length === 0;
-for (const doc of twin.documents) {
-  const item = document.createElement('li');
-  const title = document.createElement('p'); title.textContent = doc.id + ' · ' + doc.title;
-  const source = doc.uri || doc.path;
-  const reference = document.createElement(/^https?:\/\//i.test(source) ? 'a' : 'span');
-  reference.textContent = source;
-  if (reference.tagName === 'A') { reference.href = source; reference.target = '_blank'; reference.rel = 'noopener noreferrer'; }
-  item.append(title, reference);
-  if (doc.revision !== null) {
-    const revision = document.createElement('p'); revision.textContent = 'Revision: ' + doc.revision;
-    item.appendChild(revision);
+function collisionRadius(n) {
+  // Approximate label clearance with circles; bound it for large networks.
+  return Math.max(radius(n) + 10, Math.min(nodes.length < 100 ? 100 : 45, (n.labelWidth || 0) / 2 + 8));
+}
+function updateSizing() {
+  degreeMin = nodes.length ? Infinity : 0; degreeMax = 0;
+  for (const n of nodes) { degreeMin = Math.min(degreeMin, n.degree); degreeMax = Math.max(degreeMax, n.degree); }
+  for (const n of nodes) { ctx.font = labelFont(n); n.labelWidth = ctx.measureText(n.label).width; }
+}
+function groupKey(n) { return n.domain === null ? 'prd' : 'domain:' + n.domain; }
+function groupLabel(key) { return key === 'prd' ? 'PRD' : key.slice(7) === 'PRD' ? 'PRD (domain)' : key.slice(7); }
+function dashPattern(core) {
+  if (core === 'realized_by') return [8, 4];
+  if (core === 'part_of') return [1, 3];
+  return [];
+}
+function schedule() {
+  if (!framePending) { framePending = true; requestAnimationFrame(frame); }
+}
+function reheat(alpha = .8, ticks = 240) {
+  simulation.alpha(alpha);
+  ticksLeft = ticks;
+  schedule();
+}
+function frame() {
+  framePending = false;
+  // Bound physics work per frame and per interaction. No DOM writes on this path.
+  const start = performance.now();
+  for (let i = 0; i < 3 && ticksLeft > 0 && simulation.alpha() > .002; i++) {
+    simulation.tick(); ticksLeft--;
+    if (performance.now() - start > 8) break;
   }
-  document.getElementById('documents-list').appendChild(item);
+  if (ticksLeft > 0 && simulation.alpha() > .002) schedule();
+  else if (initialFit) { initialFit = false; fit(); }
+  draw();
 }
-for (const [core, style] of Object.entries(twin.styles)) {
-  if (!twin.nodes.some(node => node.core === core)) continue;
-  const key = document.createElement('span'); key.className = 'key';
-  const swatch = document.createElement('span'); swatch.className = 'swatch'; swatch.style.backgroundColor = style.colour;
-  key.append(swatch, document.createTextNode(core)); document.getElementById('legend').appendChild(key);
-}
-function downstreamNodes(selected) {
-  const producers = new Map(), consumers = new Map();
-  function append(map, key, value) { if (!map.has(key)) map.set(key, []); map.get(key).push(value); }
-  for (const edge of twin.edges) {
-    if (byId.get(edge.target).core !== 'Queue') continue;
-    if (edge.core === 'enqueues') append(producers, edge.source, edge.target);
-    else if (edge.core === 'consumes') append(consumers, edge.target, edge.source);
-  }
-  selected = new Set(selected);
-  const pending = Array.from(selected), visitedNodes = new Set(), visitedQueues = new Set();
-  while (pending.length) {
-    const source = pending.pop();
-    if (visitedNodes.has(source)) continue;
-    visitedNodes.add(source);
-    for (const queue of producers.get(source) || []) {
-      if (visitedQueues.has(queue)) continue;
-      visitedQueues.add(queue); selected.add(queue);
-      for (const consumer of consumers.get(queue) || []) {
-        selected.add(consumer);
-        if (!visitedNodes.has(consumer)) pending.push(consumer);
+function makeToggles(target, values, category, colour, display = value => value, coreFor = null) {
+  for (const value of [...values].sort((a, b) => display(a).localeCompare(display(b)))) {
+    const label = document.createElement('label'); label.className = 'toggle';
+    const swatch = document.createElement('span');
+    if (coreFor) {
+      const pattern = dashPattern(coreFor(value));
+      swatch.className = 'line-swatch';
+      swatch.style.color = colour(value);
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', '0 0 20 4');
+      svg.setAttribute('width', '20'); svg.setAttribute('height', '4');
+      const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      line.setAttribute('x1', '0'); line.setAttribute('x2', '20');
+      line.setAttribute('y1', '2'); line.setAttribute('y2', '2');
+      line.setAttribute('stroke', 'currentColor'); line.setAttribute('stroke-width', '2');
+      if (pattern.length) {
+        line.setAttribute('stroke-dasharray', pattern.join(' '));
+        if (coreFor(value) === 'part_of') line.setAttribute('stroke-linecap', 'round');
       }
+      svg.append(line); swatch.append(svg);
+      if (pattern.length) swatch.title = coreFor(value) === 'part_of' ? 'Dotted: PRD structure and traceability' : 'Dashed: PRD structure and traceability';
+    } else {
+      swatch.className = 'dot'; swatch.style.backgroundColor = colour(value);
     }
-  }
-  return selected;
-}
-// Keep these projection rules aligned with graph.project; the browser smoke checks parity.
-function projectGraph(selected, overview, flow = true) {
-  if (flow) selected = downstreamNodes(selected);
-  const edges = twin.edges.filter(edge => selected.has(edge.source) && selected.has(edge.target));
-  if (!overview) {
-    const visible = new Set(selected);
-    for (const id of selected) { const node = byId.get(id); if (node.parent) visible.add(node.parent); }
-    return {nodes: twin.nodes.filter(node => visible.has(node.id)), edges};
-  }
-  const coreKinds = new Set(['Deployable', 'Queue', 'DataStore', 'External']);
-  const lift = id => {
-    const node = byId.get(id);
-    return coreKinds.has(node.core) ? id : node.parent || id;
-  };
-  const visible = new Set(Array.from(selected, lift).filter(id => coreKinds.has(byId.get(id).core)));
-  const groups = new Map();
-  for (const edge of edges) {
-    const source = lift(edge.source), target = lift(edge.target);
-    if (source === target || !visible.has(source) || !visible.has(target)) continue;
-    const key = JSON.stringify([source, target]);
-    if (!groups.has(key)) groups.set(key, {source, target, kinds: new Set(), count: 0});
-    const group = groups.get(key); group.kinds.add(edge.kind); group.count++;
-  }
-  const aggregates = Array.from(groups.keys()).sort().map(key => {
-    const group = groups.get(key), kinds = Array.from(group.kinds).sort();
-    return {source: group.source, target: group.target, kinds, count: group.count,
-      kind: kinds.join(', ') + ' (' + group.count + ')'};
-  });
-  return {nodes: twin.nodes.filter(node => visible.has(node.id)).map(node => {
-    const copy = {...node}; delete copy.parent; return copy;
-  }), edges: aggregates};
-}
-function overviewPositions(nodes) {
-  const positions = {}, rows = Math.max(4, Math.ceil(Math.sqrt(nodes.length)));
-  let column = 0;
-  for (const core of ['Deployable', 'Queue', 'DataStore', 'External']) {
-    const group = nodes.filter(node => node.core === core).sort((a, b) => a.id < b.id ? -1 : 1);
-    group.forEach((node, i) => { positions[node.id] = {x: (column + Math.floor(i / rows)) * 230, y: (i % rows) * 110}; });
-    column += Math.ceil(group.length / rows);
-  }
-  return positions;
-}
-function defaultLevel() {
-  return moduleFilter.value || requirementFilter.value ? 'detail' : twin.defaultLevel;
-}
-function list(id, items) {
-  const target = document.getElementById(id); target.replaceChildren();
-  for (const text of items.length ? items : ['None declared']) {
-    const item = document.createElement('li'); item.textContent = text; target.appendChild(item);
-  }
-}
-function details(node) {
-  document.getElementById('detail-name').textContent = node.name;
-  document.getElementById('detail-kind').textContent = node.kind + ' → ' + node.core;
-  document.getElementById('detail-id').textContent = node.id;
-  document.getElementById('detail-description').textContent = node.description;
-  document.getElementById('detail-extra').hidden = false;
-  document.getElementById('requirement-links').hidden = false;
-  list('paths', node.paths);
-  list('requirements', twin.requirements.filter(r => node.requirements.includes(r.id)).map(r => r.id + ' · ' + r.title + ' · Scope: ' + r.scope));
-}
-let cy;
-if (typeof cytoscape === 'undefined') {
-  status.textContent = 'Graph library unavailable. Connect to the internet and reload.';
-} else {
-  const styles = [
-    {selector: 'node', style: {'label': 'data(name)', 'font-size': 11, 'text-wrap': 'wrap', 'text-max-width': 110, 'text-valign': 'center', 'text-halign': 'center', 'width': 115, 'height': 54, 'color': '#17283e', 'border-width': 1, 'border-color': '#64748b', 'padding': 8}},
-    ...Object.entries(twin.styles).map(([core, style]) => ({selector: 'node[core = "' + core + '"]', style: {'background-color': style.colour, 'shape': style.shape}})),
-    {selector: ':parent', style: {'background-opacity': .18, 'border-style': 'dashed', 'text-valign': 'top', 'text-margin-y': -9, 'font-weight': 'bold', 'padding': 30}},
-    {selector: 'edge', style: {'label': 'data(kind)', 'width': 1.4, 'line-color': '#8d9eb4', 'target-arrow-color': '#8d9eb4', 'target-arrow-shape': 'triangle', 'curve-style': 'bezier', 'font-size': 9, 'color': '#53647b', 'text-background-color': '#f5f7fb', 'text-background-opacity': .9, 'text-background-padding': 3, 'text-rotation': 'autorotate'}},
-    {selector: 'edge.overview', style: {'curve-style': 'unbundled-bezier', 'control-point-distances': -120, 'control-point-weights': .5}},
-    {selector: 'edge:loop', style: {'control-point-step-size': 100}},
-    {selector: ':selected', style: {'border-color': '#2563eb', 'border-width': 3}}
-  ];
-  cy = cytoscape({container: document.getElementById('graph'), elements: [], style: styles, minZoom: .01, maxZoom: 3, wheelSensitivity: .2});
-  cy.on('tap', 'node', event => details(byId.get(event.target.id())));
-  function updateGraph() {
-    const requirements = twin.requirements.filter(r => requirementFilter.value ? r.id === requirementFilter.value : (!moduleFilter.value || r.module === moduleFilter.value));
-    const filtered = Boolean(requirementFilter.value || moduleFilter.value);
-    const selected = new Set(filtered ? requirements.flatMap(r => r.nodes) : twin.nodes.map(n => n.id));
-    const {nodes, edges} = projectGraph(selected, levelFilter.value === 'overview', filtered && flowFilter.checked);
-    cy.batch(() => {
-      cy.elements().remove();
-      cy.add([...nodes.map(data => ({data})), ...edges.map((data, i) => ({data: {...data, id: '__edge' + i}, classes: levelFilter.value === 'overview' ? 'overview' : ''}))]);
+    const text = document.createElement('span'); text.className = 'name'; text.textContent = display(value);
+    const input = document.createElement('input'); input.type = 'checkbox'; input.checked = true;
+    input.setAttribute('aria-label', display(value));
+    input.addEventListener('change', () => {
+      if (input.checked) hidden[category].delete(value); else hidden[category].add(value);
+      rebuild();
     });
-    const grid = {name: 'grid', avoidOverlap: true, padding: 40};
-    const layout = levelFilter.value === 'overview' ? {name: 'preset', positions: overviewPositions(nodes), padding: 40}
-      : nodes.length > 300 ? grid : {name: 'cose', animate: false, numIter: 250,
-      randomize: false, nodeRepulsion: 120000, idealEdgeLength: 140, componentSpacing: 110, padding: 40};
-    cy.layout(layout).run();
-    if (!cy.nodes().every(node => Number.isFinite(node.position('x')) && Number.isFinite(node.position('y')))) {
-      cy.layout(grid).run();
-    }
-    const nodeLabel = levelFilter.value === 'overview' ? 'nodes' : 'components';
-    status.textContent = nodes.length + ' ' + nodeLabel + ' · ' + edges.length + ' connections';
-    const requirement = twin.requirements.find(r => r.id === requirementFilter.value);
-    document.getElementById('detail-name').textContent = requirement ? requirement.title : 'Explore the architecture';
-    document.getElementById('detail-kind').textContent = requirement ? 'Requirement · Source: ' + requirement.source + ' · Scope: ' + requirement.scope : '';
-    document.getElementById('detail-id').textContent = requirement ? requirement.id : '';
-    const description = requirement ? requirement.description : '';
-    const emptyText = levelFilter.value === 'overview' ? 'No infrastructure nodes are visible for this selection.' : 'No realizing components are declared for this selection.';
-    document.getElementById('detail-description').textContent = nodes.length
-      ? description || 'Select a node to see its purpose, evidence paths and the requirements it realizes.'
-      : [description, emptyText].filter(Boolean).join(' ');
-    document.getElementById('detail-extra').hidden = !requirement;
-    document.getElementById('requirement-links').hidden = true;
-    if (requirement) list('paths', requirement.paths);
+    label.append(swatch, text, input); $(target).append(label);
   }
-  levelFilter.addEventListener('change', updateGraph);
-  flowFilter.addEventListener('change', updateGraph);
-  moduleFilter.addEventListener('change', () => { requirementsOptions(); levelFilter.value = defaultLevel(); updateGraph(); });
-  requirementFilter.addEventListener('change', () => { levelFilter.value = defaultLevel(); updateGraph(); });
-  document.getElementById('reset').addEventListener('click', () => { moduleFilter.value = ''; requirementsOptions(); levelFilter.value = defaultLevel(); flowFilter.checked = true; updateGraph(); });
-  document.getElementById('fit').addEventListener('click', () => cy.fit(undefined, 40));
-  updateGraph();
 }
+const relationCore = new Map(data.edges.map(e => [e.kind, e.core]));
+makeToggles('edge-types', new Set(data.edges.map(e => e.kind)), 'edges', kind => data.edgeColours[relationCore.get(kind)], value => value, kind => relationCore.get(kind));
+makeToggles('node-types', new Set(data.nodes.map(n => n.core)), 'nodes', core => data.colours[core]);
+makeToggles('groups', new Set(data.nodes.map(groupKey)), 'groups', () => '#777382', groupLabel);
+
+function rebuild() {
+  query = $('search').value.trim().toLocaleLowerCase();
+  nodes = data.nodes.filter(n => !hidden.nodes.has(n.core) && !hidden.groups.has(groupKey(n)) && (n.name + ' ' + n.id).toLocaleLowerCase().includes(query));
+  const visible = new Set(nodes.map(n => n.id));
+  edges = allEdges.filter(e => !hidden.edges.has(e.kind) && visible.has(e.source.id) && visible.has(e.target.id));
+  neighbours = new Map(nodes.map(n => [n.id, new Set([n.id])]));
+  nodes.forEach(n => { n.degree = 0; });
+  edges.forEach(e => {
+    e.source.degree++; e.target.degree++;
+    neighbours.get(e.source.id).add(e.target.id); neighbours.get(e.target.id).add(e.source.id);
+  });
+  updateSizing();
+  // Clear old links before removing endpoints, so hidden nodes exert no forces.
+  simulation.force('link').links([]);
+  simulation.nodes(nodes);
+  simulation.force('link').links(edges);
+  simulation.force('collide').radius(collisionRadius);
+  if (selected && !visible.has(selected.id)) select(null);
+  hovered = null;
+  $('counts').textContent = nodes.length + ' / ' + data.nodes.length + ' nodes · ' + edges.length + ' / ' + allEdges.length + ' edges';
+  $('empty').hidden = nodes.length !== 0;
+  $('matches').textContent = query ? nodes.length + ' matching nodes' : '';
+  reheat();
+}
+function emphasis(n) {
+  const focus = hovered || selected;
+  return !focus || neighbours.get(focus.id)?.has(n.id);
+}
+function draw() {
+  ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+  ctx.clearRect(0, 0, width, height);
+  ctx.translate(tx, ty); ctx.scale(scale, scale);
+  const focus = hovered || selected;
+  const edgeAlpha = Math.max(.22, Math.min(.78, .78 * Math.sqrt(160 / Math.max(1, edges.length))));
+  // Edges and nodes each have one drawing pass; all geometry stays on canvas.
+  for (const e of edges) {
+    const a = e.source, b = e.target, bright = emphasis(a) && emphasis(b);
+    ctx.globalAlpha = bright ? (focus ? .9 : edgeAlpha) : .035;
+    ctx.strokeStyle = ctx.fillStyle = data.edgeColours[e.core] || '#888894';
+    ctx.lineWidth = (bright && focus ? 1.8 : 1.15) / Math.sqrt(scale);
+    const pattern = dashPattern(e.core);
+    ctx.setLineDash(pattern.map(length => length / scale));
+    ctx.lineCap = e.core === 'part_of' ? 'round' : 'butt';
+    ctx.beginPath();
+    if (a === b) {
+      const r = radius(a);
+      ctx.arc(a.x + r, a.y - r, r * 1.4, .3, Math.PI * 1.9);
+    } else { ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); }
+    ctx.stroke();
+    if (showArrows && a !== b) {
+      const angle = Math.atan2(b.y - a.y, b.x - a.x), r = radius(b) + 2;
+      const x = b.x - Math.cos(angle) * r, y = b.y - Math.sin(angle) * r, s = 5 / Math.sqrt(scale);
+      ctx.beginPath(); ctx.moveTo(x, y);
+      ctx.lineTo(x - Math.cos(angle - .45) * s, y - Math.sin(angle - .45) * s);
+      ctx.lineTo(x - Math.cos(angle + .45) * s, y - Math.sin(angle + .45) * s);
+      ctx.closePath(); ctx.fill();
+    }
+  }
+  ctx.setLineDash([]);
+  ctx.lineCap = 'butt';
+  for (const n of nodes) {
+    const bright = emphasis(n), r = radius(n);
+    ctx.globalAlpha = bright ? 1 : .12;
+    ctx.fillStyle = data.colours[n.core] || '#a3a3b0';
+    ctx.beginPath(); ctx.arc(n.x, n.y, r, 0, Math.PI * 2); ctx.fill();
+    if (n === selected || n === hovered) {
+      ctx.strokeStyle = n === selected ? '#f0eafa' : '#c6b6eb'; ctx.lineWidth = 1.5 / scale;
+      ctx.beginPath(); ctx.arc(n.x, n.y, r + 4 / scale, 0, Math.PI * 2); ctx.stroke();
+    }
+  }
+  drawLabels();
+  ctx.globalAlpha = 1;
+}
+function drawLabels() {
+  if (labelMode === 'off') return;
+  const priority = n => n === selected ? 3 : n === hovered ? 2 : query ? 1 : 0;
+  const candidates = [...nodes].sort((a, b) => priority(b) - priority(a) || radius(b) - radius(a));
+  const placed = [];
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillStyle = '#c9c6d2';
+  for (const n of candidates) {
+    const r = radius(n);
+    if (labelMode === 'auto' && !priority(n) && r * scale < 9 && scale < 1.5) continue;
+    ctx.font = labelFont(n, scale);
+    const w = ctx.measureText(n.label).width * scale, h = labelSize(n) * Math.sqrt(scale) * 1.25;
+    const x = n.x * scale + tx, y = (n.y + r) * scale + ty + 6;
+    const box = {left: x - w / 2 - 3, right: x + w / 2 + 3, top: y - 3, bottom: y + h + 3};
+    if (box.right < 0 || box.left > width || box.bottom < 0 || box.top > height) continue;
+    // Both modes suppress overlaps. Always considers every node; Auto favours hubs.
+    if (placed.some(b => box.left < b.right && box.right > b.left && box.top < b.bottom && box.bottom > b.top)) continue;
+    placed.push(box);
+    ctx.globalAlpha = emphasis(n) ? 1 : .12;
+    ctx.fillText(n.label, n.x, n.y + r + 6 / scale);
+  }
+}
+function fit() {
+  if (!nodes.length) return;
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const n of nodes) {
+    minX = Math.min(minX, n.x - radius(n)); maxX = Math.max(maxX, n.x + radius(n));
+    minY = Math.min(minY, n.y - radius(n)); maxY = Math.max(maxY, n.y + radius(n));
+  }
+  const left = $('sidebar').hidden ? 40 : $('sidebar').getBoundingClientRect().right + 30;
+  const right = $('details').hidden ? width - 40 : $('details').getBoundingClientRect().left - 30;
+  const available = Math.max(100, right - left);
+  scale = Math.max(.08, Math.min(2, available / (maxX - minX + 100), (height - 160) / (maxY - minY + 100)));
+  tx = left + available / 2 - (minX + maxX) / 2 * scale;
+  ty = height / 2 - (minY + maxY) / 2 * scale;
+  schedule();
+}
+function element(tag, text, className) {
+  const el = document.createElement(tag); el.textContent = text;
+  if (className) el.className = className;
+  return el;
+}
+function select(node) {
+  selected = node;
+  const panel = $('detail-content'); panel.replaceChildren();
+  $('details').hidden = !node;
+  if (!node) { schedule(); return; }
+  panel.append(element('div', node.core, 'brand'), element('h2', node.name), element('div', node.id, 'identifier'),
+    element('p', node.kind + ' · ' + (node.domain === null ? 'PRD' : node.domain), 'meta'));
+  if (node.description) panel.append(element('p', node.description));
+  if (node.source) panel.append(element('p', 'Source: ' + node.source + ' · Scope: ' + node.scope, 'meta'));
+  if (node.paths.length) {
+    panel.append(element('h3', 'Paths'));
+    node.paths.forEach(path => panel.append(element('code', path)));
+  }
+  function links(title, ids) {
+    const targets = ids.map(id => byId.get(id)).filter(Boolean);
+    if (!targets.length) return;
+    panel.append(element('h3', title));
+    for (const target of targets) {
+      const button = element('button', target.name + ' · ' + target.id, 'linked');
+      button.disabled = !neighbours.has(target.id);
+      if (button.disabled) button.title = 'Hidden by graph filters';
+      button.addEventListener('click', () => {
+        select(target);
+        const left = $('sidebar').hidden ? 30 : $('sidebar').getBoundingClientRect().right;
+        tx = (left + $('details').getBoundingClientRect().left) / 2 - target.x * scale;
+        ty = height / 2 - target.y * scale;
+      });
+      panel.append(button);
+    }
+  }
+  links('Linked requirements', node.requirements || []);
+  links('Realizing nodes', node.realizing || []);
+  const doc = node.core === 'Document' ? node : byId.get(node.document);
+  if (doc) {
+    panel.append(element('h3', 'Document'), element('p', doc.name));
+    if (doc.uri) {
+      let url;
+      try { url = new URL(doc.uri); } catch (_) { /* Non-URL references stay text. */ }
+      if (url && ['http:', 'https:'].includes(url.protocol)) {
+        const link = element('a', doc.uri); link.href = url.href; link.target = '_blank'; link.rel = 'noopener noreferrer'; panel.append(link);
+      } else panel.append(element('p', doc.uri));
+    }
+    if (doc.paths.length && doc !== node) doc.paths.forEach(path => panel.append(element('code', path)));
+    if (doc.revision) panel.append(element('p', 'Revision: ' + doc.revision, 'meta'));
+  }
+  schedule();
+}
+function point(event) { return {x: (event.clientX - tx) / scale, y: (event.clientY - ty) / scale}; }
+function hit(event) {
+  const p = point(event);
+  let found = null, distance = Infinity;
+  for (const n of nodes) {
+    const d = Math.hypot(n.x - p.x, n.y - p.y);
+    if (d < radius(n) + 6 / scale && d < distance) { found = n; distance = d; }
+  }
+  return found;
+}
+canvas.addEventListener('pointerdown', event => {
+  if (event.button !== 0) return;
+  const node = hit(event);
+  pointer = {id: event.pointerId, x: event.clientX, y: event.clientY, tx, ty, node, moved: false};
+  dragging = node;
+  if (node) { node.fx = node.x; node.fy = node.y; }
+  canvas.setPointerCapture(event.pointerId);
+});
+canvas.addEventListener('pointermove', event => {
+  if (pointer && pointer.id === event.pointerId) {
+    const dx = event.clientX - pointer.x, dy = event.clientY - pointer.y;
+    if (Math.hypot(dx, dy) > 3) pointer.moved = true;
+    if (dragging) {
+      const p = point(event); dragging.fx = p.x; dragging.fy = p.y;
+      reheat(.3, 100);
+    } else { tx = pointer.tx + dx; ty = pointer.ty + dy; schedule(); }
+    canvas.style.cursor = 'grabbing';
+  } else {
+    const node = hit(event);
+    if (hovered !== node) { hovered = node; schedule(); }
+    canvas.style.cursor = node ? 'pointer' : 'grab';
+  }
+});
+function release(event) {
+  if (!pointer || pointer.id !== event.pointerId) return;
+  if (dragging) { dragging.fx = null; dragging.fy = null; }
+  if (!pointer.moved && event.type === 'pointerup') select(pointer.node);
+  pointer = null; dragging = null; canvas.style.cursor = 'grab';
+  schedule();
+}
+canvas.addEventListener('pointerup', release);
+canvas.addEventListener('pointercancel', release);
+canvas.addEventListener('lostpointercapture', release);
+canvas.addEventListener('pointerleave', () => { if (!pointer) { hovered = null; schedule(); } });
+canvas.addEventListener('wheel', event => {
+  event.preventDefault();
+  initialFit = false;
+  const p = point(event), next = Math.max(.08, Math.min(5, scale * Math.exp(-event.deltaY * .001)));
+  tx = event.clientX - p.x * next; ty = event.clientY - p.y * next; scale = next; schedule();
+}, {passive: false});
+$('search').addEventListener('input', () => { initialFit = false; rebuild(); });
+$('sizing').addEventListener('change', () => { sizing = $('sizing').value; updateSizing(); simulation.force('collide').radius(collisionRadius); reheat(.4, 100); });
+$('labels').addEventListener('change', () => { labelMode = $('labels').value; schedule(); });
+$('arrows').addEventListener('change', () => { showArrows = $('arrows').checked; schedule(); });
+$('fit').addEventListener('click', fit);
+$('close-details').addEventListener('click', () => select(null));
+// Reframe once after startup settles, unless the user has already started exploring.
+document.addEventListener('pointerdown', () => { initialFit = false; }, {once: true});
+document.addEventListener('keydown', event => { initialFit = false; if (event.key === 'Escape') { select(null); hovered = null; schedule(); } });
+$('collapse').addEventListener('click', () => { $('sidebar').hidden = true; $('show-sidebar').hidden = false; });
+$('show-sidebar').addEventListener('click', () => { $('sidebar').hidden = false; $('show-sidebar').hidden = true; });
+function resize() {
+  const oldWidth = width, oldHeight = height;
+  width = innerWidth; height = innerHeight;
+  canvas.width = Math.round(width * devicePixelRatio); canvas.height = Math.round(height * devicePixelRatio);
+  tx += (width - oldWidth) / 2; ty += (height - oldHeight) / 2;
+  schedule();
+}
+window.addEventListener('resize', resize);
+resize(); rebuild();
+// A small bounded warm-up gives the initial fit useful positions; later ticks stay frame-budgeted.
+simulation.tick(20); fit();
 </script>
 </body>
 </html>

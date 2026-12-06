@@ -32,7 +32,7 @@ def render(model, requirement=None, module=None, overview=False, flow=True):
 
     def emit(node_id, indent='  '):
         node = nodes[node_id]
-        shape = STYLES[node['core']][2].format(label='"' + _label(node['name']) + '"')
+        shape = STYLES[node['core']][1].format(label='"' + _label(node['name']) + '"')
         lines.append(f'{indent}{ids[node_id]}{shape}:::{node["core"]}')
 
     for deployable in sorted(deployables):
@@ -48,6 +48,6 @@ def render(model, requirement=None, module=None, overview=False, flow=True):
             emit(node_id)
     for edge in sorted(projection['edges'], key=lambda e: (e['source'], e['target'], e['kind'])):
         lines.append(f'  {ids[edge["source"]]} -->|"{_label(edge["kind"])}"| {ids[edge["target"]]}')
-    for core, (colour, _, _) in STYLES.items():
+    for core, (colour, _) in STYLES.items():
         lines.append(f'  classDef {core} fill:{colour},stroke:#334155,color:#0f172a')
     return '\n'.join(lines) + '\n'
