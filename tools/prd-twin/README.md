@@ -76,7 +76,7 @@ See the [requirement rules](skills/prd-twin-index/references/requirements.md).
 Map one Component per eligible top-level service area under the source root; see the [rules](skills/prd-twin-index/references/kinds.md#component-service-areas).
 Loose root modules use the longest matching area slug; unmatched files join existing `core/` or `<domain>.core`.
 Use `<domain>.<area-slug>` IDs (kind suffix on collisions), area names and behavioral descriptions.
-Area paths point to directories; core paths list sorted loose files.
+Area paths list the directory plus matched loose root files in bytewise order; root-only core lists loose files.
 New files in an area need no edit; new areas add nodes; loose files join an area or core.
 Preserve existing per-file IDs and propose any collapse instead of applying it.
 
