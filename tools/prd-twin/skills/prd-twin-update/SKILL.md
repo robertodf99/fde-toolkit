@@ -92,8 +92,9 @@ Inspect newly added paths even when no existing node covers them:
 | Architectural trigger | Update to consider |
 | --- | --- |
 | New/removed deployment descriptor or runtime unit | Deployable and its owning domain |
-| New/removed router, consumer adapter or executable script | Entrypoint and `runs_in` |
-| New/removed requirement-realizing service or service called directly by an Entrypoint | Qualifying Component and observed calls |
+| New/removed router subdirectory or loose root router module | Entrypoint and `runs_in` |
+| New/removed consumer adapter or executable script | Entrypoint and `runs_in` |
+| New/removed service area or loose root file | Area Component, core membership and observed calls |
 | Package or shared code/prompt directory outside packages gains/loses deployable consumers | Report proposed ownership moves; preserve existing nodes pending approval |
 | Queue/topic or migration introducing/removing a table queue | Queue and producer/consumer relations |
 | New/removed logical database or bucket with a code consumer | DataStore and reads/writes; report unused declarations without adding nodes |
@@ -138,8 +139,9 @@ Apply [Component eligibility/exclusions and store granularity](../prd-twin-index
 tracing excluded plumbing to its architectural effect. Follow the
 [service-area rules](../prd-twin-index/references/kinds.md#component-service-areas)
 for new Components. A new file under an existing area needs no node or path edit;
-update observed relations or realization only when they change. A new eligible
-top-level subdirectory adds one area node; a nested subdirectory stays in its
+update observed relations or realization only when they change. At the source
+root, add one area node when a new subdirectory has eligible modules or an existing
+subdirectory gains its first eligible module. A nested subdirectory stays in its
 existing area. A new loose root file joins its matching sibling area or core;
 update the core's file paths when needed. Preserve existing path order and insert
 new core paths in bytewise order without reordering established entries.

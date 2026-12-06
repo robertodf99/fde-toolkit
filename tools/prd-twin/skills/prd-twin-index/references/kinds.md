@@ -53,19 +53,22 @@ of a network call alone, to distinguish the two.
 ## Component service areas
 
 Apply eligibility per package, then always create one Component per service area,
-even for small owners. An area is a top-level subdirectory of the owner's source
-root (`src/`, `lib/`, `app/`, or the language's source/package directory; otherwise
-the package root) containing at least one eligible module, including nested modules.
-Loose eligible files at that root join the sibling area whose normalized slug
-matches their first normalized filename word (`onboarding-pre-alta.ts` → `onboarding`);
-all remaining loose eligible files form one `<domain>.core` node.
+even for small owners. The source root is the shallowest directory holding the
+package's code, such as `src/`, `lib/`, `app/`, a Python package directory, Go
+`internal/`, Java `src/main/java/<group path>`, or the package root.
+An area is a top-level subdirectory of that root containing at least one eligible
+module, including nested modules. Loose eligible root files join the sibling area
+whose slug equals the leading slug tokens of the filename; the longest matching
+area wins (`user-profile-service.ts` → `user-profile/`). Unmatched files merge
+into the existing `core/` area, or form one `<domain>.core` node when none exists.
 
 Use `<domain>.<area-slug>` IDs, normalizing the directory basename with
 [naming.md](naming.md); use its existing kind-suffix rule for a collision with the
 Deployable. Name the node after the area (`core` for the root group) and describe
 the behavior of its eligible modules. Area `paths` contain the area directory
-path; the checker accepts directories. The core node lists its loose file paths
-sorted bytewise. Retain observed relations without promoting excluded plumbing.
+path; the checker accepts directories. The core node includes its directory path
+when present and lists its loose file paths sorted bytewise. Retain observed
+relations without promoting excluded plumbing.
 Aim for a few Components per package; report owners above roughly 15 Components
 without automatically splitting areas. Incremental work follows the
 [update stability rules](../../prd-twin-update/SKILL.md#2-map-paths-and-decide-whether-architecture-changed).
@@ -92,9 +95,9 @@ corresponding architectural interaction is observed, not for incidental code flo
 
 ## Stack guidance
 
-For backend routers/controllers, create one Entrypoint per router subdirectory;
-loose root router modules remain one Entrypoint each. Serverless uses
-`function_app` plus `function_handler`. Frontend/mobile route
+For backend routers/controllers, create one Entrypoint per subdirectory of the
+router root (for example `routes/users`); loose root router modules remain one each.
+Serverless uses `function_app` plus `function_handler`. Frontend/mobile route
 modules are Entrypoints, not one node per UI component. A monorepo frontend is
 its own Deployable calling the API router. CLI command modules are scripts;
 a library-only repo uses a library boundary plus its exported public_api module.

@@ -193,7 +193,7 @@ Apply this granularity:
 | Core kind | One node per |
 | --- | --- |
 | Deployable | Runtime or published library/SDK boundary under the [catalog rules](references/kinds.md) |
-| Entrypoint | Router/controller subdirectory (loose root router modules stay one each), consumer adapter or executable script; frontend/mobile routes unchanged |
+| Entrypoint | Subdirectory of the router root (e.g. `routes/users`; loose root router modules stay one each), consumer adapter or executable script; frontend/mobile routes unchanged |
 | Component | Service area under the [Component rules](references/kinds.md#component-service-areas) |
 | DataStore | Logical database or bucket; apply the [store rules](references/kinds.md) |
 | Queue | Queue, topic, asynchronous bus or table used as a queue (classify table queues here) |

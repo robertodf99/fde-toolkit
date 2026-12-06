@@ -74,7 +74,7 @@ inaccessible documents separately from omitted readable sections as limitations.
 See the [requirement rules](skills/prd-twin-index/references/requirements.md).
 
 Map one Component per eligible top-level service area under the source root; see the [rules](skills/prd-twin-index/references/kinds.md#component-service-areas).
-Loose root modules join the area matching their first filename word, or `<domain>.core`.
+Loose root modules use the longest matching area slug; unmatched files join existing `core/` or `<domain>.core`.
 Use `<domain>.<area-slug>` IDs (kind suffix on collisions), area names and behavioral descriptions.
 Area paths point to directories; core paths list sorted loose files.
 New files in an area need no edit; new areas add nodes; loose files join an area or core.

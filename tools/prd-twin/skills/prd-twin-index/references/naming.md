@@ -66,8 +66,8 @@ code/prompt directory and use its basename when shared: `common/` → `common`,
 `prompts/extract.md` → `prompts.extract`. These shared nodes have no `runs_in`.
 Use the [service-area rules](kinds.md#component-service-areas) for Component slugs;
 other nodes use their own names. Package paths
-such as `packages/services/src/items/extraction.ts` belong in `paths`, never
-flattened into `packages-services-src-items-extraction` IDs. Shared ownership
+such as `packages/services/src/items` belong in `paths`, never flattened into
+`packages-services-src-items` IDs. Shared ownership
 does not override the [Component rules](kinds.md). If two owners produce
 the same domain filename, report the ownership collision before writing it.
 
