@@ -19,8 +19,8 @@ VENDOR_FILES = (
 # Tableau 10 categorical hues, brightened for legibility on the dark canvas.
 EDGE_COLOURS = {
     'calls': '#72A1D1', 'enqueues': '#FF9D3A', 'consumes': '#78BD68',
-    'reads': '#62C7D1', 'writes': '#F4777C', 'runs_in': '#C08ABD',
-    'triggers': '#F4D35E', 'transitions': '#F5A4B5',
+    'reads': '#62C7D1', 'writes': '#F04B4B', 'runs_in': '#C08ABD',
+    'triggers': '#F4D35E', 'transitions': '#8F7CFF',
     'realized_by': '#C28E6C', 'part_of': '#C0BEC7',
 }
 
