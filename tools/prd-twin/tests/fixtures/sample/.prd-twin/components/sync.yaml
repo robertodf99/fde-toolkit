@@ -1,0 +1,40 @@
+version: 1
+domain: sync
+nodes:
+- id: sync.job
+  kind: cron_job
+  name: External sync job
+  description: Scheduled deployment that starts an External sync.
+  paths:
+  - jobs/sync-external
+- id: sync.command
+  kind: script
+  name: Sync External script
+  description: Entrypoint for the scheduled job.
+- id: sync.service
+  kind: service
+  name: ExternalSyncService
+  description: Synchronizes structured items to the External.
+- id: sync.external-api
+  kind: saas_api
+  name: External API
+  description: External accounting system.
+relations:
+- from: sync.command
+  to: sync.job
+  kind: runs_in
+- from: sync.service
+  to: sync.job
+  kind: runs_in
+- from: sync.job
+  to: sync.command
+  kind: triggers
+- from: sync.command
+  to: sync.service
+  kind: calls
+- from: sync.service
+  to: data.store
+  kind: reads
+- from: sync.service
+  to: sync.external-api
+  kind: http_call

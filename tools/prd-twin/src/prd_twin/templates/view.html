@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PRD Twin · Architecture explorer</title>
+<style>
+[hidden] { display: none !important; }
+:root { color-scheme: light; font-family: system-ui, -apple-system, sans-serif; color: #17283e; background: #f5f7fb; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+header { padding: 22px 30px 18px; background: #12243a; color: #f8fafc; display: flex; justify-content: space-between; align-items: center; gap: 20px; }
+h1 { margin: 0 0 4px; font-size: 23px; letter-spacing: -.5px; }
+header p { margin: 0; font-size: 13px; color: #c1ccdc; }
+.badge { border: 1px solid #53677f; border-radius: 20px; padding: 7px 12px; color: #d7e5f7; font-size: 12px; white-space: nowrap; }
+.toolbar { display: flex; align-items: end; flex-wrap: wrap; gap: 14px; padding: 18px 30px; border-bottom: 1px solid #dfe5ed; background: white; }
+label { display: grid; gap: 5px; font-size: 11px; font-weight: 650; letter-spacing: .5px; text-transform: uppercase; color: #53647b; }
+select, button { font: inherit; font-size: 13px; color: #17283e; background: #fff; border: 1px solid #cbd5e1; border-radius: 7px; padding: 9px 12px; min-height: 38px; }
+select { min-width: 220px; max-width: 350px; }
+#level { min-width: 130px; }
+.flow-control { display: flex; align-items: center; gap: 6px; min-height: 38px; white-space: nowrap; text-transform: none; letter-spacing: 0; font-weight: 500; }
+button { cursor: pointer; }
+button:hover { background: #eff4fc; }
+button:focus-visible, select:focus-visible { outline: 3px solid #60a5fa; outline-offset: 2px; }
+#status { font-size: 12px; color: #63748b; margin: 0 0 11px auto; }
+main { display: grid; grid-template-columns: minmax(0, 1fr) 300px; height: calc(100vh - 244px); min-height: 450px; }
+.graph { min-width: 0; position: relative; background: radial-gradient(#dbe3ee .7px, transparent .7px); background-size: 16px 16px; }
+#graph { width: 100%; height: 100%; }
+.hint { position: absolute; bottom: 14px; left: 22px; color: #607087; background: #ffffffed; padding: 7px 10px; border-radius: 6px; font-size: 11px; pointer-events: none; }
+aside { padding: 24px; background: white; border-left: 1px solid #dfe5ed; overflow-y: auto; }
+aside h2 { font-size: 17px; line-height: 1.4; margin: 0 0 12px; overflow-wrap: anywhere; }
+aside h3 { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: #63748b; margin: 24px 0 9px; }
+aside p, aside li { font-size: 13px; line-height: 1.65; overflow-wrap: anywhere; }
+#detail-kind { color: #4a6486; font-size: 12px; }
+#detail-id { color: #63748b; font-family: ui-monospace, monospace; font-size: 11px; }
+ul { padding-left: 17px; }
+#paths { font-family: ui-monospace, monospace; font-size: 11px; }
+#documents-details { margin-top: 24px; }
+#documents-details summary { cursor: pointer; font-size: 13px; font-weight: 600; }
+.legend { padding: 15px 30px; border-top: 1px solid #dfe5ed; display: flex; align-items: center; flex-wrap: wrap; gap: 18px; background: white; font-size: 11px; color: #53647b; }
+.legend strong { text-transform: uppercase; letter-spacing: .6px; font-size: 10px; }
+.key { display: inline-flex; gap: 6px; align-items: center; }
+.swatch { width: 11px; height: 11px; border: 1px solid #52617955; border-radius: 3px; }
+footer { padding: 10px 30px; font-size: 11px; color: #63748b; }
+@media (max-width: 760px) { header { padding: 18px; } .badge { display: none; } .toolbar { padding: 14px; } select { min-width: 160px; max-width: 92vw; } #status { margin-left: 0; } main { grid-template-columns: 1fr; height: auto; } .graph { height: 60vh; min-height: 400px; } aside { min-height: 200px; border-top: 1px solid #dfe5ed; } .legend { padding: 14px; } }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/cytoscape@3.30.4/dist/cytoscape.min.js" integrity="sha384-H3uzGzTfGHUAumB8+s4GEdfFwzAceN9wCCndN8AXubWKFIPuBSWKKtWDx7RhSf/z" crossorigin="anonymous"></script>
+</head>
+<body>
+<header><div><h1>PRD Twin</h1><p id="profile">Architecture explorer</p></div><span class="badge">Requirements → architecture</span></header>
+<div class="toolbar">
+<label>Level<select id="level" aria-label="Level"><option value="overview">Overview</option><option value="detail">Detail</option></select></label>
+<label id="module-control" __MODULE_HIDDEN__>Module<select id="module" aria-label="Module"><option value="">All modules</option></select></label>
+<label id="requirement-control" __REQUIREMENT_HIDDEN__>Requirement<select id="requirement" aria-label="Requirement"><option value="">All requirements</option></select></label>
+<label class="flow-control"><input type="checkbox" id="flow" aria-label="Downstream flow" checked>Downstream flow</label>
+<button id="reset" type="button">Reset filters</button><button id="fit" type="button">Fit graph</button>
+<p id="status" role="status">Loading graph…</p>
+</div>
+<main>
+<section class="graph" aria-label="Architecture graph"><div id="graph"></div><span class="hint">Scroll to zoom · Drag to pan · Select a node for details</span></section>
+<aside aria-label="Component details"><h2 id="detail-name">Explore the architecture</h2><p id="detail-kind"></p><p id="detail-id"></p><p id="detail-description">Select a node to see its purpose, evidence paths and the requirements it realizes.</p><div id="detail-extra" hidden><h3>Evidence paths</h3><ul id="paths"></ul><div id="requirement-links"><h3>Requirements</h3><ul id="requirements"></ul></div></div><details id="documents-details" hidden><summary>Documents</summary><ul id="documents-list"></ul></details></aside>
+</main>
+<div class="legend" id="legend"><strong>Core kinds</strong></div>
+<footer>View of the versioned specification · Evidence paths are optional · Deployment boundaries group their components</footer>
+<script id="twin-data" type="application/json">__TWIN_DATA__</script>
+<script>
+'use strict';
+const twin = JSON.parse(document.getElementById('twin-data').textContent);
+const byId = new Map(twin.nodes.map(node => [node.id, node]));
+const levelFilter = document.getElementById('level');
+levelFilter.value = twin.defaultLevel;
+const flowFilter = document.getElementById('flow');
+const moduleFilter = document.getElementById('module');
+const requirementFilter = document.getElementById('requirement');
+const status = document.getElementById('status');
+document.getElementById('profile').textContent = twin.profile + ' · Architecture explorer';
+function option(select, value, label) {
+  const element = document.createElement('option');
+  element.value = value; element.textContent = label; select.appendChild(element);
+}
+twin.modules.forEach(module => option(moduleFilter, module.id, module.id + ' · ' + module.name));
+function requirementsOptions() {
+  requirementFilter.replaceChildren();
+  option(requirementFilter, '', 'All requirements');
+  twin.requirements.filter(r => !moduleFilter.value || r.module === moduleFilter.value)
+    .forEach(r => option(requirementFilter, r.id, r.id + ' · ' + r.title + (r.source === 'inferred' ? ' · inferred' : '')));
+}
+requirementsOptions();
+const documentDetails = document.getElementById('documents-details');
+documentDetails.hidden = twin.documents.length === 0;
+for (const doc of twin.documents) {
+  const item = document.createElement('li');
+  const title = document.createElement('p'); title.textContent = doc.id + ' · ' + doc.title;
+  const source = doc.uri || doc.path;
+  const reference = document.createElement(/^https?:\/\//i.test(source) ? 'a' : 'span');
+  reference.textContent = source;
+  if (reference.tagName === 'A') { reference.href = source; reference.target = '_blank'; reference.rel = 'noopener noreferrer'; }
+  item.append(title, reference);
+  if (doc.revision !== null) {
+    const revision = document.createElement('p'); revision.textContent = 'Revision: ' + doc.revision;
+    item.appendChild(revision);
+  }
+  document.getElementById('documents-list').appendChild(item);
+}
+for (const [core, style] of Object.entries(twin.styles)) {
+  if (!twin.nodes.some(node => node.core === core)) continue;
+  const key = document.createElement('span'); key.className = 'key';
+  const swatch = document.createElement('span'); swatch.className = 'swatch'; swatch.style.backgroundColor = style.colour;
+  key.append(swatch, document.createTextNode(core)); document.getElementById('legend').appendChild(key);
+}
+function downstreamNodes(selected) {
+  const producers = new Map(), consumers = new Map();
+  function append(map, key, value) { if (!map.has(key)) map.set(key, []); map.get(key).push(value); }
+  for (const edge of twin.edges) {
+    if (byId.get(edge.target).core !== 'Queue') continue;
+    if (edge.core === 'enqueues') append(producers, edge.source, edge.target);
+    else if (edge.core === 'consumes') append(consumers, edge.target, edge.source);
+  }
+  selected = new Set(selected);
+  const pending = Array.from(selected), visitedNodes = new Set(), visitedQueues = new Set();
+  while (pending.length) {
+    const source = pending.pop();
+    if (visitedNodes.has(source)) continue;
+    visitedNodes.add(source);
+    for (const queue of producers.get(source) || []) {
+      if (visitedQueues.has(queue)) continue;
+      visitedQueues.add(queue); selected.add(queue);
+      for (const consumer of consumers.get(queue) || []) {
+        selected.add(consumer);
+        if (!visitedNodes.has(consumer)) pending.push(consumer);
+      }
+    }
+  }
+  return selected;
+}
+// Keep these projection rules aligned with graph.project; the browser smoke checks parity.
+function projectGraph(selected, overview, flow = true) {
+  if (flow) selected = downstreamNodes(selected);
+  const edges = twin.edges.filter(edge => selected.has(edge.source) && selected.has(edge.target));
+  if (!overview) {
+    const visible = new Set(selected);
+    for (const id of selected) { const node = byId.get(id); if (node.parent) visible.add(node.parent); }
+    return {nodes: twin.nodes.filter(node => visible.has(node.id)), edges};
+  }
+  const coreKinds = new Set(['Deployable', 'Queue', 'DataStore', 'External']);
+  const lift = id => {
+    const node = byId.get(id);
+    return coreKinds.has(node.core) ? id : node.parent || id;
+  };
+  const visible = new Set(Array.from(selected, lift).filter(id => coreKinds.has(byId.get(id).core)));
+  const groups = new Map();
+  for (const edge of edges) {
+    const source = lift(edge.source), target = lift(edge.target);
+    if (source === target || !visible.has(source) || !visible.has(target)) continue;
+    const key = JSON.stringify([source, target]);
+    if (!groups.has(key)) groups.set(key, {source, target, kinds: new Set(), count: 0});
+    const group = groups.get(key); group.kinds.add(edge.kind); group.count++;
+  }
+  const aggregates = Array.from(groups.keys()).sort().map(key => {
+    const group = groups.get(key), kinds = Array.from(group.kinds).sort();
+    return {source: group.source, target: group.target, kinds, count: group.count,
+      kind: kinds.join(', ') + ' (' + group.count + ')'};
+  });
+  return {nodes: twin.nodes.filter(node => visible.has(node.id)).map(node => {
+    const copy = {...node}; delete copy.parent; return copy;
+  }), edges: aggregates};
+}
+function overviewPositions(nodes) {
+  const positions = {}, rows = Math.max(4, Math.ceil(Math.sqrt(nodes.length)));
+  let column = 0;
+  for (const core of ['Deployable', 'Queue', 'DataStore', 'External']) {
+    const group = nodes.filter(node => node.core === core).sort((a, b) => a.id < b.id ? -1 : 1);
+    group.forEach((node, i) => { positions[node.id] = {x: (column + Math.floor(i / rows)) * 230, y: (i % rows) * 110}; });
+    column += Math.ceil(group.length / rows);
+  }
+  return positions;
+}
+function defaultLevel() {
+  return moduleFilter.value || requirementFilter.value ? 'detail' : twin.defaultLevel;
+}
+function list(id, items) {
+  const target = document.getElementById(id); target.replaceChildren();
+  for (const text of items.length ? items : ['None declared']) {
+    const item = document.createElement('li'); item.textContent = text; target.appendChild(item);
+  }
+}
+function details(node) {
+  document.getElementById('detail-name').textContent = node.name;
+  document.getElementById('detail-kind').textContent = node.kind + ' → ' + node.core;
+  document.getElementById('detail-id').textContent = node.id;
+  document.getElementById('detail-description').textContent = node.description;
+  document.getElementById('detail-extra').hidden = false;
+  document.getElementById('requirement-links').hidden = false;
+  list('paths', node.paths);
+  list('requirements', twin.requirements.filter(r => node.requirements.includes(r.id)).map(r => r.id + ' · ' + r.title + ' · Scope: ' + r.scope));
+}
+let cy;
+if (typeof cytoscape === 'undefined') {
+  status.textContent = 'Graph library unavailable. Connect to the internet and reload.';
+} else {
+  const styles = [
+    {selector: 'node', style: {'label': 'data(name)', 'font-size': 11, 'text-wrap': 'wrap', 'text-max-width': 110, 'text-valign': 'center', 'text-halign': 'center', 'width': 115, 'height': 54, 'color': '#17283e', 'border-width': 1, 'border-color': '#64748b', 'padding': 8}},
+    ...Object.entries(twin.styles).map(([core, style]) => ({selector: 'node[core = "' + core + '"]', style: {'background-color': style.colour, 'shape': style.shape}})),
+    {selector: ':parent', style: {'background-opacity': .18, 'border-style': 'dashed', 'text-valign': 'top', 'text-margin-y': -9, 'font-weight': 'bold', 'padding': 30}},
+    {selector: 'edge', style: {'label': 'data(kind)', 'width': 1.4, 'line-color': '#8d9eb4', 'target-arrow-color': '#8d9eb4', 'target-arrow-shape': 'triangle', 'curve-style': 'bezier', 'font-size': 9, 'color': '#53647b', 'text-background-color': '#f5f7fb', 'text-background-opacity': .9, 'text-background-padding': 3, 'text-rotation': 'autorotate'}},
+    {selector: 'edge.overview', style: {'curve-style': 'unbundled-bezier', 'control-point-distances': -120, 'control-point-weights': .5}},
+    {selector: 'edge:loop', style: {'control-point-step-size': 100}},
+    {selector: ':selected', style: {'border-color': '#2563eb', 'border-width': 3}}
+  ];
+  cy = cytoscape({container: document.getElementById('graph'), elements: [], style: styles, minZoom: .01, maxZoom: 3, wheelSensitivity: .2});
+  cy.on('tap', 'node', event => details(byId.get(event.target.id())));
+  function updateGraph() {
+    const requirements = twin.requirements.filter(r => requirementFilter.value ? r.id === requirementFilter.value : (!moduleFilter.value || r.module === moduleFilter.value));
+    const filtered = Boolean(requirementFilter.value || moduleFilter.value);
+    const selected = new Set(filtered ? requirements.flatMap(r => r.nodes) : twin.nodes.map(n => n.id));
+    const {nodes, edges} = projectGraph(selected, levelFilter.value === 'overview', filtered && flowFilter.checked);
+    cy.batch(() => {
+      cy.elements().remove();
+      cy.add([...nodes.map(data => ({data})), ...edges.map((data, i) => ({data: {...data, id: '__edge' + i}, classes: levelFilter.value === 'overview' ? 'overview' : ''}))]);
+    });
+    const grid = {name: 'grid', avoidOverlap: true, padding: 40};
+    const layout = levelFilter.value === 'overview' ? {name: 'preset', positions: overviewPositions(nodes), padding: 40}
+      : nodes.length > 300 ? grid : {name: 'cose', animate: false, numIter: 250,
+      randomize: false, nodeRepulsion: 120000, idealEdgeLength: 140, componentSpacing: 110, padding: 40};
+    cy.layout(layout).run();
+    if (!cy.nodes().every(node => Number.isFinite(node.position('x')) && Number.isFinite(node.position('y')))) {
+      cy.layout(grid).run();
+    }
+    const nodeLabel = levelFilter.value === 'overview' ? 'nodes' : 'components';
+    status.textContent = nodes.length + ' ' + nodeLabel + ' · ' + edges.length + ' connections';
+    const requirement = twin.requirements.find(r => r.id === requirementFilter.value);
+    document.getElementById('detail-name').textContent = requirement ? requirement.title : 'Explore the architecture';
+    document.getElementById('detail-kind').textContent = requirement ? 'Requirement · Source: ' + requirement.source + ' · Scope: ' + requirement.scope : '';
+    document.getElementById('detail-id').textContent = requirement ? requirement.id : '';
+    const description = requirement ? requirement.description : '';
+    const emptyText = levelFilter.value === 'overview' ? 'No infrastructure nodes are visible for this selection.' : 'No realizing components are declared for this selection.';
+    document.getElementById('detail-description').textContent = nodes.length
+      ? description || 'Select a node to see its purpose, evidence paths and the requirements it realizes.'
+      : [description, emptyText].filter(Boolean).join(' ');
+    document.getElementById('detail-extra').hidden = !requirement;
+    document.getElementById('requirement-links').hidden = true;
+    if (requirement) list('paths', requirement.paths);
+  }
+  levelFilter.addEventListener('change', updateGraph);
+  flowFilter.addEventListener('change', updateGraph);
+  moduleFilter.addEventListener('change', () => { requirementsOptions(); levelFilter.value = defaultLevel(); updateGraph(); });
+  requirementFilter.addEventListener('change', () => { levelFilter.value = defaultLevel(); updateGraph(); });
+  document.getElementById('reset').addEventListener('click', () => { moduleFilter.value = ''; requirementsOptions(); levelFilter.value = defaultLevel(); flowFilter.checked = true; updateGraph(); });
+  document.getElementById('fit').addEventListener('click', () => cy.fit(undefined, 40));
+  updateGraph();
+}
+</script>
+</body>
+</html>

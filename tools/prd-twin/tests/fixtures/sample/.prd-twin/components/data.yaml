@@ -1,0 +1,19 @@
+version: 1
+domain: data
+nodes:
+- id: data.jobs
+  kind: table_queue
+  name: extraction_jobs
+  description: Database table used as a durable job queue.
+- id: data.store
+  kind: database
+  name: documents
+  description: Database records for items and extraction state.
+- id: data.blobs
+  kind: bucket
+  name: Item blobs
+  description: Original item files.
+relations:
+- from: data.jobs
+  to: data.jobs
+  kind: transitions

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Update PRD Twin"
+  short_description: "Maintain PRDs or code-inferred capabilities"
+  default_prompt: "Use $prd-twin-update to update PRD requirements or inferred capabilities for a feature PR."
