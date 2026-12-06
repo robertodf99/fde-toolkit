@@ -38,7 +38,8 @@ curl -fsSL https://raw.githubusercontent.com/robertodf99/fde-toolkit/main/tools/
 ```
 
 It stops the agent, removes Hook Me Up's hooks from your settings (again after showing
-the diff and asking), and removes the app, its support folder and the editor extension
+the diff and asking), and removes the app, its support folder, its two sound copies in
+`~/Library/Sounds` and the editor extension
 (with each editor's command-line tool it finds). Your settings backups stay where they
 are.
 
@@ -171,10 +172,14 @@ stays outside quiet mode and delivers the final summary once the whole task is d
   shows the next dialogs. Each queued hook's timeout runs from its arrival, so requests
   that arrived with it usually time out too and only show as a silent "Timed out".
 - Answering needs an unlocked Mac, so nothing can be approved from the lock screen.
-- Notifications are grouped per repository, play the default sound once, and
+- Notifications are grouped per repository, play Glass when input is needed or
+  Tink for Finished and Waiting for your reply (once per entry), and
   disappear when the request is answered here, cancelled, or the session moves on. A
   request you answer in the terminal goes away when the session finishes its turn or
   you send the next prompt, not at once.
+- At launch, the app copies macOS's Glass and Tink into `~/Library/Sounds` as
+  `HookMeUp-Glass.aiff` and `HookMeUp-Tink.aiff`, leaving existing files alone.
+  If a copy is unavailable, the notification uses the default sound instead.
 
 The hook-shaped menu-bar item shows how many requests are waiting and offers
 **Pause for 30 minutes**, **Resume** and **Quit**.

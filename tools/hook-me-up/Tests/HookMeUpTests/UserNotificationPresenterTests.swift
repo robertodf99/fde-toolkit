@@ -1,13 +1,77 @@
 import AppKit
 import Foundation
-import HookMeUpCore
 import Testing
 import UserNotifications
 
 @testable import HookMeUp
+@testable import HookMeUpCore
 
 /// The UserNotifications mapping (no notification center needed).
 @Suite struct UserNotificationPresenterTests {
+    private func withSounds(_ test: (NotificationSounds) -> Void) throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(
+            "hmu-presenter-sound-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        for name in ["HookMeUp-Glass.aiff", "HookMeUp-Tink.aiff"] {
+            try Data("test sound".utf8).write(to: directory.appendingPathComponent(name))
+        }
+        test(NotificationSounds(userDirectory: directory))
+    }
+
+    private func notification(_ kind: EntryKind, state: PendingStore.Entry.State = .pending) -> NotificationSpec {
+        let entry = PendingStore.Entry(
+            id: UUID(), sessionID: "sound-test", kind: kind,
+            summary: RequestSummary(kind: kind, title: "Test", description: "Test", tags: [], origin: nil),
+            project: ProjectInfo(name: "demo", gitRoot: nil, branch: nil, worktree: nil),
+            terminal: TerminalHint(ancestorPIDs: [], tty: nil), state: state)
+        return NativeNotification.spec(for: entry, request: nil, progress: nil)
+    }
+
+    @Test(arguments: [EntryKind.permission, .question, .plan])
+    func inputNotificationsUseGlass(_ kind: EntryKind) throws {
+        try withSounds { sounds in
+            let content = UserNotificationPresenter.content(for: notification(kind), sounds: sounds)
+            #expect(content.sound == UNNotificationSound(named: UNNotificationSoundName("HookMeUp-Glass.aiff")))
+        }
+    }
+
+    @Test(arguments: [EntryKind.finished, .waiting])
+    func informativeNotificationsUseTink(_ kind: EntryKind) throws {
+        try withSounds { sounds in
+            let content = UserNotificationPresenter.content(for: notification(kind), sounds: sounds)
+            #expect(content.sound == UNNotificationSound(named: UNNotificationSoundName("HookMeUp-Tink.aiff")))
+        }
+    }
+
+    @Test(arguments: [NotificationSound.input, .info])
+    func aMissingSoundFallsBackToDefault(_ sound: NotificationSound) {
+        let missing = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        var spec = spec
+        spec.sound = sound
+        let content = UserNotificationPresenter.content(for: spec, sounds: NotificationSounds(userDirectory: missing))
+        #expect(content.sound == .default)
+    }
+
+    @Test(arguments: [EntryKind.permission, .question, .plan])
+    func timedOutNotificationsStaySilent(_ kind: EntryKind) {
+        let content = UserNotificationPresenter.content(for: notification(kind, state: .timedOut))
+        #expect(content.sound == nil)
+    }
+
+    @Test func installerTestKeepsTheDefaultSound() {
+        let content = UserNotificationPresenter.content(for: NativeNotification.testSpec(alertStyle: .alert))
+        #expect(content.sound == .default)
+    }
+
+    @Test(arguments: [NotificationSound.input, .info, .default])
+    func suppressedSoundsStaySilent(_ sound: NotificationSound) {
+        var silent = spec
+        silent.sound = sound
+        silent.playsSound = false
+        #expect(UserNotificationPresenter.content(for: silent).sound == nil)
+    }
+
     private let spec = NotificationSpec(
         identifier: "11111111-2222-3333-4444-555555555555", threadIdentifier: "acme-api",
         categoryIdentifier: "permission", title: "acme-api · Needs permission", body: "Run a command\nls",

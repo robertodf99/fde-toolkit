@@ -38,6 +38,31 @@ private let many = question("Which day?", ["Mon", "Tue", "Wed", "Thu", "Fri", "S
 private let likes = question("Which do you like?", ["Blue", "Orange", "Green", "Purple"], multi: true)
 
 @Suite struct NativeNotificationSpecTests {
+    @Test(arguments: [EntryKind.permission, .question, .plan])
+    func inputKindsSelectTheInputSound(_ kind: EntryKind) {
+        let e = entry(kind, title: "Test", description: "Test")
+        let spec = NativeNotification.spec(for: e, request: request(e), progress: nil)
+        #expect(spec.playsSound)
+        #expect(spec.sound == .input)
+    }
+
+    @Test(arguments: [EntryKind.finished, .waiting])
+    func informativeKindsSelectTheInfoSound(_ kind: EntryKind) {
+        let e = entry(kind, title: "Test", description: "Test")
+        let spec = NativeNotification.spec(for: e, request: nil, progress: nil)
+        #expect(spec.playsSound)
+        #expect(spec.sound == .info)
+    }
+
+    @Test func aQuestionWithOptionsSelectsTheInputSound() {
+        let e = entry(.question, title: "Which colour?", description: "")
+        let spec = NativeNotification.spec(
+            for: e, request: request(e),
+            progress: QuestionProgress(step: 0, total: 2, question: colours, hint: nil))
+        #expect(spec.sound == .input)
+        #expect(spec.playsSound)
+    }
+
     @Test func permissionHasApproveThenDeny() {
         let e = entry(
             .permission, title: "Push to a remote repository", description: "Uploads 3 commits",

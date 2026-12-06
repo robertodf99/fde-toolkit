@@ -3,17 +3,23 @@ import Testing
 
 @testable import AgentKit
 
-private func spec(_ id: String, body: String = "b", sound: Bool = true) -> NotificationSpec {
+private func spec(
+    _ id: String, body: String = "b", sound: Bool = true, kind: NotificationSound = .default
+) -> NotificationSpec {
     NotificationSpec(
         identifier: id, threadIdentifier: "acme-api", categoryIdentifier: "permission", title: "t",
-        body: body, actions: [], playsSound: sound)
+        body: body, actions: [], playsSound: sound, sound: kind)
 }
 
 @Suite struct NotificationLedgerTests {
-    @Test func aNewNotificationPlaysItsSoundOnlyTheFirstTime() {
+    @Test(arguments: [NotificationSound.input, .info, .default])
+    func aNewNotificationPlaysItsSoundOnlyTheFirstTime(_ kind: NotificationSound) {
         var ledger = NotificationLedger()
-        #expect(ledger.update(to: [spec("a")]).post.map(\.playsSound) == [true])
-        #expect(ledger.update(to: [spec("a", body: "next question")]).post.map(\.playsSound) == [false])
+        let first = ledger.update(to: [spec("a", kind: kind)]).post
+        #expect(first.map(\.playsSound) == [true])
+        #expect(first.map(\.sound) == [kind])
+        #expect(ledger.update(to: [spec("a", body: "next question", kind: kind)]).post.map(\.playsSound) == [false])
+        #expect(ledger.update(to: [spec("a", body: "hint", kind: kind)]).post.map(\.playsSound) == [false])
     }
 
     @Test func aSilentSpecStaysSilent() {
