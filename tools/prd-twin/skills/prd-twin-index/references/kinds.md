@@ -53,15 +53,17 @@ of a network call alone, to distinguish the two.
 ## Component service areas
 
 Apply eligibility per package, then always create one Component per service area,
-even for small owners. The source root is the shallowest directory holding the
-package's code, such as `src/`, `lib/`, `app/`, a Python package directory, Go
-`internal/`, Java `src/main/java/<group path>`, or the package root.
+even for small owners. Use the first conventional code root that exists:
+`src/`, `lib/`, `app/`, Go `internal/`, Java `src/main/java/<group path>`, then the
+Python package directory; otherwise use the package root. Descend while the root
+holds a single subdirectory and no eligible files.
 An area is a top-level subdirectory of that root containing at least one eligible
 module, including nested modules. Loose eligible root files join the sibling area
 whose slug equals the leading filename slug tokens after [naming.md](naming.md)
 normalization, including CamelCase splitting; the longest matching area wins
-(`user-profile-service.ts` → `user-profile/`). Unmatched files merge
-into the existing `core/` area, or form one `<domain>.core` node when none exists.
+(`user-profile-service.ts` → `user-profile/`). Match the directory slug, not a
+kind-suffixed node ID. Unmatched files merge into `core/` only when it qualifies
+as an area; otherwise they form one `<domain>.core` node.
 
 Use `<domain>.<area-slug>` IDs, normalizing the directory basename with
 [naming.md](naming.md); use its existing kind-suffix rule for a collision with the
