@@ -73,8 +73,8 @@ ID column and are followed by `:` or whitespace, not merely mentioned mid-text. 
 inaccessible documents separately from omitted readable sections as limitations.
 See the [requirement rules](skills/prd-twin-index/references/requirements.md).
 
-Map one Component per eligible top-level service area under the source root; see the [rules](skills/prd-twin-index/references/kinds.md#component-service-areas).
-Loose root modules use the longest matching area slug; unmatched files join existing `core/` or `<domain>.core`.
+Map one Component per eligible top-level area under the most specific conventional code root, descending through single directories with no eligible files; see the [rules](skills/prd-twin-index/references/kinds.md#component-service-areas).
+Loose root modules use the longest matching area slug; unmatched files join `core/` only when it is an area, otherwise `<domain>.core`.
 Use `<domain>.<area-slug>` IDs (kind suffix on collisions), area names and behavioral descriptions.
 Area paths list the directory plus matched loose root files in bytewise order; root-only core lists loose files.
 New files in an area need no edit; new areas add nodes; loose files join an area or core.

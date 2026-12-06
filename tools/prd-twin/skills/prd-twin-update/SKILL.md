@@ -143,9 +143,9 @@ update observed relations or realization only when they change. At the source
 root, add one area node when a new subdirectory has eligible modules or an existing
 subdirectory gains its first eligible module. A nested subdirectory stays in its
 existing area. When a new area's directory slug matches loose files already in
-core, keep them in core and report the proposed move. Add a new loose root file
-to the `paths` of its matching area or core, inserting it in bytewise order without
-reordering established entries.
+core or in a shorter-matching area, keep them where they are and report the
+proposed move. Add a new loose root file to the `paths` of its matching area or
+core, inserting it in bytewise order without reordering established entries.
 For existing per-file graphs, preserve established IDs and report any proposed
 collapse into areas; never apply it automatically or rewrite untouched owners.
 In a legacy per-file directory with no area node, add a new eligible module as its own node following its siblings' convention and report a proposal to collapse the directory into an area.

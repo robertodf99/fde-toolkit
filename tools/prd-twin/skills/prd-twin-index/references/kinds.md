@@ -53,10 +53,10 @@ of a network call alone, to distinguish the two.
 ## Component service areas
 
 Apply eligibility per package, then always create one Component per service area,
-even for small owners. Use the first conventional code root that exists:
-`src/`, `lib/`, `app/`, Go `internal/`, Java `src/main/java/<group path>`, then the
-Python package directory; otherwise use the package root. Descend while the root
-holds a single subdirectory and no eligible files.
+even for small owners. Use the most specific conventional code root that exists:
+Java `src/main/java/<group path>` (checked before `src/`), `src/`, `lib/`, `app/`,
+Go `internal/`, or the Python package directory; otherwise use the package root.
+Descend while the root holds a single subdirectory and no eligible files.
 An area is a top-level subdirectory of that root containing at least one eligible
 module, including nested modules. Loose eligible root files join the sibling area
 whose slug equals the leading filename slug tokens after [naming.md](naming.md)
