@@ -29,6 +29,28 @@ unindexed document merely discovered or modified by the PR is a reported candida
 not permission to add it. Requirements added to an already selected PRD remain
 within that document, without creating a new document identity.
 
+## Product areas
+
+`requirements.yaml` may declare `areas: [{id: intake, name: Item intake}]`.
+IDs use the ordinary ID pattern in their own namespace; names must be nonempty.
+An optional `area: intake` on a document assigns its modules and requirements.
+A requirement may override it, or assign an inferred capability directly. Do not
+put `area` on modules or architecture nodes. Undeclared and duplicate area IDs
+are errors. These optional fields require PRD Twin 0.3.0 or a compatible schema;
+keep manifest `version: 1`.
+
+Declare areas only when source content explicitly names use cases/product areas,
+including feature areas in code-only prose. Titles are hints to verify against
+content, never automatic prefix rules. Never invent areas; omit them when the
+sources provide none or the caller asks. Prefer document assignments and override
+requirements only when a document spans areas. Leave cross-cutting documents
+unassigned. Report area counts and unassigned documents/capabilities.
+
+HTML membership propagates through requirements to directly realizing nodes,
+counting all scopes including superseded and gap. A node collecting more than one
+area, or none, belongs to no cloud. Modules do not inherit from requirements.
+Areas affect only the HTML view, not SQLite or Mermaid.
+
 ## External PRDs
 
 ### Files on disk and synced folders

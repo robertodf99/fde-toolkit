@@ -18,8 +18,9 @@ uv run --project tools/prd-twin --locked prd-twin export --mermaid --requirement
 uv run --project tools/prd-twin --locked prd-twin export --mermaid --requirement cap.manage-items --root /path/to/repo
 ```
 
-Open the printed HTML path. Choose Overview or Detail, filter a selection and
-select nodes for their evidence. Paste Mermaid into a fenced `mermaid` block.
+Open the printed HTML path to explore the offline knowledge graph. Filter by
+name, kind, relation or domain and select nodes for their evidence. Paste Mermaid
+into a fenced `mermaid` block.
 Requirement-filtered Mermaid output starts with a frontmatter title marking
 document/inferred source; sanitization preserves Unicode text and title separators.
 
@@ -33,6 +34,8 @@ Remove it with `uv tool uninstall prd-twin`. The project-local `.venv/` is separ
 Version 0.2.0 adds requirement source/evidence and optional membership. Pin a reviewed
 0.2.0-or-newer toolkit commit in CI when using these fields; older CLIs reject them.
 The generated SQLite schema is version 2 and is rebuilt, not migrated.
+Version 0.3.0 adds optional product areas for HTML clouds. Pin a reviewed
+0.3.0-or-newer toolkit commit when using `areas`/`area`; older CLIs reject them.
 
 ## Without a PRD
 
@@ -55,9 +58,8 @@ and SDK exports into cohesive capabilities. It merges CRUD and
 excludes operational/development plumbing. It targets roughly one capability per
 entry group, tens per repo at most, with counts and exceptions reported.
 
-HTML selector labels and requirement details mark **inferred**, show scope and list
-validated evidence paths. Empty module/requirement selectors are hidden. A gap is a
-separate document-requirement classification, not an inferred capability.
+HTML requirement details mark **inferred**, show scope and list validated
+evidence paths. A gap is a separate document-requirement classification, not an inferred capability.
 
 ## Mapping granularity
 
@@ -135,7 +137,7 @@ and absolute/home paths are rejected with a mount-independent-reference diagnost
 References with `..` segments or backslashes are rejected with the same diagnostic.
 Number repo documents by bytewise path first, then external documents by URI.
 External requirements retain `source: document` and ordinary module/ID rules.
-The CLI never fetches URIs. The view's Documents disclosure shows source/revision,
+The CLI never fetches URIs. The view's node details show document source/revision,
 linking only HTTP(S) sources; SQLite stores URI/revision as nullable columns in
 schema version 2 (rebuild existing indexes with a compatible toolkit checkout).
 
@@ -190,48 +192,38 @@ after approval repeat with `--yes`. Only links exactly owned by that checkout ar
 removed; conflicts are preserved/reported. No backup restoration is needed because
 user files are never replaced. Other skills/configuration directories remain.
 
-## View levels
+## Graph view
 
-- **Detail** shows architecture nodes and their deployment boundaries. Matching
-  `runs_in` edges are represented by containment. The layout uses bounded cose
-  iterations for small selections and a grid above 300 visible nodes, with a
-  grid fallback if a force layout returns invalid positions.
-- **Overview** shows Deployable, Queue, DataStore and External nodes, arranged
-  in columns by core kind with curved connections. Queue, DataStore and External
-  nodes remain visible even when hosted by a Deployable. Their hosting
-  (`runs_in`) is shown only in Detail. Hosted Component,
-  Entrypoint and Prompt nodes collapse into their deployment; unhosted nodes of
-  those kinds are omitted.
-  Endpoints of collapsed nodes are lifted to their Deployables; connections
-  are aggregated by directed source/target pair. Labels list distinct profile
-  relation names and the total original edge count, for example `calls, reads (3)`. Self-edges after lifting
-  are omitted; Detail retains genuine self-loops such as job transitions.
+The self-contained HTML opens offline with a dark, force-directed canvas. Architecture,
+documents, modules and requirements share one graph; dashed links show membership
+and realization. Colours identify core kinds and relation types, and node size
+reflects the visible degree range, with a uniform option.
+Deployables are ordinary nodes. Labels scale with node size and suppress overlaps,
+including in Always mode.
 
-Known limitation: Overview curves only clear adjacent cells. Edges spanning
-several columns can pass under intermediate nodes. Use filters or Detail to
-read their endpoints.
+Use the collapsible sidebar to filter node names or toggle relations, kinds and
+domains (including the separate PRD group). Non-matches and their edges leave the
+simulation; matching nodes stay highlighted. Adjust labels and arrows under Display.
+Hover highlights neighbours; click opens evidence, document metadata and linked
+requirements/realizing nodes. Drag nodes or pan the background, scroll to zoom,
+use **Fit graph** to reframe, and press Esc to clear selection.
 
-An unfiltered graph with more than 150 nodes opens in Overview; smaller graphs
-open in Detail. Selecting a module or requirement switches to Detail. You can
-then choose Overview for that filtered selection. Reset filters restores the
-size-based default.
+Optional product areas appear as soft, labelled clouds behind their members,
+with a legend and **Show clouds** toggle under Areas. Membership flows from a
+document through its modules and requirements to directly realizing nodes.
+A requirement's own area overrides its document's area, including for inferred
+capabilities. All requirement scopes count. Nodes realized by more than one area
+stay unassigned, as do nodes with no area; shared code sits between clouds.
+Clouds follow visible nodes when filtering and disappear below two visible members.
+Turning clouds off restores ordinary centring forces. Without declared areas the
+view and layout work as before. Areas do not change SQLite or Mermaid output.
 
-HTML and Mermaid use the same slice rule. Start with the requirement/module's
-realizing nodes. **Downstream flow is on by default:** for each selected node
-that enqueues to a Queue, include that Queue and all nodes that consume it.
-Repeat from the consumers until there are no new queue hops. Profile aliases
-use their core `enqueues`/`consumes` relations; only core Queue targets expand
-flow. Queues with no consumers remain visible, and cycles terminate safely.
-Calls, reads, writes and deployment containment do not expand the slice. A Queue
-selected on its own does not add consumers without an enqueue from the slice.
-
-Show edges whose original endpoints are both in the resulting selected set.
-Deployment parents added as context do not introduce edges or start new flow.
-Uncheck **Downstream flow** in the HTML or pass `export --mermaid --no-flow` to
-use only explicit realization links. The setting affects slices; an unfiltered
-view still includes the whole graph. Expansion and filtering happen before
-Overview lifting and aggregation. Use `export --mermaid --overview`, optionally
-with `--requirement` or `--module`, for the same Overview projection.
+Mermaid retains its architecture projections: `--overview` collapses hosted nodes
+into Deployables and aggregates directed connections; Detail preserves deployment
+boundaries. Requirement/module filters start with realizing nodes and follow
+`enqueues`/`consumes` queue hops, including cycles. Calls, reads and writes do not
+expand a slice. Use `--no-flow` for only explicit realizations. Deployment parents
+add context without starting new flow. These export options do not affect HTML.
 
 ## Manifest
 
@@ -251,8 +243,10 @@ Generic document records:
 
 ```yaml
 version: 1
+areas:
+  - {id: intake, name: Item intake}
 documents:
-  - {id: PRD-1, title: Product requirements, path: docs/product.md}
+  - {id: PRD-1, title: Product requirements, path: docs/product.md, area: intake}
 modules:
   - {id: M-1, name: Functional requirements, document: PRD-1}
 requirements:
@@ -267,9 +261,12 @@ Generic code-only records:
 
 ```yaml
 version: 1
+areas:
+  - {id: intake, name: Item intake}
 requirements:
   - id: cap.manage-items
     source: inferred
+    area: intake
     title: Manage items
     description: Create and update items through the public command group.
     paths: [src/commands.ts]
@@ -283,6 +280,12 @@ relative and stay inside the root; documents require one local path or external 
 Document requirements must have a module linked to a document; inferred requirements
 must omit module membership. Modules may omit document membership. Derived `part_of` links skip
 missing membership; write realization in `requirements.yaml`, not duplicate edges.
+
+Optional `areas` entries require unique `id` and nonempty `name`. Area IDs follow
+the same pattern but have their own namespace. Documents and requirements may
+reference a declared ID with `area`; modules and architecture nodes cannot.
+Use explicit product areas/use cases from source content, leaving cross-cutting
+documents unassigned. The CLI never derives membership from titles.
 
 Requirement scope defaults to `architecture`; document records also allow `ui`,
 `superseded` and `gap`. Only empty architecture-scope realization warns. Inferred
@@ -303,8 +306,8 @@ Tables include nullable module/document membership, requirement source and
 existing index. Rebuilds are repeatable and do not contain timestamps.
 
 HTML embeds escaped data and uses `textContent` for manifest strings. Its pinned
-runtime is Cytoscape 3.30.4 from jsDelivr with SHA-384 SRI, so opening the view needs
-network access. No server, real data or credentials are required. Default build
+d3-force 3.0.0 runtime and dependencies are vendored with ISC notices and inlined; opening the view needs
+no network access. No server, real data or credentials are required. Default build
 outputs get an ignore file; custom output paths are your responsibility to ignore.
 
 From the toolkit root:
