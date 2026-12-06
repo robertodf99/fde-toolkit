@@ -139,6 +139,15 @@ Do not discard explicit IDs to meet the target. For example, two unlabelled
 feature sections with five bullets each yield two records, not ten.
 Nonfunctional records link only building blocks they constrain, never every node.
 
+## Requirement and capability titles and descriptions
+
+Requirement and capability titles are a short label of at most about 8 words
+naming the behaviour (e.g. "Duplicate unlinked invoices become duplicated"),
+never a truncated copy of the description. The description is a fuller summary
+of 2–4 short sentences: what the requirement asks for, the situation or flow it
+applies to, and the key condition or acceptance criterion. Write both in the
+source document's language; no paths or node IDs.
+
 Overview, Background, Problem, Goals, Non-goals, Out of scope, Metrics, Milestones,
 Open questions, Glossary and Appendix are not requirement sections; an explicit
 requirement ID on an item overrides that exclusion. Do not treat every explanatory

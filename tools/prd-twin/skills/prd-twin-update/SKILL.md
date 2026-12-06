@@ -202,6 +202,7 @@ Edit `requirements.yaml` only for affected capabilities, supplied requirement ID
 and explicit PRD changes;
 preserve other requirements. For new requirements follow the bootstrap skill's
 [ID allocation rules](../prd-twin-index/SKILL.md#2-document-requirements); never renumber.
+Follow the [requirement and capability title and description rule](../prd-twin-index/references/requirements.md#requirement-and-capability-titles-and-descriptions).
 New document records follow [section/explicit-ID granularity](../prd-twin-index/references/requirements.md#common-prd-structure);
 fold unlabelled bullets and acceptance criteria into their feature/item, not new
 records. Report existing over-fine records without automatically merging their IDs.

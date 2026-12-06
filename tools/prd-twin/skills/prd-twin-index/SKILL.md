@@ -100,7 +100,7 @@ A shared feature code stays in both document titles, not in their document IDs.
 Reserve explicit IDs before allocating new ones. Only distinct requirement/module
 records with a real ID collision across documents receive a document-ID prefix;
 repeated mentions are not new records. Invalid/remaining ambiguous IDs are reported,
-not guessed or renumbered. Keep titles short and descriptions factual.
+not guessed or renumbered. Follow the [requirement and capability title and description rule](references/requirements.md#requirement-and-capability-titles-and-descriptions).
 Create an explicit-ID record or, without explicit IDs, one per lowest feature
 section; summarize its bullets and acceptance criteria rather than splitting them.
 Target tens per document and report each document's count and exceptions. Report
