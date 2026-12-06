@@ -49,11 +49,7 @@ footer { padding: 12px 16px; border-top: 1px solid #35353e; font-size: 11px; col
 #details h2 { font-size: 19px; line-height: 1.4; color: #e0dfe9; margin: 14px 14px 5px 0; overflow-wrap: anywhere; }
 #details h3 { font-size: 10px; color: #92909e; text-transform: uppercase; letter-spacing: .1em; margin: 22px 0 9px; }
 #details p { line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
-#details .identifier { color: #8e8b9b; font: 11px ui-monospace, monospace; overflow-wrap: anywhere; }
 #details .meta { color: #a8a4ba; font-size: 11px; }
-#details .linked { display: block; width: 100%; text-align: left; margin: 6px 0; padding: 9px; line-height: 1.4; }
-#details a { color: #beb0ed; overflow-wrap: anywhere; }
-#details code { display: block; font-size: 11px; padding: 5px 0; overflow-wrap: anywhere; }
 #empty { position: fixed; top: 48%; left: 50%; color: #9995aa; pointer-events: none; }
 @media (max-width: 700px) { #sidebar { width: 215px; left: 10px; top: 10px; bottom: 60px; } #details { width: min(302px, calc(100vw - 30px)); right: 10px; } #hint { display: none; } }
 </style>
@@ -376,46 +372,39 @@ function select(node) {
   const panel = $('detail-content'); panel.replaceChildren();
   $('details').hidden = !node;
   if (!node) { schedule(); return; }
-  panel.append(element('div', node.core, 'brand'), element('h2', node.name), element('div', node.id, 'identifier'),
+  panel.append(element('div', node.core, 'brand'), element('h2', node.name),
     element('p', node.kind + ' · ' + (node.domain === null ? 'PRD' : node.domain), 'meta'));
   if (areas.has(node.area)) panel.append(element('p', 'Area: ' + areas.get(node.area).name, 'meta'));
   if (node.description) panel.append(element('p', node.description));
   if (node.source) panel.append(element('p', 'Source: ' + node.source + ' · Scope: ' + node.scope, 'meta'));
-  if (node.paths.length) {
-    panel.append(element('h3', 'Paths'));
-    node.paths.forEach(path => panel.append(element('code', path)));
+  const relationshipLabels = {
+    calls: ['Calls', 'Called by'], enqueues: ['Enqueues', 'Enqueued by'],
+    consumes: ['Consumes', 'Consumed by'], reads: ['Reads', 'Read by'],
+    writes: ['Writes', 'Written by'], runs_in: ['Runs in', 'Hosts'],
+    triggers: ['Triggers', 'Triggered by'], transitions: ['Transitions to', 'Transitions from'],
+    realized_by: ['Realized by', 'Realizes'], part_of: ['Part of', 'Contains'],
+  };
+  const relationships = new Map();
+  function addRelationship(label, name) {
+    if (!name) return;
+    if (!relationships.has(label)) relationships.set(label, new Set());
+    relationships.get(label).add(name);
   }
-  function links(title, ids) {
-    const targets = ids.map(id => byId.get(id)).filter(Boolean);
-    if (!targets.length) return;
-    panel.append(element('h3', title));
-    for (const target of targets) {
-      const button = element('button', target.name + ' · ' + target.id, 'linked');
-      button.disabled = !neighbours.has(target.id);
-      if (button.disabled) button.title = 'Hidden by graph filters';
-      button.addEventListener('click', () => {
-        select(target);
-        const left = $('sidebar').hidden ? 30 : $('sidebar').getBoundingClientRect().right;
-        tx = (left + $('details').getBoundingClientRect().left) / 2 - target.x * scale;
-        ty = height / 2 - target.y * scale;
-      });
-      panel.append(button);
-    }
+  for (const edge of allEdges) {
+    if (edge.source === node) addRelationship(relationshipLabels[edge.kind]?.[0] || edge.kind.replace(/_/g, ' '), edge.target.name);
+    if (edge.target === node) addRelationship(relationshipLabels[edge.kind]?.[1] || edge.kind.replace(/_/g, ' '), edge.source.name);
   }
-  links('Linked requirements', node.requirements || []);
-  links('Realizing nodes', node.realizing || []);
-  const doc = node.core === 'Document' ? node : byId.get(node.document);
-  if (doc) {
-    panel.append(element('h3', 'Document'), element('p', doc.name));
-    if (doc.uri) {
-      let url;
-      try { url = new URL(doc.uri); } catch (_) { /* Non-URL references stay text. */ }
-      if (url && ['http:', 'https:'].includes(url.protocol)) {
-        const link = element('a', doc.uri); link.href = url.href; link.target = '_blank'; link.rel = 'noopener noreferrer'; panel.append(link);
-      } else panel.append(element('p', doc.uri));
+  (node.requirements || []).forEach(id => addRelationship('Realizes', byId.get(id)?.name));
+  (node.realizing || []).forEach(id => addRelationship('Realized by', byId.get(id)?.name));
+  if (node.document) addRelationship('Part of', byId.get(node.document)?.name);
+  if (relationships.size) {
+    panel.append(element('h3', 'Relationships'));
+    for (const [label, names] of relationships) {
+      const values = [...names];
+      const shown = values.slice(0, 5);
+      if (values.length > 5) shown.push('and ' + (values.length - 5) + ' more');
+      panel.append(element('p', label + ': ' + shown.join(', ')));
     }
-    if (doc.paths.length && doc !== node) doc.paths.forEach(path => panel.append(element('code', path)));
-    if (doc.revision) panel.append(element('p', 'Revision: ' + doc.revision, 'meta'));
   }
   schedule();
 }
