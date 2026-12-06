@@ -116,6 +116,8 @@ For frontend/mobile routes, apply the catalog's
 A new flat route file in an existing segment needs only a `paths` insert in
 bytewise position, preserving established entries; a file covered by the segment's
 directory path needs no path edit. Add one Entrypoint when a new segment appears.
+Removing a route file removes its listed path; removing a segment's last file
+removes the node and its relations.
 Update observed relations or realization only when they change. For legacy
 per-file route graphs, preserve existing IDs and references and report a proposed
 collapse; never apply it automatically. If that segment has no group node, add

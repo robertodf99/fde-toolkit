@@ -116,10 +116,18 @@ top-level subdirectory. For flat file routes, take the first dot-delimited token
 of the file stem and normalize it with [naming.md](naming.md):
 `routes/suppliers.new.tsx`, `routes/suppliers.$id.tsx` and
 `routes/suppliers.renewals.tsx` all belong to `<frontend>.suppliers`.
-Normalize folder basenames the same way; folder and flat-file routes with the
-same segment share one node. Root-level index, root and layout-only files
+Before normalization, skip leading dot/segment tokens starting with `_` and use
+the next token; files with only pathless tokens join home.
+For folder basenames, also take the first dot-delimited token before
+[naming.md](naming.md) normalization (`routes/suppliers.$id/route.tsx` → `suppliers`);
+folder and flat-file routes with the same segment share one node.
+Root-level index, root and layout-only files
 (such as `_index.tsx`, `index.tsx`, `root.tsx` and `_layout.tsx`), plus root `$`
 splat routes, join a single `<frontend>.home` Entrypoint.
+For app-directory routers (Next.js/Expo), skip `(group)` folders, ignore `@slot`
+and `_private` folders, descend through a lone dynamic top-level folder, put root
+page/layout/catch-all files in home, and apply the backend router rule to `app/api`
+handlers.
 
 Use the segment as the node name and `<frontend>.<segment-slug>` as its ID,
 applying the existing [collision rules](naming.md#shared-packages-and-collisions).
