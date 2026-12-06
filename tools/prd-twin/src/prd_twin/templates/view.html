@@ -254,13 +254,13 @@ function visibleAreas() {
   if (!showClouds) return groups;
   for (const n of nodes) {
     if (!areas.has(n.area)) continue;
-    if (!groups.has(n.area)) groups.set(n.area, {area: areas.get(n.area), members: [], x: 0, top: Infinity});
+    if (!groups.has(n.area)) groups.set(n.area, {area: areas.get(n.area), members: [], x: 0, y: 0});
     const group = groups.get(n.area);
-    group.members.push(n); group.x += n.x; group.top = Math.min(group.top, n.y - radius(n));
+    group.members.push(n); group.x += n.x; group.y += n.y;
   }
   for (const [id, group] of groups) {
     if (group.members.length < 2) groups.delete(id);
-    else group.x /= group.members.length;
+    else { group.x /= group.members.length; group.y /= group.members.length; }
   }
   return groups;
 }
@@ -316,14 +316,34 @@ function draw() {
 }
 function drawAreaLabels(groups) {
   const placed = [];
-  ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.font = '600 ' + (13 / scale) + 'px -apple-system, BlinkMacSystemFont, sans-serif';
+  ctx.font = '600 ' + (13 / scale) + 'px -apple-system, BlinkMacSystemFont, sans-serif';
   ctx.globalAlpha = hovered || selected ? .4 : .9;
+  const center = nodes.length ? nodes.reduce((sum, n) => ({x: sum.x + n.x / nodes.length, y: sum.y + n.y / nodes.length}), {x: 0, y: 0}) : {x: 0, y: 0};
   for (const group of groups.values()) {
-    const y = group.top - 26 / scale;
-    const w = ctx.measureText(group.area.name).width * scale;
-    placed.push({left: group.x * scale + tx - w / 2 - 4, right: group.x * scale + tx + w / 2 + 4,
-      top: y * scale + ty - 18, bottom: y * scale + ty + 4});
-    ctx.fillStyle = group.area.colour; ctx.fillText(group.area.name, group.x, y);
+    const area = group.area;
+    let dx = area.x - center.x, dy = area.y - center.y;
+    let length = Math.hypot(dx, dy);
+    if (length < 1e-6) { dx = group.x - center.x; dy = group.y - center.y; length = Math.hypot(dx, dy); }
+    if (length < 1e-6) { dx = 0; dy = -1; length = 1; }
+    dx /= length; dy /= length;
+    const px = -dy, py = dx;
+    const projections = group.members.map(n => (n.x - area.x) * dx + (n.y - area.y) * dy + radius(n)).sort((a, b) => a - b);
+    const extent = projections[Math.ceil(projections.length * .9) - 1];
+    const side = (group.x - area.x) * px + (group.y - area.y) * py;
+    const x = area.x + dx * (extent + 24 / scale) + px * side;
+    const y = area.y + dy * (extent + 24 / scale) + py * side;
+    if (Math.abs(dx) > Math.abs(dy)) {
+      ctx.textAlign = dx > 0 ? 'left' : 'right'; ctx.textBaseline = 'middle';
+    } else {
+      ctx.textAlign = 'center'; ctx.textBaseline = dy > 0 ? 'top' : 'bottom';
+    }
+    const metrics = ctx.measureText(area.name);
+    const anchorX = x * scale + tx, anchorY = y * scale + ty;
+    placed.push({left: anchorX - metrics.actualBoundingBoxLeft * scale - 4,
+      right: anchorX + metrics.actualBoundingBoxRight * scale + 4,
+      top: anchorY - metrics.actualBoundingBoxAscent * scale - 4,
+      bottom: anchorY + metrics.actualBoundingBoxDescent * scale + 4});
+    ctx.fillStyle = area.colour; ctx.fillText(area.name, x, y);
   }
   return placed;
 }
