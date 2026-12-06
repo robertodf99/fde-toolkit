@@ -49,24 +49,15 @@ def node_areas(model):
 
 def graph_payload(model):
     """Keep every architecture and PRD node, including deployment/derived links."""
-    requirements = {}
-    for requirement in model.requirements:
-        for node in requirement.realized_by:
-            requirements.setdefault(node, []).append(requirement.id)
-    modules = {module.id: module for module in model.modules}
     nodes = [dict(id=n.id, name=n.name, kind=n.kind, core=n.core,
-                  domain=n.domain, description=n.description,
-                  paths=n.paths, requirements=requirements.get(n.id, [])) for n in model.nodes]
+                  domain=n.domain, description=n.description) for n in model.nodes]
     nodes.extend(dict(id=d.id, name=d.title, kind='Document', core='Document',
-                      domain=None, description='', paths=[d.path] if d.path else [],
-                      uri=d.uri, revision=d.revision) for d in model.documents)
+                      domain=None, description='') for d in model.documents)
     nodes.extend(dict(id=m.id, name=m.name, kind='Module', core='Module',
-                      domain=None, description='', paths=[], document=m.document)
+                      domain=None, description='')
                  for m in model.modules)
     nodes.extend(dict(id=r.id, name=r.title, kind='Requirement', core='Requirement',
-                      domain=None, description=r.description, paths=r.paths,
-                      scope=r.scope, source=r.source, realizing=r.realized_by,
-                      document=modules[r.module].document if r.module in modules else None)
+                      domain=None, description=r.description)
                  for r in model.requirements)
     membership = node_areas(model)
     for node in nodes:

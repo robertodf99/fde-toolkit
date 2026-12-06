@@ -47,7 +47,6 @@ footer { padding: 12px 16px; border-top: 1px solid #35353e; font-size: 11px; col
 #details { position: fixed; right: 18px; top: 18px; bottom: 72px; width: 302px; padding: 21px; overflow-y: auto; background: #24242af7; border: 1px solid #3c3c46; border-radius: 9px; box-shadow: 0 8px 32px #0004; }
 #close-details { float: right; padding: 0 6px; border: 0; background: transparent; font-size: 20px; }
 #details h2 { font-size: 19px; line-height: 1.4; color: #e0dfe9; margin: 14px 14px 5px 0; overflow-wrap: anywhere; }
-#details h3 { font-size: 10px; color: #92909e; text-transform: uppercase; letter-spacing: .1em; margin: 22px 0 9px; }
 #details p { line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
 #details .meta { color: #a8a4ba; font-size: 11px; }
 #empty { position: fixed; top: 48%; left: 50%; color: #9995aa; pointer-events: none; }
@@ -374,38 +373,7 @@ function select(node) {
   if (!node) { schedule(); return; }
   panel.append(element('div', node.core, 'brand'), element('h2', node.name),
     element('p', node.kind + ' · ' + (node.domain === null ? 'PRD' : node.domain), 'meta'));
-  if (areas.has(node.area)) panel.append(element('p', 'Area: ' + areas.get(node.area).name, 'meta'));
   if (node.description) panel.append(element('p', node.description));
-  if (node.source) panel.append(element('p', 'Source: ' + node.source + ' · Scope: ' + node.scope, 'meta'));
-  const relationshipLabels = {
-    calls: ['Calls', 'Called by'], enqueues: ['Enqueues', 'Enqueued by'],
-    consumes: ['Consumes', 'Consumed by'], reads: ['Reads', 'Read by'],
-    writes: ['Writes', 'Written by'], runs_in: ['Runs in', 'Hosts'],
-    triggers: ['Triggers', 'Triggered by'], transitions: ['Transitions to', 'Transitions from'],
-    realized_by: ['Realized by', 'Realizes'], part_of: ['Part of', 'Contains'],
-  };
-  const relationships = new Map();
-  function addRelationship(label, name) {
-    if (!name) return;
-    if (!relationships.has(label)) relationships.set(label, new Set());
-    relationships.get(label).add(name);
-  }
-  for (const edge of allEdges) {
-    if (edge.source === node) addRelationship(relationshipLabels[edge.kind]?.[0] || edge.kind.replace(/_/g, ' '), edge.target.name);
-    if (edge.target === node) addRelationship(relationshipLabels[edge.kind]?.[1] || edge.kind.replace(/_/g, ' '), edge.source.name);
-  }
-  (node.requirements || []).forEach(id => addRelationship('Realizes', byId.get(id)?.name));
-  (node.realizing || []).forEach(id => addRelationship('Realized by', byId.get(id)?.name));
-  if (node.document) addRelationship('Part of', byId.get(node.document)?.name);
-  if (relationships.size) {
-    panel.append(element('h3', 'Relationships'));
-    for (const [label, names] of relationships) {
-      const values = [...names];
-      const shown = values.slice(0, 5);
-      if (values.length > 5) shown.push('and ' + (values.length - 5) + ' more');
-      panel.append(element('p', label + ': ' + shown.join(', ')));
-    }
-  }
   schedule();
 }
 function point(event) { return {x: (event.clientX - tx) / scale, y: (event.clientY - ty) / scale}; }

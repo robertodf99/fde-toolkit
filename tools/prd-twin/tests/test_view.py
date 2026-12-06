@@ -134,7 +134,7 @@ class ViewTests(unittest.TestCase):
         data = json.loads(parser.payload)
         nodes = {node['id']: node for node in data['nodes']}
         self.assertEqual(nodes['PRD-1']['core'], 'Document')
-        self.assertEqual(nodes['PRD-1']['paths'], ['docs/prd.md'])
+        self.assertEqual(nodes['PRD-1']['name'], 'Item extraction PRD')
         self.assertEqual(nodes['M-1']['core'], 'Module')
         self.assertEqual(nodes['FR-1']['core'], 'Requirement')
         self.assertEqual(nodes['web.api']['domain'], 'web')
@@ -155,31 +155,23 @@ class ViewTests(unittest.TestCase):
         self.assertIsNone(nodes['M-1']['domain'])
         self.assertIsNone(nodes['FR-1']['domain'])
 
-    def test_details_card_shows_readable_relationships_without_ids_or_paths(self):
+    def test_details_card_contains_only_identity_and_description(self):
         template = (Path(__file__).parents[1] / 'src/prd_twin/templates/view.html').read_text()
         card = template.split('function select(node) {', 1)[1].split('\nfunction point(', 1)[0]
-        for kept in ('node.core', 'element(\'h2\', node.name)', 'node.kind + \' · \'',
-                     "'PRD'", "'Area: '", 'node.description', 'node.source', 'node.scope'):
+        for kept in ('node.core', "element('h2', node.name)", "node.kind + ' · '",
+                     "'PRD'", 'node.description'):
             self.assertIn(kept, card)
-        for removed in ('node.id', 'node.paths', 'Linked requirements', 'Realizing nodes',
-                        "element('h3', 'Document')", 'doc.uri', 'doc.revision',
-                        "element('button'", "element('a'", "addEventListener('click'"):
+        for removed in ('node.id', 'node.paths', 'node.uri', 'node.revision',
+                        'node.source', 'node.scope', 'node.area', 'node.document',
+                        'node.requirements', 'node.realizing', 'allEdges',
+                        'Relationships', "element('h3'", "element('ul'", "element('li'"):
             self.assertNotIn(removed, card)
-        self.assertIn('for (const edge of allEdges)', card)
-        self.assertIn("relationshipLabels[edge.kind]?.[0]", card)
-        self.assertIn("relationshipLabels[edge.kind]?.[1]", card)
-        self.assertIn("calls: ['Calls', 'Called by']", card)
-        self.assertIn("enqueues: ['Enqueues', 'Enqueued by']", card)
-        self.assertIn("consumes: ['Consumes', 'Consumed by']", card)
-        self.assertIn("reads: ['Reads', 'Read by']", card)
-        self.assertIn("writes: ['Writes', 'Written by']", card)
-        self.assertIn("runs_in: ['Runs in', 'Hosts']", card)
-        self.assertIn("triggers: ['Triggers', 'Triggered by']", card)
-        self.assertIn("transitions: ['Transitions to', 'Transitions from']", card)
-        self.assertIn("realized_by: ['Realized by', 'Realizes']", card)
-        self.assertIn("part_of: ['Part of', 'Contains']", card)
-        self.assertIn("values.slice(0, 5)", card)
-        self.assertIn("'and ' + (values.length - 5) + ' more'", card)
+
+    def test_payload_omits_unused_card_evidence_and_relationship_metadata(self):
+        data = graph_payload(load_model(self.root))
+        for node in data['nodes']:
+            with self.subTest(node=node['id']):
+                self.assertEqual(set(node), {'id', 'name', 'kind', 'core', 'domain', 'description'})
 
     def test_view_cli_writes_default_ignored_html(self):
         command = [sys.executable, '-m', 'prd_twin.cli', 'view', '--root', str(self.root)]

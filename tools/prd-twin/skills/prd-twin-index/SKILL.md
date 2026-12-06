@@ -9,7 +9,8 @@ Produce a reviewable `.prd-twin/` from repository evidence. Apply the same rules
 across domains and languages. The CLI validates YAML; the agent discovers and
 analyzes evidence. Read [evidence.md](references/evidence.md),
 [kinds.md](references/kinds.md), and the [profile template](references/profile.yaml)
-before writing; apply [naming.md](references/naming.md) to names and collisions.
+before writing; apply [naming.md](references/naming.md) to names and collisions
+and its [description rule](references/naming.md#descriptions) to every architecture node.
 The [manifest reference](../../README.md#manifest) defines fields. Apply the
 per-package eligibility, service areas and soft count target in
 [kinds.md](references/kinds.md#component-service-areas), then report counts and

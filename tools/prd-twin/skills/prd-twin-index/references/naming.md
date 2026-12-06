@@ -1,4 +1,16 @@
-# Compact, stable architecture names
+# Architecture names and descriptions
+
+## Descriptions
+
+Every architecture node description is 2–3 short sentences in the project's
+language: what it does; which flow, use case or requirement area needs it and why;
+and its 2–3 most important collaborators, named in prose. Ground every statement
+in code evidence; omit file paths, IDs and exhaustive relation lists. For example:
+"Generates invoices for the billing flow. Called by the invoicing service;
+stores results in the documents bucket." Refresh the description when the node's
+role or key collaborators change.
+
+## Compact, stable names
 
 Use names from evidence, with this precedence applied to **the node itself**:
 its declared deployment/service name → its declared database/table/topic/bucket

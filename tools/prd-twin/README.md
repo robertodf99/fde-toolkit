@@ -19,7 +19,7 @@ uv run --project tools/prd-twin --locked prd-twin export --mermaid --requirement
 ```
 
 Open the printed HTML path to explore the offline knowledge graph. Filter by
-name, kind, relation or domain and select nodes for their evidence. Paste Mermaid
+name, kind, relation or domain and select nodes for their role and context. Paste Mermaid
 into a fenced `mermaid` block.
 Requirement-filtered Mermaid output starts with a frontmatter title marking
 document/inferred source; sanitization preserves Unicode text and title separators.
@@ -58,8 +58,8 @@ and SDK exports into cohesive capabilities. It merges CRUD and
 excludes operational/development plumbing. It targets roughly one capability per
 entry group, tens per repo at most, with counts and exceptions reported.
 
-HTML requirement details mark **inferred**, show scope and list validated
-evidence paths. A gap is a separate document-requirement classification, not an inferred capability.
+Node cards show type, name, kind/domain and description; architecture prose follows the shared [description rule](skills/prd-twin-index/references/naming.md#descriptions).
+A gap is a separate document-requirement classification, not an inferred capability.
 
 ## Mapping granularity
 
