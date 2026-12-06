@@ -16,11 +16,12 @@ VENDOR_FILES = (
     'd3-dispatch-3.0.1.min.js', 'd3-quadtree-3.0.1.min.js',
     'd3-timer-3.0.1.min.js', 'd3-force-3.0.0.min.js',
 )
+# Tableau 10 categorical hues, brightened for legibility on the dark canvas.
 EDGE_COLOURS = {
-    'calls': '#8db7f5', 'enqueues': '#edb75c', 'consumes': '#bbd87c',
-    'reads': '#57c5d0', 'writes': '#68ce9d', 'runs_in': '#b39bdf',
-    'triggers': '#f29b78', 'transitions': '#e995c0',
-    'realized_by': '#aaa8b5', 'part_of': '#7d8394',
+    'calls': '#72A1D1', 'enqueues': '#FF9D3A', 'consumes': '#78BD68',
+    'reads': '#62C7D1', 'writes': '#F4777C', 'runs_in': '#C08ABD',
+    'triggers': '#F4D35E', 'transitions': '#F5A4B5',
+    'realized_by': '#C28E6C', 'part_of': '#C0BEC7',
 }
 
 

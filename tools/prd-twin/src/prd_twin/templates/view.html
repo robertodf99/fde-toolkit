@@ -32,8 +32,7 @@ details[open] > summary::before { content: '▾'; }
 .options { padding: 8px 0 0 2px; }
 .toggle { display: flex; align-items: center; gap: 9px; min-height: 26px; cursor: pointer; }
 .dot { width: 7px; height: 7px; border-radius: 50%; flex: 0 0 7px; }
-.line-swatch { width: 16px; height: 0; border-top: 2px solid currentColor; flex: 0 0 16px; }
-.line-swatch.dashed { border-top-style: dashed; }
+.line-swatch { display: block; width: 16px; height: 4px; flex: 0 0 16px; overflow: visible; }
 .legend-note { color: #85858f; font-size: 10px; line-height: 1.4; padding: 7px 0 0 2px; }
 .toggle .name { flex: 1; overflow-wrap: anywhere; }
 .toggle input { accent-color: #9c92c3; width: 12px; height: 12px; margin: 0; }
@@ -65,7 +64,7 @@ footer { padding: 12px 16px; border-top: 1px solid #35353e; font-size: 11px; col
     <label id="search-label" for="search">Filter by name</label>
     <input id="search" type="search" placeholder="Find a node…" autocomplete="off">
     <div id="matches" role="status"></div>
-    <details open><summary>EDGE TYPES</summary><div class="legend-note">Dashed: PRD structure and traceability</div><div id="edge-types" class="options"></div></details>
+    <details open><summary>EDGE TYPES</summary><div class="legend-note">Dashed/dotted: PRD structure and traceability</div><div id="edge-types" class="options"></div></details>
     <details open><summary>NODES</summary><div id="node-types" class="options"></div></details>
     <details open><summary>GROUPS</summary><div id="groups" class="options"></div></details>
     <details open><summary>SIZING</summary><div class="options"><label class="setting" for="sizing">Node size<select id="sizing"><option value="degree">Degree</option><option value="uniform">Uniform</option></select></label></div></details>
@@ -127,7 +126,11 @@ function updateSizing() {
 }
 function groupKey(n) { return n.domain === null ? 'prd' : 'domain:' + n.domain; }
 function groupLabel(key) { return key === 'prd' ? 'PRD' : key.slice(7) === 'PRD' ? 'PRD (domain)' : key.slice(7); }
-function isDashed(core) { return core === 'realized_by' || core === 'part_of'; }
+function dashPattern(core) {
+  if (core === 'realized_by') return [8, 4];
+  if (core === 'part_of') return [1, 3];
+  return [];
+}
 function schedule() {
   if (!framePending) { framePending = true; requestAnimationFrame(frame); }
 }
@@ -153,10 +156,22 @@ function makeToggles(target, values, category, colour, display = value => value,
     const label = document.createElement('label'); label.className = 'toggle';
     const swatch = document.createElement('span');
     if (coreFor) {
-      const dashed = isDashed(coreFor(value));
-      swatch.className = 'line-swatch' + (dashed ? ' dashed' : '');
+      const pattern = dashPattern(coreFor(value));
+      swatch.className = 'line-swatch';
       swatch.style.color = colour(value);
-      if (dashed) swatch.title = 'Dashed: PRD structure and traceability';
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', '0 0 20 4');
+      svg.setAttribute('width', '20'); svg.setAttribute('height', '4');
+      const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      line.setAttribute('x1', '0'); line.setAttribute('x2', '20');
+      line.setAttribute('y1', '2'); line.setAttribute('y2', '2');
+      line.setAttribute('stroke', 'currentColor'); line.setAttribute('stroke-width', '2');
+      if (pattern.length) {
+        line.setAttribute('stroke-dasharray', pattern.join(' '));
+        if (coreFor(value) === 'part_of') line.setAttribute('stroke-linecap', 'round');
+      }
+      svg.append(line); swatch.append(svg);
+      if (pattern.length) swatch.title = coreFor(value) === 'part_of' ? 'Dotted: PRD structure and traceability' : 'Dashed: PRD structure and traceability';
     } else {
       swatch.className = 'dot'; swatch.style.backgroundColor = colour(value);
     }
@@ -215,7 +230,9 @@ function draw() {
     ctx.globalAlpha = bright ? (focus ? .9 : edgeAlpha) : .035;
     ctx.strokeStyle = ctx.fillStyle = data.edgeColours[e.core] || '#888894';
     ctx.lineWidth = (bright && focus ? 1.8 : 1.15) / Math.sqrt(scale);
-    ctx.setLineDash(isDashed(e.core) ? [4 / scale, 4 / scale] : []);
+    const pattern = dashPattern(e.core);
+    ctx.setLineDash(pattern.map(length => length / scale));
+    ctx.lineCap = e.core === 'part_of' ? 'round' : 'butt';
     ctx.beginPath();
     if (a === b) {
       const r = radius(a);
@@ -232,6 +249,7 @@ function draw() {
     }
   }
   ctx.setLineDash([]);
+  ctx.lineCap = 'butt';
   for (const n of nodes) {
     const bright = emphasis(n), r = radius(n);
     ctx.globalAlpha = bright ? 1 : .12;
