@@ -193,6 +193,14 @@ Multiple PRDs for the same feature stay separate documents; allocate new ones
 the next available unique `PRD-n` IDs without renumbering existing documents.
 Keep the feature code in titles. Prefix requirement IDs with their document
 ID only on actual collisions, not merely because the feature has several PRDs.
+Assign a new document or requirement to an existing area only when source content
+clearly supports it, following the [product-area rules](../prd-twin-index/references/requirements.md#product-areas).
+Prefer document membership with requirement overrides for mixed-area documents;
+inferred capabilities may have their own area. Leave cross-cutting material
+unassigned. Never infer membership from a title prefix alone or invent an area.
+Preserve unrelated assignments. Never create, rename or remove areas unless
+asked; report proposed changes as candidates. These fields require PRD Twin
+0.3.0 or a compatible schema; report a missing prerequisite rather than dropping them.
 For document-sourced requirements, reclassify affected records only, using
 `scope: architecture` (or omit it for the default), `ui`, `superseded` or `gap`. Pure UI/copy is `ui`; explicitly
 replaced history is `superseded`. Before gap, search existing architecture names
@@ -237,6 +245,7 @@ changed YAML files/nodes/links; gaps/assumptions and baseline diagnostics; exact
 checks/results; proposed ownership moves and pending approvals; unrelated-file
 preservation result; counts per core kind and
 Component counts per affected deployable/shared package or directory; document
-additions with their authorization; requirement counts per affected document and
+additions with their authorization; area counts and unassigned documents/capabilities;
+requirement counts per affected document and
 exceptions, scope counts and individual gaps; service grouping/facet exceptions,
 unused infrastructure, evidence mismatches and coverage limitations; Mermaid and CI suggestions.

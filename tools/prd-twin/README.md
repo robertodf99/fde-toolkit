@@ -34,6 +34,8 @@ Remove it with `uv tool uninstall prd-twin`. The project-local `.venv/` is separ
 Version 0.2.0 adds requirement source/evidence and optional membership. Pin a reviewed
 0.2.0-or-newer toolkit commit in CI when using these fields; older CLIs reject them.
 The generated SQLite schema is version 2 and is rebuilt, not migrated.
+Version 0.3.0 adds optional product areas for HTML clouds. Pin a reviewed
+0.3.0-or-newer toolkit commit when using `areas`/`area`; older CLIs reject them.
 
 ## Without a PRD
 
@@ -208,6 +210,16 @@ Hover highlights neighbours; click opens evidence, document metadata and linked
 requirements/realizing nodes. Drag nodes or pan the background, scroll to zoom,
 use **Fit graph** to reframe, and press Esc to clear selection.
 
+Optional product areas appear as soft, labelled clouds behind their members,
+with a legend and **Show clouds** toggle under Areas. Membership flows from a
+document through its modules and requirements to directly realizing nodes.
+A requirement's own area overrides its document's area, including for inferred
+capabilities. All requirement scopes count. Nodes realized by more than one area
+stay unassigned, as do nodes with no area; shared code sits between clouds.
+Clouds follow visible nodes when filtering and disappear below two visible members.
+Turning clouds off restores ordinary centring forces. Without declared areas the
+view and layout work as before. Areas do not change SQLite or Mermaid output.
+
 Mermaid retains its architecture projections: `--overview` collapses hosted nodes
 into Deployables and aggregates directed connections; Detail preserves deployment
 boundaries. Requirement/module filters start with realizing nodes and follow
@@ -233,8 +245,10 @@ Generic document records:
 
 ```yaml
 version: 1
+areas:
+  - {id: intake, name: Item intake}
 documents:
-  - {id: PRD-1, title: Product requirements, path: docs/product.md}
+  - {id: PRD-1, title: Product requirements, path: docs/product.md, area: intake}
 modules:
   - {id: M-1, name: Functional requirements, document: PRD-1}
 requirements:
@@ -249,9 +263,12 @@ Generic code-only records:
 
 ```yaml
 version: 1
+areas:
+  - {id: intake, name: Item intake}
 requirements:
   - id: cap.manage-items
     source: inferred
+    area: intake
     title: Manage items
     description: Create and update items through the public command group.
     paths: [src/commands.ts]
@@ -265,6 +282,12 @@ relative and stay inside the root; documents require one local path or external 
 Document requirements must have a module linked to a document; inferred requirements
 must omit module membership. Modules may omit document membership. Derived `part_of` links skip
 missing membership; write realization in `requirements.yaml`, not duplicate edges.
+
+Optional `areas` entries require unique `id` and nonempty `name`. Area IDs follow
+the same pattern but have their own namespace. Documents and requirements may
+reference a declared ID with `area`; modules and architecture nodes cannot.
+Use explicit product areas/use cases from source content, leaving cross-cutting
+documents unassigned. The CLI never derives membership from titles.
 
 Requirement scope defaults to `architecture`; document records also allow `ui`,
 `superseded` and `gap`. Only empty architecture-scope realization warns. Inferred

@@ -30,6 +30,10 @@
           },
           "revision": {
             "type": "string"
+          },
+          "area": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
           }
         },
         "oneOf": [
@@ -122,6 +126,10 @@
               "type": "string",
               "minLength": 1
             }
+          },
+          "area": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
           }
         },
         "required": [
@@ -159,6 +167,28 @@
               }
             }
           }
+        ]
+      },
+      "default": []
+    },
+    "areas": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "id",
+          "name"
         ]
       },
       "default": []

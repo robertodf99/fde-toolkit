@@ -147,6 +147,17 @@ lists the files defining the capability's interface(s) along the exposure chain;
 `realized_by` includes every Entrypoint in that chain. Report missing evidence
 instead of inventing a capability. Continue with strict validation and the view in step 6.
 
+## 2c. Optional product areas
+
+Follow the [product-area rules](references/requirements.md#product-areas) when
+sources explicitly name use cases or product areas, including code-only prose.
+Declare optional `areas` and assign documents with `area`; override requirements
+only for mixed-area documents, or assign inferred capabilities directly. Leave
+cross-cutting documents unassigned. Titles are hints to verify against content,
+never a prefix rule. Never invent areas; omit them when no source defines them
+or the caller asks. Do not assign areas to modules or architecture nodes. Require
+PRD Twin 0.3.0 or a compatible schema rather than dropping fields or changing the CLI.
+
 ## 3. Profile
 
 Copy the [profile template](references/profile.yaml). Derive `name` from the local
@@ -265,7 +276,8 @@ HTML path. Generated `.prd-twin/build/` is ignored, never committed as source.
 Deliver: PRDs/domains covered; assigned or disambiguated IDs and source sections;
 mode and confirmed repo paths/mount-independent references (if any), disk/connector
 provenance and revision (never absolute local paths); requirement counts per document with exceptions,
-document/inferred counts, code citations per realization link, scope counts and each
+document/inferred counts, area counts and unassigned documents/capabilities,
+code citations per realization link, scope counts and each
 gap/superseded decision with evidence;
 profile choices and any added concrete kinds; counts per core kind and Component
 counts per deployable/shared package or directory, service-directory grouping and
