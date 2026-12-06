@@ -19,6 +19,46 @@ class CheckTests(unittest.TestCase):
         except ManifestError as error:
             return error.issues
 
+    def test_areas_accept_document_and_requirement_membership_in_their_own_namespace(self):
+        def change(data):
+            data['areas'] = [{'id': 'PRD-1', 'name': 'Item intake'}]
+            data['documents'][0]['area'] = 'PRD-1'
+            data['requirements'][0]['area'] = 'PRD-1'
+        mutate(self.root, 'requirements.yaml', change)
+        self.assertEqual(self.issues(), [])
+        model = load_model(self.root)
+        self.assertEqual(model.areas[0].name, 'Item intake')
+        self.assertEqual(model.documents[0].area, 'PRD-1')
+        self.assertEqual(model.requirements[0].area, 'PRD-1')
+
+    def test_duplicate_area_ids_and_unknown_memberships_are_errors(self):
+        mutate(self.root, 'requirements.yaml', lambda d: d.update(areas=[
+            {'id': 'intake', 'name': 'Item intake'}, {'id': 'intake', 'name': 'Billing'}]))
+        self.assertTrue(any(i.level == 'error' and 'Duplicate area id intake' in i.msg for i in self.issues()))
+        mutate(self.root, 'requirements.yaml', lambda d: d.update(areas=[]))
+        for collection in ('documents', 'requirements'):
+            with self.subTest(collection=collection):
+                mutate(self.root, 'requirements.yaml', lambda d: d[collection][0].update(area='missing'))
+                self.assertTrue(any(i.level == 'error' and 'Unknown area missing for' in i.msg for i in self.issues()))
+                mutate(self.root, 'requirements.yaml', lambda d: d[collection][0].pop('area'))
+
+    def test_area_schema_rejects_malformed_declarations_and_unapproved_fields(self):
+        path = self.root / '.prd-twin/requirements.yaml'
+        original = path.read_text()
+        changes = [lambda d: d.update(areas=[{'id': 'bad id', 'name': 'Item intake'}]),
+                   lambda d: d.update(areas=[{'id': 'intake', 'name': ''}]),
+                   lambda d: d.update(areas=[{'id': 'intake', 'name': 'Item intake', 'other': True}]),
+                   lambda d: d['modules'][0].update(area='intake'),
+                   lambda d: d['documents'][0].update(area='bad id'),
+                   lambda d: d['requirements'][0].update(area='bad id'),
+                   lambda d: d.update(other=True)]
+        for change in changes:
+            with self.subTest(change=change):
+                path.write_text(original)
+                mutate(self.root, 'requirements.yaml', change)
+                with self.assertRaises(ManifestError):
+                    load_model(self.root)
+
     def test_rejects_unknown_kinds_relations_and_dangling_endpoints(self):
         cases = [
             (lambda d: d['nodes'][0].update(kind='unknown'), 'Unknown node kind'),

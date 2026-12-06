@@ -56,6 +56,13 @@ class Profile:
 
 
 @dataclass
+class Area:
+    id: str
+    name: str
+    source_file: str
+
+
+@dataclass
 class Document:
     id: str
     title: str
@@ -63,6 +70,7 @@ class Document:
     path: Optional[str] = None
     uri: Optional[str] = None
     revision: Optional[str] = None
+    area: Optional[str] = None
 
 
 @dataclass
@@ -84,6 +92,7 @@ class Requirement:
     scope: str = "architecture"
     source: str = "document"
     paths: List[str] = field(default_factory=list)
+    area: Optional[str] = None
 
 
 @dataclass
@@ -116,6 +125,7 @@ class Model:
     requirements: List[Requirement]
     nodes: List[Node]
     edges: List[Edge]
+    areas: List[Area] = field(default_factory=list)
 
     def derived_edges(self):
         edges = [Edge(m.id, m.document, 'part_of', 'part_of', m.source_file) for m in self.modules if m.document is not None]
@@ -184,6 +194,7 @@ def load_model(root):
         raise ManifestError(issues)
     profile = Profile(source_file='.prd-twin/profile.yaml', **{k: v for k, v in profile_data.items() if k != 'version'})
     source = '.prd-twin/requirements.yaml'
+    areas = [Area(source_file=source, **data) for data in requirements.get('areas', [])]
     documents = [Document(source_file=source, **data) for data in requirements.get('documents', [])]
     modules = [Module(source_file=source, **{'document': None, **data}) for data in requirements.get('modules', [])]
     required = [Requirement(source_file=source, **{'module': None, **data}) for data in requirements.get('requirements', [])]
@@ -196,4 +207,4 @@ def load_model(root):
         for edge in data['relations']:
             core = profile.relation_kinds.get(edge['kind'], {}).get('core', '')
             edges.append(Edge(edge['from'], edge['to'], edge['kind'], core, source))
-    return Model(root, profile, documents, modules, required, nodes, edges)
+    return Model(root, profile, documents, modules, required, nodes, edges, areas)

@@ -37,6 +37,7 @@ details[open] > summary::before { content: '▾'; }
 .legend-note { color: #85858f; font-size: 10px; line-height: 1.4; padding: 7px 0 0 2px; }
 .toggle .name { flex: 1; overflow-wrap: anywhere; }
 .toggle input { accent-color: #9c92c3; width: 12px; height: 12px; margin: 0; }
+.area-legend { display: flex; align-items: center; gap: 9px; padding: 5px 0; overflow-wrap: anywhere; }
 .setting { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; }
 select { padding: 5px; max-width: 125px; }
 footer { padding: 12px 16px; border-top: 1px solid #35353e; font-size: 11px; color: #9797a3; }
@@ -65,6 +66,10 @@ footer { padding: 12px 16px; border-top: 1px solid #35353e; font-size: 11px; col
     <label id="search-label" for="search">Filter by name</label>
     <input id="search" type="search" placeholder="Find a node…" autocomplete="off">
     <div id="matches" role="status"></div>
+    <details id="areas-section" open hidden><summary>AREAS</summary><div class="options">
+      <label class="setting" for="clouds">Show clouds<input id="clouds" type="checkbox" checked></label>
+      <div id="area-legend"></div>
+    </div></details>
     <details open><summary>EDGE TYPES</summary><div class="legend-note">Dashed/dotted: PRD structure and traceability</div><div id="edge-types" class="options"></div></details>
     <details open><summary>NODES</summary><div id="node-types" class="options"></div></details>
     <details open><summary>GROUPS</summary><div id="groups" class="options"></div></details>
@@ -90,6 +95,16 @@ $('profile').textContent = data.profile;
 document.title = data.profile + ' · PRD Twin';
 const canvas = $('graph'), ctx = canvas.getContext('2d');
 const byId = new Map(data.nodes.map(n => [n.id, n]));
+const areas = new Map(data.areas.map((area, index) => {
+  const angle = index * Math.PI * 2 / data.areas.length - Math.PI / 2;
+  const distance = Math.max(250, 85 * Math.sqrt(data.nodes.length));
+  const sprite = document.createElement('canvas'); sprite.width = sprite.height = 128;
+  const context = sprite.getContext('2d');
+  const gradient = context.createRadialGradient(64, 64, 0, 64, 64, 64);
+  gradient.addColorStop(0, area.colour); gradient.addColorStop(1, area.colour + '00');
+  context.fillStyle = gradient; context.fillRect(0, 0, 128, 128);
+  return [area.id, {...area, x: Math.cos(angle) * distance, y: Math.sin(angle) * distance, sprite}];
+}));
 data.nodes.forEach(n => { n.label = n.name.length > 36 ? n.name.slice(0, 35) + '…' : n.name; });
 const allEdges = data.edges.map(e => ({...e, source: byId.get(e.source), target: byId.get(e.target)}))
   .filter(e => e.source && e.target);
@@ -99,12 +114,31 @@ let query = '', width = 0, height = 0, scale = 1, tx = 0, ty = 0;
 let framePending = false, ticksLeft = 0, dragging = null, pointer = null;
 let initialFit = true;
 let sizing = 'degree', labelMode = 'auto', showArrows = false;
+let showClouds = areas.size > 0;
 let degreeMin = 0, degreeMax = 0;
 const simulation = d3.forceSimulation([]).stop().alphaDecay(.028).velocityDecay(.35)
   .force('link', d3.forceLink([]).id(n => n.id).distance(100).strength(.25))
   .force('charge', d3.forceManyBody().strength(-180).distanceMax(650))
   .force('collide', d3.forceCollide().radius(collisionRadius))
   .force('x', d3.forceX(0).strength(.018)).force('y', d3.forceY(0).strength(.018));
+
+function updateAreaForces() {
+  for (const axis of ['x', 'y']) {
+    const force = simulation.force(axis);
+    force[axis](n => showClouds && areas.has(n.area) ? areas.get(n.area)[axis] : 0);
+    force.strength(n => showClouds && areas.has(n.area) ? .06 : .018);
+  }
+}
+updateAreaForces();
+if (areas.size) {
+  $('areas-section').hidden = false;
+  for (const area of areas.values()) {
+    const row = document.createElement('div'); row.className = 'area-legend';
+    const swatch = document.createElement('span'); swatch.className = 'dot'; swatch.style.backgroundColor = area.colour;
+    const name = document.createElement('span'); name.textContent = area.name;
+    row.append(swatch, name); $('area-legend').append(row);
+  }
+}
 
 function radius(n) {
   if (sizing === 'uniform') return 5;
@@ -219,11 +253,31 @@ function emphasis(n) {
   const focus = hovered || selected;
   return !focus || neighbours.get(focus.id)?.has(n.id);
 }
+function visibleAreas() {
+  const groups = new Map();
+  if (!showClouds) return groups;
+  for (const n of nodes) {
+    if (!areas.has(n.area)) continue;
+    if (!groups.has(n.area)) groups.set(n.area, {area: areas.get(n.area), members: [], x: 0, top: Infinity});
+    const group = groups.get(n.area);
+    group.members.push(n); group.x += n.x; group.top = Math.min(group.top, n.y - radius(n));
+  }
+  for (const [id, group] of groups) {
+    if (group.members.length < 2) groups.delete(id);
+    else group.x /= group.members.length;
+  }
+  return groups;
+}
 function draw() {
   ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
   ctx.clearRect(0, 0, width, height);
   ctx.translate(tx, ty); ctx.scale(scale, scale);
   const focus = hovered || selected;
+  const groups = visibleAreas();
+  ctx.globalAlpha = focus ? .035 : .10;
+  for (const group of groups.values()) {
+    for (const n of group.members) ctx.drawImage(group.area.sprite, n.x - 140, n.y - 140, 280, 280);
+  }
   const edgeAlpha = Math.max(.22, Math.min(.78, .78 * Math.sqrt(160 / Math.max(1, edges.length))));
   // Edges and nodes each have one drawing pass; all geometry stays on canvas.
   for (const e of edges) {
@@ -261,14 +315,26 @@ function draw() {
       ctx.beginPath(); ctx.arc(n.x, n.y, r + 4 / scale, 0, Math.PI * 2); ctx.stroke();
     }
   }
-  drawLabels();
+  drawLabels(drawAreaLabels(groups));
   ctx.globalAlpha = 1;
 }
-function drawLabels() {
+function drawAreaLabels(groups) {
+  const placed = [];
+  ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.font = '600 ' + (13 / scale) + 'px -apple-system, BlinkMacSystemFont, sans-serif';
+  ctx.globalAlpha = hovered || selected ? .4 : .9;
+  for (const group of groups.values()) {
+    const y = group.top - 26 / scale;
+    const w = ctx.measureText(group.area.name).width * scale;
+    placed.push({left: group.x * scale + tx - w / 2 - 4, right: group.x * scale + tx + w / 2 + 4,
+      top: y * scale + ty - 18, bottom: y * scale + ty + 4});
+    ctx.fillStyle = group.area.colour; ctx.fillText(group.area.name, group.x, y);
+  }
+  return placed;
+}
+function drawLabels(placed) {
   if (labelMode === 'off') return;
   const priority = n => n === selected ? 3 : n === hovered ? 2 : query ? 1 : 0;
   const candidates = [...nodes].sort((a, b) => priority(b) - priority(a) || radius(b) - radius(a));
-  const placed = [];
   ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillStyle = '#c9c6d2';
   for (const n of candidates) {
     const r = radius(n);
@@ -312,6 +378,7 @@ function select(node) {
   if (!node) { schedule(); return; }
   panel.append(element('div', node.core, 'brand'), element('h2', node.name), element('div', node.id, 'identifier'),
     element('p', node.kind + ' · ' + (node.domain === null ? 'PRD' : node.domain), 'meta'));
+  if (areas.has(node.area)) panel.append(element('p', 'Area: ' + areas.get(node.area).name, 'meta'));
   if (node.description) panel.append(element('p', node.description));
   if (node.source) panel.append(element('p', 'Source: ' + node.source + ' · Scope: ' + node.scope, 'meta'));
   if (node.paths.length) {
@@ -406,6 +473,7 @@ $('search').addEventListener('input', () => { initialFit = false; rebuild(); });
 $('sizing').addEventListener('change', () => { sizing = $('sizing').value; updateSizing(); simulation.force('collide').radius(collisionRadius); reheat(.4, 100); });
 $('labels').addEventListener('change', () => { labelMode = $('labels').value; schedule(); });
 $('arrows').addEventListener('change', () => { showArrows = $('arrows').checked; schedule(); });
+$('clouds').addEventListener('change', () => { showClouds = $('clouds').checked; updateAreaForces(); reheat(); });
 $('fit').addEventListener('click', fit);
 $('close-details').addEventListener('click', () => select(null));
 // Reframe once after startup settles, unless the user has already started exploring.

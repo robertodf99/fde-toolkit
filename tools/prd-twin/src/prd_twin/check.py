@@ -13,6 +13,14 @@ def check(model):
         issues.append(Issue(level, item.source_file, message))
 
     seen = {}
+    areas = set()
+    for area in model.areas:
+        if area.id in areas:
+            issue(area, f'Duplicate area id {area.id}')
+        areas.add(area.id)
+    for item in model.documents + model.requirements:
+        if item.area is not None and item.area not in areas:
+            issue(item, f'Unknown area {item.area} for {item.id}')
     for item in model.documents + model.modules + model.requirements + model.nodes:
         if item.id in seen:
             issue(item, f'Duplicate id {item.id} (first declared in {seen[item.id]})')
