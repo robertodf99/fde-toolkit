@@ -92,7 +92,8 @@ Inspect newly added paths even when no existing node covers them:
 | Architectural trigger | Update to consider |
 | --- | --- |
 | New/removed deployment descriptor or runtime unit | Deployable and its owning domain |
-| New/removed router subdirectory or loose root router module | Entrypoint and `runs_in` |
+| New/removed backend router subdirectory or loose root router module | Entrypoint and `runs_in` |
+| New/removed frontend/mobile route segment or route file | Entrypoint membership under the [route-group rules](../prd-twin-index/references/kinds.md#frontendmobile-route-groups) and `runs_in` |
 | New/removed consumer adapter or executable script | Entrypoint and `runs_in` |
 | New/removed service area or loose root file | Area Component, core membership and observed calls |
 | Package or shared code/prompt directory outside packages gains/loses deployable consumers | Report proposed ownership moves; preserve existing nodes pending approval |
@@ -110,6 +111,16 @@ deployment and shared-package domains, `data`/`external` resource domains,
 [Entrypoint rules](../prd-twin-index/references/kinds.md#stack-guidance).
 Apply the [compact naming rules](../prd-twin-index/references/naming.md): the
 node's own declared name, cleaned deployment names, and different-kind suffixes.
+For frontend/mobile routes, apply the catalog's
+[route-group rules](../prd-twin-index/references/kinds.md#frontendmobile-route-groups).
+A new flat route file in an existing segment needs only a `paths` insert in
+bytewise position, preserving established entries; a file covered by the segment's
+directory path needs no path edit. Add one Entrypoint when a new segment appears.
+Update observed relations or realization only when they change. For legacy
+per-file route graphs, preserve existing IDs and references and report a proposed
+collapse; never apply it automatically. If that segment has no group node, add
+new route files as individual nodes following their modeled siblings' convention
+and report the collapse proposal, as for legacy per-file Components.
 Apply [package boundaries](../prd-twin-index/references/kinds.md#package-boundaries)
 first: a published facade's public_api stays hosted by its library even when its
 implementations are shared. Assess transitive deployable consumers from Entrypoints

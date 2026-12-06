@@ -72,7 +72,7 @@ architecture; retain the PRD's source meaning and report the mismatch.
 
 For code-only capabilities, consult non-PRD README/docs feature lists first, then
 Entrypoint groups and SDK/library exports.
-Frontend/mobile routes are architectural entry modules, not every UI component.
+Group frontend/mobile routes under the [route-group rules](kinds.md#frontendmobile-route-groups).
 Trace serverless deployment descriptors to function handlers.
 Published package exports and CLI command modules provide boundaries even without
 a long-running server. Do not execute builds or deployment scripts.

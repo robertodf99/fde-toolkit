@@ -100,11 +100,34 @@ corresponding architectural interaction is observed, not for incidental code flo
 
 For backend routers/controllers, create one Entrypoint per subdirectory of the
 router root (for example `routes/users`); loose root router modules remain one each.
-The router root is the shallowest directory holding only router/controller modules; in feature-folder layouts (controllers beside services), keep one Entrypoint per controller module.
-Serverless uses `function_app` plus `function_handler`. Frontend/mobile route
-modules are Entrypoints, not one node per UI component. A monorepo frontend is
+The backend router root is the shallowest directory holding only router/controller
+modules; in feature-folder layouts (controllers beside services), keep one
+Entrypoint per controller module. Frontend/mobile routes follow the
+[route-group rules](#frontendmobile-route-groups).
+Serverless uses `function_app` plus `function_handler`. A monorepo frontend is
 its own Deployable calling the API router. CLI command modules are scripts;
 a library-only repo uses a library boundary plus its exported public_api module.
+
+## Frontend/mobile route groups
+
+Create one `router` Entrypoint per first route segment under the frontend/mobile
+routes root, not per route file or UI component. For nested folder routes, use the
+top-level subdirectory. For flat file routes, take the first dot-delimited token
+of the file stem and normalize it with [naming.md](naming.md):
+`routes/suppliers.new.tsx`, `routes/suppliers.$id.tsx` and
+`routes/suppliers.renewals.tsx` all belong to `<frontend>.suppliers`.
+Normalize folder basenames the same way; folder and flat-file routes with the
+same segment share one node. Root-level index, root and layout-only files
+(such as `_index.tsx`, `index.tsx`, `root.tsx` and `_layout.tsx`), plus root `$`
+splat routes, join a single `<frontend>.home` Entrypoint.
+
+Use the segment as the node name and `<frontend>.<segment-slug>` as its ID,
+applying the existing [collision rules](naming.md#shared-packages-and-collisions).
+For `paths`, list the group's route files in bytewise order for flat routes, or
+the top-level subdirectory for folder routes; mixed groups list both, bytewise.
+The home group lists its root-level route files in bytewise order.
+Incremental changes follow the
+[update stability rules](../../prd-twin-update/SKILL.md#2-map-paths-and-decide-whether-architecture-changed).
 
 ## Package boundaries
 

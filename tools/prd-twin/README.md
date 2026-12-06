@@ -63,6 +63,9 @@ evidence paths. A gap is a separate document-requirement classification, not an 
 
 ## Mapping granularity
 
+For Entrypoint grouping, including frontend/mobile routes, see the
+[catalog rules](skills/prd-twin-index/references/kinds.md#stack-guidance).
+
 Document records preserve explicit IDs; without IDs, one lowest feature section
 becomes one record summarizing its bullets, must/shall sentences and acceptance
 criteria. Target tens per document and report counts/exceptions. Before marking
