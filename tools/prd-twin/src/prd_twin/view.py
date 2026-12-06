@@ -3,8 +3,13 @@
 import json
 from pathlib import Path
 
-from .core import STYLES
-
+# Tableau 10 categorical palette, mapped for contrast against the dark canvas.
+NODE_COLOURS = {
+    'Deployable': '#BAB0AC', 'Entrypoint': '#4E79A7', 'Component': '#F28E2B',
+    'DataStore': '#59A14F', 'Queue': '#EDC948', 'External': '#E15759',
+    'Prompt': '#B07AA1', 'Module': '#76B7B2', 'Requirement': '#FF9DA7',
+    'Document': '#9C755F',
+}
 
 # Load dependencies before d3-force's UMD bundle. Keep versions and ISC notices.
 VENDOR_FILES = (
@@ -40,12 +45,10 @@ def graph_payload(model):
                       scope=r.scope, source=r.source, realizing=r.realized_by,
                       document=modules[r.module].document if r.module in modules else None)
                  for r in model.requirements)
-    colours = {core: style[0] for core, style in STYLES.items()}
-    colours.update(Deployable='#ec9b6b', Document='#777b84', Module='#999ca4', Requirement='#b2b4bc')
     return dict(profile=model.profile.name, nodes=nodes,
                 edges=[dict(source=e.from_id, target=e.to_id, kind=e.kind, core=e.core)
                        for e in [*model.edges, *model.derived_edges()]],
-                colours=colours, edgeColours=EDGE_COLOURS)
+                colours=NODE_COLOURS, edgeColours=EDGE_COLOURS)
 
 
 def render(model):
