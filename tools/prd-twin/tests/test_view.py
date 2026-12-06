@@ -168,10 +168,13 @@ class ViewTests(unittest.TestCase):
             self.assertNotIn(removed, card)
 
     def test_payload_omits_unused_card_evidence_and_relationship_metadata(self):
+        self.add_areas()
         data = graph_payload(load_model(self.root))
         for node in data['nodes']:
             with self.subTest(node=node['id']):
-                self.assertEqual(set(node), {'id', 'name', 'kind', 'core', 'domain', 'description'})
+                for removed in ('paths', 'uri', 'revision', 'document', 'requirements',
+                                'realizing', 'source', 'scope'):
+                    self.assertNotIn(removed, node)
 
     def test_view_cli_writes_default_ignored_html(self):
         command = [sys.executable, '-m', 'prd_twin.cli', 'view', '--root', str(self.root)]

@@ -207,8 +207,8 @@ including in Always mode.
 Use the collapsible sidebar to filter node names or toggle relations, kinds and
 domains (including the separate PRD group). Non-matches and their edges leave the
 simulation; matching nodes stay highlighted. Adjust labels and arrows under Display.
-Hover highlights neighbours; click opens evidence, document metadata and linked
-requirements/realizing nodes. Drag nodes or pan the background, scroll to zoom,
+Hover highlights neighbours; click opens the node's type, kind/domain and
+description. Drag nodes or pan the background, scroll to zoom,
 use **Fit graph** to reframe, and press Esc to clear selection.
 
 Optional product areas appear as soft, labelled clouds behind their members,
