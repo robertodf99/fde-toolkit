@@ -71,8 +71,6 @@ body.inspecting #tools { right: 346px; }
 .tabs { display: flex; gap: 14px; padding: 0 16px; border-bottom: 1px solid #26262b; }
 .tabs button { padding: 9px 0; background: transparent; border: 0; border-bottom: 1px solid transparent; border-radius: 0; font-size: 11.5px; color: #9a9aa3; white-space: nowrap; }
 .tabs button[aria-selected=true] { color: #ededf0; border-bottom-color: #ededf0; }
-.tabs button:disabled { color: #8b8b94; cursor: default; }
-.tabs .tab-count { color: #8b8b94; }
 [role=tabpanel] { padding: 14px 16px; overflow-y: auto; scrollbar-width: thin; min-height: 0; }
 #details p { margin: 0 0 14px; color: #c4c4cb; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
 #details table { width: 100%; border-collapse: collapse; table-layout: fixed; }
@@ -85,14 +83,14 @@ body.inspecting #tools { right: 346px; }
 .area-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .area-count { margin-left: auto; font-variant-numeric: tabular-nums; }
 .muted { color: #9a9aa3; line-height: 1.55; }
-.relation-group + .relation-group { margin-top: 14px; }
-.relation-heading { display: flex; justify-content: space-between; color: #9a9aa3; font-size: 11.5px; font-weight: 400; margin: 0 0 3px; }
-.relation { display: flex; align-items: center; gap: 8px; min-height: 24px; width: 100%; padding: 3px 0; text-align: left; border: 0; background: transparent; border-radius: 0; overflow-wrap: anywhere; }
-.relation:hover { background: #1f1f24; }
-.relation .arrow { color: #8b8b94; width: 12px; flex-shrink: 0; }
-.relation .relation-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.relation-id { color: #8b8b94; font: 10.5px ui-monospace, SFMono-Regular, Menlo, monospace; max-width: 55%; min-width: 35px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.self-label { color: #8b8b94; flex-shrink: 0; font-size: 11px; }
+.flow-controls { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+.flow-controls span { color: #9a9aa3; font-variant-numeric: tabular-nums; }
+.flow-controls button:disabled { opacity: .45; cursor: default; }
+.flow-step, .flow-link { display: block; width: 100%; text-align: left; padding: 10px; margin-bottom: 6px; border: 1px solid #2b2b31; background: transparent; overflow-wrap: anywhere; }
+.flow-step[aria-current=step] { background: #232b35; border-color: #6f9dcc; }
+.flow-step.flow-hidden { opacity: .5; }
+.flow-step .flow-route, .flow-link .flow-positions { display: block; color: #9a9aa3; font-size: 11px; margin-top: 5px; }
+.flow-step .flow-label { display: block; margin-top: 5px; line-height: 1.5; }
 #empty { position: fixed; top: 48%; left: 50%; color: #9a9aa3; pointer-events: none; }
 @media (max-width: 900px) { #hint { display: none; } }
 @media (max-width: 700px) {
@@ -196,7 +194,7 @@ const hidden = {edges: new Set(), nodes: new Set()};
 let nodes = [], edges = [], neighbours = new Map(), selected = null, hovered = null;
 let query = '', width = 0, height = 0, scale = 1, tx = 0, ty = 0;
 let framePending = false, ticksLeft = 0, dragging = null, pointer = null;
-let initialFit = true, activeTab = 'overview';
+let initialFit = true, activeTab = 'overview', flowPosition = 0;
 let sizing = 'degree', labelMode = 'auto', showArrows = false;
 let showClouds = areas.size > 0;
 let degreeMin = 0, degreeMax = 0;
@@ -336,7 +334,15 @@ function rebuild() {
   $('matches').textContent = query ? nodes.length.toLocaleString('en') + ' matching nodes' : '';
   reheat();
 }
+function activeFlowStep() {
+  return activeTab === 'flow' ? selected?.flow?.[flowPosition] || null : null;
+}
+function flowEdge(step) {
+  return edges.find(e => e.source.id === step.from && e.target.id === step.to && e.core === step.core);
+}
 function emphasis(n) {
+  const step = activeFlowStep();
+  if (step) return n.id === step.from || n.id === step.to;
   const focus = hovered || selected;
   return !focus || neighbours.get(focus.id)?.has(n.id);
 }
@@ -359,7 +365,9 @@ function draw() {
   ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
   ctx.clearRect(0, 0, width, height);
   ctx.translate(tx, ty); ctx.scale(scale, scale);
-  const focus = hovered || selected;
+  const focus = hovered || selected, step = activeFlowStep();
+  const activeEdge = step ? flowEdge(step) : null;
+  const earlierEdges = new Set(step ? selected.flow.slice(0, flowPosition).map(flowEdge) : []);
   const groups = visibleAreas();
   ctx.globalAlpha = focus ? .035 : .10;
   for (const group of groups.values()) {
@@ -369,9 +377,10 @@ function draw() {
   // Edges and nodes each have one drawing pass; all geometry stays on canvas.
   for (const e of edges) {
     const a = e.source, b = e.target, bright = emphasis(a) && emphasis(b);
-    ctx.globalAlpha = bright ? (focus ? .9 : edgeAlpha) : .035;
-    ctx.strokeStyle = ctx.fillStyle = data.edgeColours[e.core] || '#888894';
-    ctx.lineWidth = (bright && focus ? 1.8 : 1.15) / Math.sqrt(scale);
+    const active = e === activeEdge, earlier = earlierEdges.has(e);
+    ctx.globalAlpha = step ? (active ? 1 : earlier ? .25 : .035) : bright ? (focus ? .9 : edgeAlpha) : .035;
+    ctx.strokeStyle = ctx.fillStyle = active ? '#ffffff' : data.edgeColours[e.core] || '#888894';
+    ctx.lineWidth = (active ? 3.5 : bright && focus ? 1.8 : 1.15) / Math.sqrt(scale);
     const pattern = dashPattern(e.core);
     ctx.setLineDash(pattern.map(length => length / scale));
     ctx.lineCap = e.core === 'part_of' ? 'round' : 'butt';
@@ -381,7 +390,7 @@ function draw() {
       ctx.arc(a.x + r, a.y - r, r * 1.4, .3, Math.PI * 1.9);
     } else { ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); }
     ctx.stroke();
-    if (showArrows && a !== b) {
+    if ((showArrows || active) && a !== b) {
       const angle = Math.atan2(b.y - a.y, b.x - a.x), r = radius(b) + 2;
       const x = b.x - Math.cos(angle) * r, y = b.y - Math.sin(angle) * r, s = 5 / Math.sqrt(scale);
       ctx.beginPath(); ctx.moveTo(x, y);
@@ -403,6 +412,16 @@ function draw() {
     }
   }
   drawLabels(drawAreaLabels(groups));
+  if (activeEdge) {
+    const a = activeEdge.source, b = activeEdge.target;
+    const x = a === b ? a.x + radius(a) * 2 : (a.x + b.x) / 2;
+    const y = a === b ? a.y - radius(a) * 2 : (a.y + b.y) / 2;
+    ctx.globalAlpha = 1; ctx.fillStyle = '#141418';
+    ctx.beginPath(); ctx.arc(x, y, 11 / scale, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = '600 ' + (12 / scale) + 'px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillText(String(flowPosition + 1), x, y);
+  }
   ctx.globalAlpha = 1;
 }
 function drawAreaLabels(groups) {
@@ -485,46 +504,71 @@ function typeSwatch(node) {
   swatch.setAttribute('aria-hidden', 'true');
   return swatch;
 }
-function nodeRelations(node) {
-  return edges.filter(edge => edge.source === node || edge.target === node).map(edge => ({
-    edge, target: edge.source === node ? edge.target : edge.source,
-    outgoing: edge.source === node,
-  }));
+function flowsThrough(node) {
+  if (node.domain === null) return [];
+  return data.nodes.filter(n => n.flow?.length).map(requirement => ({
+    requirement,
+    positions: requirement.flow.flatMap((step, index) => step.from === node.id || step.to === node.id ? [index] : []),
+  })).filter(row => row.positions.length);
 }
-function appendRelations(panel, rows) {
-  const groups = new Map(), names = new Map();
-  for (const {target} of rows) {
-    names.set(target.name, (names.get(target.name) || 0) + 1);
+function appendFlows(panel, rows) {
+  for (const {requirement, positions} of rows) {
+    const button = element('button', requirement.id + ' · ' + requirement.name, 'flow-link');
+    button.type = 'button'; button.dataset.requirementId = requirement.id;
+    button.append(element('span', (positions.length === 1 ? 'Step ' : 'Steps ') + positions.map(p => p + 1).join(', '), 'flow-positions'));
+    button.addEventListener('click', () => {
+      select(requirement); flowPosition = positions[0]; activateTab('flow');
+    });
+    panel.append(button);
   }
-  for (const row of rows) {
-    const kind = row.edge.kind;
-    if (!groups.has(kind)) groups.set(kind, []);
-    groups.get(kind).push(row);
+}
+function panToStep(step) {
+  if (!flowEdge(step)) return;
+  const a = byId.get(step.from), b = byId.get(step.to);
+  const sidebar = $('sidebar').getBoundingClientRect();
+  const left = sidebar.width ? sidebar.right : 0;
+  const right = $('details').getBoundingClientRect().left;
+  tx = (left + right) / 2 - (a.x + b.x) / 2 * scale;
+  ty = height / 2 - (a.y + b.y) / 2 * scale;
+  initialFit = false;
+}
+function updateFlow(pan = false) {
+  const step = activeFlowStep();
+  if (!step) return;
+  const flow = selected.flow;
+  $('flow-back').disabled = flowPosition === 0;
+  $('flow-next').disabled = flowPosition === flow.length - 1;
+  $('flow-status').textContent = 'Step ' + (flowPosition + 1) + ' of ' + flow.length;
+  for (const row of $('panel-flow').querySelectorAll('.flow-step')) {
+    const position = Number(row.dataset.position), visible = !!flowEdge(flow[position]);
+    if (position === flowPosition) row.setAttribute('aria-current', 'step');
+    else row.removeAttribute('aria-current');
+    row.classList.toggle('flow-hidden', !visible);
+    row.title = visible ? '' : 'Hidden by filters';
   }
-  for (const [kind, members] of [...groups].sort(([a], [b]) => a.localeCompare(b))) {
-    const group = element('section', '', 'relation-group');
-    const title = kind.replace(/_/g, ' ');
-    const heading = element('h3', title.charAt(0).toUpperCase() + title.slice(1), 'relation-heading');
-    heading.append(element('span', ' ' + members.length.toLocaleString('en'))); group.append(heading);
-    for (const {target, outgoing} of members.sort((a, b) => a.target.name.localeCompare(b.target.name))) {
-      const button = element('button', '', 'relation'); button.type = 'button';
-      button.dataset.nodeId = target.id; button.title = target.id;
-      const duplicate = names.get(target.name) > 1, self = target === selected;
-      const relationLabel = (outgoing ? 'Outgoing ' : 'Incoming ') + title;
-      button.setAttribute('aria-label', relationLabel + ': ' + target.name + (duplicate ? ' (' + target.id + ')' : '') + (self ? ' (self)' : ''));
-      const arrow = element('span', outgoing ? '→' : '←', 'arrow'); arrow.setAttribute('aria-hidden', 'true');
-      button.append(arrow);
-      button.append(typeSwatch(target), element('span', target.name, 'relation-name'));
-      if (duplicate) button.append(element('span', target.id, 'relation-id'));
-      if (self) button.append(element('span', ' (self)', 'self-label'));
-      button.addEventListener('click', () => {
-        if (self) return;
-        select(target); $('tab-overview').focus();
-      });
-      group.append(button);
-    }
-    panel.append(group);
-  }
+  if (pan) panToStep(step);
+  schedule();
+}
+function jumpToStep(position) {
+  flowPosition = Math.max(0, Math.min(selected.flow.length - 1, position));
+  updateFlow(true);
+}
+function appendFlow(panel, flow) {
+  const controls = element('div', '', 'flow-controls');
+  const back = element('button', 'Back'), next = element('button', 'Next'), status = element('span', '');
+  back.type = next.type = 'button'; back.id = 'flow-back'; next.id = 'flow-next'; status.id = 'flow-status';
+  status.setAttribute('role', 'status');
+  back.addEventListener('click', () => jumpToStep(flowPosition - 1));
+  next.addEventListener('click', () => jumpToStep(flowPosition + 1));
+  controls.append(back, status, next); panel.append(controls);
+  flow.forEach((step, position) => {
+    const button = element('button', String(position + 1), 'flow-step');
+    button.type = 'button'; button.dataset.position = position;
+    button.append(element('span', step.label, 'flow-label'));
+    button.append(element('span', step.from + ' → ' + step.to + ' · ' + step.kind, 'flow-route'));
+    button.addEventListener('click', () => jumpToStep(position));
+    panel.append(button);
+  });
 }
 function overview(node, panel) {
   if (node.description) panel.append(element('p', node.description, 'description'));
@@ -558,13 +602,15 @@ function overview(node, panel) {
   }
   panel.append(table);
 }
-function activateTab(name) {
+function activateTab(name, pan = true) {
   activeTab = name;
   for (const tab of $('detail-content').querySelectorAll('[role=tab]')) {
     const current = tab.id === 'tab-' + name;
     tab.setAttribute('aria-selected', String(current)); tab.tabIndex = current ? 0 : -1;
     $(tab.getAttribute('aria-controls')).hidden = !current;
   }
+  if (name === 'flow') updateFlow(pan);
+  schedule();
 }
 function renderDetails(node) {
   const panel = $('detail-content'); panel.replaceChildren();
@@ -572,13 +618,15 @@ function renderDetails(node) {
   const title = element('div', '', 'node-title'); title.append(typeSwatch(node), element('h2', node.name));
   identity.append(title);
   $('details').dataset.nodeId = node.id;
-  const relations = nodeRelations(node);
+  const flows = flowsThrough(node);
+  const sections = [['overview', 'Overview']];
+  if (node.flow?.length) sections.push(['flow', 'Flow']);
+  else if (flows.length) sections.push(['flows', 'Flows']);
   const tabs = element('div', '', 'tabs'); tabs.setAttribute('role', 'tablist'); tabs.setAttribute('aria-label', 'Node details');
   panel.append(tabs);
-  for (const [name, label, rows] of [['overview', 'Overview', null], ['relations', 'Relations', relations]]) {
+  for (const [name, label] of sections) {
     const tab = element('button', label); tab.type = 'button'; tab.id = 'tab-' + name;
     tab.setAttribute('role', 'tab'); tab.setAttribute('aria-controls', 'panel-' + name);
-    if (rows) { tab.append(element('span', ' ' + rows.length.toLocaleString('en'), 'tab-count')); tab.disabled = !rows.length; }
     tab.addEventListener('click', () => activateTab(name));
     tab.addEventListener('keydown', event => {
       const enabled = [...tabs.children].filter(button => !button.disabled);
@@ -593,15 +641,16 @@ function renderDetails(node) {
     tabs.append(tab);
     const body = element('div', ''); body.id = 'panel-' + name;
     body.setAttribute('role', 'tabpanel'); body.setAttribute('aria-labelledby', tab.id); body.tabIndex = 0;
-    if (!rows) overview(node, body);
-    else appendRelations(body, rows);
+    if (name === 'overview') overview(node, body);
+    else if (name === 'flow') appendFlow(body, node.flow);
+    else appendFlows(body, flows);
     panel.append(body);
   }
-  if ($('tab-' + activeTab).disabled) activeTab = 'overview';
-  activateTab(activeTab);
+  if (!$('tab-' + activeTab)) activeTab = 'overview';
+  activateTab(activeTab, false);
 }
 function select(node) {
-  selected = node; activeTab = 'overview';
+  selected = node; activeTab = 'overview'; flowPosition = 0;
   setVisible($('details'), !!node);
   document.body.classList.toggle('inspecting', !!node);
   if (node) renderDetails(node);
