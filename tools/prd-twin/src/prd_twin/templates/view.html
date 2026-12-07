@@ -55,6 +55,7 @@ footer { padding: 9px 8px; border-top: 1px solid #26262b; font-size: 10px; color
 #sidebar.dock-closed { transform: translateX(-100%); opacity: 0; transition-timing-function: ease-in; }
 #details.dock-closed { transform: translateX(100%); opacity: 0; transition-timing-function: ease-in; }
 #show-sidebar { transition: opacity 200ms ease-out; }
+#tools { transition: right 200ms ease-out; }
 #show-sidebar.dock-closed { opacity: 0; transition-timing-function: ease-in; pointer-events: none; }
 #tools { position: fixed; right: 16px; bottom: 16px; display: flex; align-items: center; gap: 12px; }
 body.inspecting #tools { right: 346px; }
@@ -102,7 +103,7 @@ body.inspecting #tools { right: 346px; }
   body.inspecting [role=tabpanel] { padding-bottom: 56px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  #sidebar, #details, #show-sidebar { transition: none !important; }
+  #sidebar, #details, #show-sidebar, #tools { transition: none !important; }
 }
 </style>
 </head>
