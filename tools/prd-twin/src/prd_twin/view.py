@@ -29,7 +29,7 @@ EDGE_COLOURS = {
 
 
 def node_areas(model):
-    """Assign only exclusive membership; unassigned requirements add no area."""
+    """Resolve membership and realization counts; only exclusive nodes join clouds."""
     membership = {d.id: d.area for d in model.documents if d.area is not None}
     for module in model.modules:
         if module.document in membership:
@@ -40,11 +40,12 @@ def node_areas(model):
         if area is not None:
             membership[requirement.id] = area
             for node in requirement.realized_by:
-                realized.setdefault(node, set()).add(area)
-    for node, areas in realized.items():
-        if len(areas) == 1:
-            membership[node] = next(iter(areas))
-    return membership
+                counts = realized.setdefault(node, {})
+                counts[area] = counts.get(area, 0) + 1
+    for node, counts in realized.items():
+        if len(counts) == 1:
+            membership[node] = next(iter(counts))
+    return membership, realized
 
 
 def graph_payload(model):
@@ -59,10 +60,12 @@ def graph_payload(model):
     nodes.extend(dict(id=r.id, name=r.title, kind='Requirement', core='Requirement',
                       domain=None, description=r.description)
                  for r in model.requirements)
-    membership = node_areas(model)
+    membership, area_counts = node_areas(model)
     for node in nodes:
         if node['id'] in membership:
             node['area'] = membership[node['id']]
+        if model.areas and node['domain'] is not None:
+            node['area_counts'] = area_counts.get(node['id'], {})
     return dict(profile=model.profile.name, nodes=nodes,
                 areas=[dict(id=a.id, name=a.name, colour=AREA_COLOURS[i % len(AREA_COLOURS)])
                        for i, a in enumerate(model.areas)],

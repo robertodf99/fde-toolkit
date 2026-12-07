@@ -1,6 +1,7 @@
 from html.parser import HTMLParser
 import json
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -15,8 +16,9 @@ from prd_twin.view import graph_payload, render
 
 
 class PayloadParser(HTMLParser):
-    def __init__(self):
+    def __init__(self, payload_id='twin-data'):
         super().__init__()
+        self.payload_id = payload_id
         self.in_payload = False
         self.payload = ''
         self.scripts = []
@@ -28,7 +30,7 @@ class PayloadParser(HTMLParser):
             self.images.append(attrs)
         if tag == 'script':
             self.scripts.append(attrs)
-            self.in_payload = attrs.get('id') == 'twin-data'
+            self.in_payload = attrs.get('id') == self.payload_id
 
     def handle_endtag(self, tag):
         if tag == 'script':
@@ -78,6 +80,33 @@ class ViewTests(unittest.TestCase):
         data = graph_payload(model)
         self.assertEqual(data['areas'], [])
         self.assertFalse(any('area' in node for node in data['nodes']))
+        self.assertFalse(any(node.get('area_counts') for node in data['nodes']))
+
+    def test_area_counts_include_each_requirement_in_its_inherited_area(self):
+        self.add_areas()
+        nodes = {n['id']: n for n in graph_payload(load_model(self.root))['nodes']}
+        self.assertEqual(nodes['data.jobs'].get('area_counts'), {'intake': 2})
+        self.assertEqual(nodes['worker.processing'].get('area_counts'), {'intake': 2})
+        self.assertEqual(nodes['web.router'].get('area_counts'), {'intake': 1})
+        self.assertNotIn('area_counts', nodes['FR-1'])
+
+    def test_area_counts_keep_shared_node_counts_without_assigning_a_cloud(self):
+        self.add_areas()
+        def change(data):
+            data['requirements'][1]['area'] = 'billing'
+            data['requirements'][2]['realized_by'].append('data.jobs')
+        mutate(self.root, 'requirements.yaml', change)
+        nodes = {n['id']: n for n in graph_payload(load_model(self.root))['nodes']}
+        self.assertEqual(nodes['data.jobs'].get('area_counts'), {'intake': 2, 'billing': 1})
+        self.assertNotIn('area', nodes['data.jobs'])
+        self.assertEqual(nodes['data.store'].get('area_counts'), {'billing': 1})
+
+    def test_area_counts_are_empty_for_nodes_without_area_requirements(self):
+        self.add_areas()
+        mutate(self.root, 'requirements.yaml', lambda d: d['documents'][0].pop('area'))
+        nodes = {n['id']: n for n in graph_payload(load_model(self.root))['nodes']}
+        self.assertEqual(nodes['web.api'].get('area_counts'), {})
+        self.assertEqual(nodes['web.router'].get('area_counts'), {})
 
     def test_document_membership_propagates_through_modules_and_requirements_to_realizations(self):
         self.add_areas()
@@ -111,6 +140,7 @@ class ViewTests(unittest.TestCase):
         nodes = {n['id']: n for n in graph_payload(model)['nodes']}
         self.assertEqual(nodes['cap.billing']['area'], 'billing')
         self.assertEqual(nodes['web.handler']['area'], 'billing')
+        self.assertEqual(nodes['web.handler'].get('area_counts'), {'billing': 1})
         for id in ('PRD-1', 'M-1', 'FR-1', 'web.router'):
             self.assertNotIn('area', nodes[id])
 
@@ -122,6 +152,7 @@ class ViewTests(unittest.TestCase):
                 nodes = {n['id']: n for n in graph_payload(load_model(self.root))['nodes']}
                 self.assertEqual(nodes['data.store']['area'], 'billing')
                 self.assertNotIn('area', nodes['data.jobs'])
+                self.assertEqual(nodes['data.jobs']['area_counts'], {'intake': 1, 'billing': 1})
 
     def test_areas_do_not_change_sqlite_bytes_or_mermaid(self):
         model = load_model(self.root)
@@ -178,17 +209,113 @@ class ViewTests(unittest.TestCase):
         self.assertIsNone(nodes['M-1']['domain'])
         self.assertIsNone(nodes['FR-1']['domain'])
 
-    def test_details_card_contains_only_identity_and_description(self):
-        template = (Path(__file__).parents[1] / 'src/prd_twin/templates/view.html').read_text()
-        card = template.split('function select(node) {', 1)[1].split('\nfunction point(', 1)[0]
-        for kept in ('node.core', "element('h2', node.name)", "node.kind + ' · '",
-                     "'PRD'", 'node.description'):
-            self.assertIn(kept, card)
-        for removed in ('node.id', 'node.paths', 'node.uri', 'node.revision',
-                        'node.source', 'node.scope', 'node.area', 'node.document',
-                        'node.requirements', 'node.realizing', 'allEdges',
-                        'Relationships', "element('h3'", "element('ul'", "element('li'"):
-            self.assertNotIn(removed, card)
+    def card_snapshot(self, node_id):
+        chrome = (shutil.which('google-chrome') or shutil.which('chromium')
+                  or shutil.which('chromium-browser'))
+        mac_chrome = Path('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
+        if not chrome and mac_chrome.is_file():
+            chrome = str(mac_chrome)
+        if not chrome:
+            self.skipTest('Headless Chrome/Chromium is not installed')
+        script = r"""
+select(byId.get(__NODE_ID__));
+const panel = $('detail-content');
+const snapshot = {
+  text: panel.textContent,
+  brand: panel.querySelector('.brand')?.textContent,
+  name: panel.querySelector('h2')?.textContent,
+  domain: panel.querySelector('dd')?.textContent ?? null,
+  headings: [...panel.querySelectorAll('.section-heading')].map(e => e.firstChild.textContent),
+  membership: panel.querySelector('.area-count')?.textContent ?? null,
+  pill: panel.querySelector('.pill')?.textContent ?? null,
+  rows: [...panel.querySelectorAll('.areas li')].map(row => ({
+    name: row.querySelector('.area-name').textContent,
+    state: row.className,
+    count: row.querySelector('.n')?.textContent ?? null,
+    width: row.querySelector('.bar i')?.style.width ?? null,
+  })),
+  description: panel.querySelector('p')?.textContent ?? null,
+  footnote: panel.querySelector('.foot')?.textContent ?? null,
+  injected: !!panel.querySelector('img,script'),
+};
+const report = document.createElement('script');
+report.id = 'card-result'; report.type = 'application/json';
+report.textContent = JSON.stringify(snapshot).replace(/</g, '\\u003c');
+document.body.append(report);
+""".replace('__NODE_ID__', json.dumps(node_id))
+        path = self.root / 'card.html'
+        path.write_text(render(load_model(self.root)).replace(
+            '</body>', '<script>' + script + '</script></body>'))
+        result = subprocess.run([chrome, '--headless', '--disable-gpu', '--no-first-run',
+                                 '--disable-background-networking',
+                                 '--user-data-dir=' + str(self.root / 'chrome-profile'),
+                                 '--dump-dom', path.as_uri()],
+                                capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        parser = PayloadParser('card-result')
+        parser.feed(result.stdout)
+        self.assertTrue(parser.payload, 'Browser did not return a card snapshot')
+        return json.loads(parser.payload)
+
+    def test_details_card_contains_identity_domain_areas_and_description(self):
+        self.add_areas()
+        card = self.card_snapshot('data.jobs')
+        self.assertEqual(card['brand'], 'Queue')
+        self.assertEqual(card['name'], 'extraction_jobs')
+        self.assertEqual(card['domain'], 'data')
+        self.assertEqual(card['description'], 'Database table used as a durable job queue.')
+        for omitted in ('table_queue', 'data.jobs', 'Architecture'):
+            self.assertNotIn(omitted, card['text'])
+        self.assertEqual(card['headings'], ['AREAS', 'DESCRIPTION'])
+        self.assertEqual(card['membership'], '1 of 2')
+        self.assertEqual(card['pill'], 'Exclusive')
+        self.assertEqual(card['rows'], [
+            dict(name='Item intake', state='on', count='2', width='100%'),
+            dict(name='Billing', state='off', count=None, width=None)])
+        self.assertEqual(card['footnote'], 'Bars: requirements in each area realized by this node')
+
+    def test_shared_and_unassigned_cards_list_all_areas_and_relative_counts(self):
+        self.add_areas()
+        def change(data):
+            data['requirements'][1]['area'] = 'billing'
+            data['requirements'][2]['realized_by'].append('data.jobs')
+        mutate(self.root, 'requirements.yaml', change)
+        card = self.card_snapshot('data.jobs')
+        self.assertEqual(card['pill'], 'Shared · 2 areas')
+        self.assertEqual(card['membership'], '2 of 2')
+        self.assertEqual(card['rows'], [
+            dict(name='Item intake', state='on', count='2', width='100%'),
+            dict(name='Billing', state='on', count='1', width='50%')])
+        card = self.card_snapshot('web.api')
+        self.assertEqual(card['pill'], 'Unassigned')
+        self.assertEqual(card['membership'], '0 of 2')
+        self.assertTrue(all(row['state'] == 'off' and row['count'] is None for row in card['rows']))
+        self.assertEqual(card['footnote'], 'No requirement links it to an area, so it floats between clouds.')
+
+    def test_prd_cards_and_views_without_areas_omit_area_sections(self):
+        card = self.card_snapshot('web.api')
+        self.assertEqual(card['domain'], 'web')
+        self.assertIsNone(card['membership'])
+        self.assertEqual(card['rows'], [])
+        self.add_areas()
+        card = self.card_snapshot('PRD-1')
+        self.assertIsNone(card['domain'])
+        self.assertIsNone(card['membership'])
+        self.assertEqual(card['headings'], ['DESCRIPTION'])
+        self.assertTrue(card['description'])
+
+    def test_hostile_card_text_is_literal_and_empty_descriptions_have_no_section(self):
+        self.add_areas()
+        text = '</script><img src=x onerror=alert(1)>'
+        mutate(self.root, 'requirements.yaml', lambda d: d['areas'][0].update(name=text))
+        mutate(self.root, 'components/web.yaml', lambda d: d['nodes'][0].update(name=text, description=text))
+        card = self.card_snapshot('web.api')
+        self.assertEqual(card['name'], text)
+        self.assertEqual(card['description'], text)
+        self.assertEqual(card['rows'][0]['name'], text)
+        self.assertFalse(card['injected'])
+        mutate(self.root, 'components/web.yaml', lambda d: d['nodes'][0].update(description=''))
+        self.assertEqual(self.card_snapshot('web.api')['headings'], ['AREAS'])
 
     def test_payload_omits_unused_card_evidence_and_relationship_metadata(self):
         self.add_areas()

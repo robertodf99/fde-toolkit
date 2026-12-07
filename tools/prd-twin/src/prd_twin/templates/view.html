@@ -44,13 +44,34 @@ footer { padding: 12px 16px; border-top: 1px solid #35353e; font-size: 11px; col
 #show-sidebar { position: fixed; top: 18px; left: 18px; }
 #tools { position: fixed; right: 22px; bottom: 22px; display: flex; align-items: center; gap: 12px; }
 #hint { font-size: 11px; color: #777782; }
-#details { position: fixed; right: 18px; top: 18px; bottom: 72px; width: 302px; padding: 21px; overflow-y: auto; background: #24242af7; border: 1px solid #3c3c46; border-radius: 9px; box-shadow: 0 8px 32px #0004; }
+#details { position: fixed; right: 18px; top: 18px; max-height: calc(100vh - 90px); width: 346px; padding: 21px; overflow-y: auto; background: #24242af7; border: 1px solid #3c3c46; border-radius: 10px; box-shadow: 0 10px 30px #0006; }
 #close-details { float: right; padding: 0 6px; border: 0; background: transparent; font-size: 20px; }
-#details h2 { font-size: 19px; line-height: 1.4; color: #e0dfe9; margin: 14px 14px 5px 0; overflow-wrap: anywhere; }
-#details p { line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
-#details .meta { color: #a8a4ba; font-size: 11px; }
+#details .brand { letter-spacing: .18em; font-size: 11px; color: #a8a4ba; margin: 6px 0 0; }
+#details h2 { font-size: 19px; line-height: 1.4; color: #e0dfe9; margin: 10px 0 14px; overflow-wrap: anywhere; }
+#details section { margin-top: 20px; }
+#details p { line-height: 1.6; margin: 0 0 8px; color: #cfcbe0; white-space: pre-wrap; overflow-wrap: anywhere; }
+#details .section-heading { font-size: 10.5px; letter-spacing: .12em; color: #8f8aa3; display: flex; align-items: center; gap: 8px; margin-bottom: 9px; }
+#details .area-count { letter-spacing: 0; color: #a8a4ba; }
+#details .pill { margin-left: auto; letter-spacing: 0; font-size: 10.5px; padding: 2px 8px; border-radius: 99px; white-space: nowrap; }
+#details .pill.one { background: #5ED9C022; color: #5ED9C0; }
+#details .pill.shared { background: #E4BA8722; color: #E4BA87; }
+#details .pill.none { background: #ffffff12; color: #a8a4ba; }
+#details dl { display: grid; grid-template-columns: 62px 1fr; gap: 6px 10px; margin: 0; }
+#details dt { color: #8f8aa3; }
+#details dd { margin: 0; color: #e0dfe9; overflow-wrap: anywhere; }
+#details .areas { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+#details .areas li { display: grid; grid-template-columns: 10px 1fr 52px 26px; align-items: center; gap: 8px; font-size: 12px; }
+#details .areas .off { color: #6d6980; }
+#details .areas .on { color: #e0dfe9; }
+#details .areas .dot { width: 9px; height: 9px; border: 1.5px solid transparent; }
+#details .area-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#details .off .area-name { grid-column: 2 / 5; }
+#details .bar { height: 4px; background: #ffffff10; border-radius: 2px; overflow: hidden; }
+#details .bar i { display: block; height: 100%; border-radius: 2px; }
+#details .n { text-align: right; color: #a8a4ba; font-variant-numeric: tabular-nums; font-size: 11px; }
+#details .foot { font-size: 10.5px; color: #7d7990; margin: 9px 0 6px; }
 #empty { position: fixed; top: 48%; left: 50%; color: #9995aa; pointer-events: none; }
-@media (max-width: 700px) { #sidebar { width: 215px; left: 10px; top: 10px; bottom: 60px; } #details { width: min(302px, calc(100vw - 30px)); right: 10px; } #hint { display: none; } }
+@media (max-width: 700px) { #sidebar { width: 215px; left: 10px; top: 10px; bottom: 60px; } #details { width: min(346px, calc(100vw - 30px)); right: 10px; } #hint { display: none; } }
 </style>
 </head>
 <body>
@@ -387,9 +408,51 @@ function select(node) {
   const panel = $('detail-content'); panel.replaceChildren();
   $('details').hidden = !node;
   if (!node) { schedule(); return; }
-  panel.append(element('div', node.core, 'brand'), element('h2', node.name),
-    element('p', node.kind + ' · ' + (node.domain === null ? 'PRD' : node.domain), 'meta'));
-  if (node.description) panel.append(element('p', node.description));
+  panel.append(element('div', node.core, 'brand'), element('h2', node.name));
+  if (node.domain !== null) {
+    const domain = element('section', '');
+    const fields = element('dl', '');
+    fields.append(element('dt', 'Domain'), element('dd', node.domain));
+    domain.append(fields); panel.append(domain);
+    if (data.areas.length) {
+      const counts = node.area_counts || {};
+      const members = data.areas.filter(area => counts[area.id] > 0).length;
+      const maximum = Math.max(0, ...Object.values(counts));
+      const section = element('section', '');
+      const heading = element('div', 'AREAS', 'section-heading');
+      const label = members === 1 ? 'Exclusive' : members > 1 ? 'Shared · ' + members + ' areas' : 'Unassigned';
+      const state = members === 1 ? 'one' : members > 1 ? 'shared' : 'none';
+      heading.append(element('span', members + ' of ' + data.areas.length, 'area-count'),
+        element('span', label, 'pill ' + state));
+      const list = element('ul', '', 'areas');
+      for (const area of data.areas) {
+        const count = counts[area.id] || 0;
+        const row = element('li', '', count > 0 ? 'on' : 'off');
+        const dot = element('span', '', 'dot');
+        if (count > 0) dot.style.backgroundColor = area.colour;
+        else dot.style.borderColor = area.colour + '55';
+        const name = element('span', area.name, 'area-name'); name.title = area.name;
+        row.append(dot, name);
+        if (count > 0) {
+          const bar = element('span', '', 'bar');
+          const fill = element('i', '');
+          fill.style.width = (100 * count / maximum) + '%';
+          fill.style.backgroundColor = area.colour;
+          bar.append(fill); row.append(bar, element('span', count, 'n'));
+        }
+        list.append(row);
+      }
+      section.append(heading, list, element('div', members
+        ? 'Bars: requirements in each area realized by this node'
+        : 'No requirement links it to an area, so it floats between clouds.', 'foot'));
+      panel.append(section);
+    }
+  }
+  if (node.description) {
+    const description = element('section', '');
+    description.append(element('div', 'DESCRIPTION', 'section-heading'), element('p', node.description));
+    panel.append(description);
+  }
   schedule();
 }
 function point(event) { return {x: (event.clientX - tx) / scale, y: (event.clientY - ty) / scale}; }

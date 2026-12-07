@@ -62,7 +62,7 @@ and SDK exports into cohesive capabilities. It merges CRUD and
 excludes operational/development plumbing. It targets roughly one capability per
 entry group, tens per repo at most, with counts and exceptions reported.
 
-Node cards show type, name, kind/domain and descriptions for documents, modules, requirements/capabilities and architecture nodes; titles and prose follow the shared [writing rule](skills/prd-twin-index/references/naming.md#descriptions).
+Node cards show type, name and description, plus domain and product area membership for architecture nodes; titles and prose follow the shared [writing rule](skills/prd-twin-index/references/naming.md#descriptions).
 A gap is a separate document-requirement classification, not an inferred capability.
 
 ## Mapping granularity
@@ -211,8 +211,8 @@ including in Always mode.
 Use the collapsible sidebar to filter node names or toggle relations and kinds.
 Non-matches and their edges leave the simulation; matching nodes stay highlighted.
 Adjust labels and arrows under Display.
-Hover highlights neighbours; click opens the node's type, kind/domain and
-description. Drag nodes or pan the background, scroll to zoom,
+Hover highlights neighbours; click opens the node's identity, domain, areas and
+description where applicable. Drag nodes or pan the background, scroll to zoom,
 use **Fit graph** to reframe, and press Esc to clear selection.
 
 Optional product areas appear as soft, labelled clouds behind their members,
@@ -221,6 +221,8 @@ document through its modules and requirements to directly realizing nodes.
 A requirement's own area overrides its document's area, including for inferred
 capabilities. All requirement scopes count. Nodes realized by more than one area
 stay unassigned, as do nodes with no area; shared code sits between clouds.
+Architecture cards list every area, mark exclusive/shared/unassigned membership,
+and show counts and relative bars for requirements realized in each area.
 Clouds follow visible nodes when filtering and disappear below two visible members.
 Turning clouds off restores ordinary centring forces. Without declared areas the
 view and layout work as before. Areas do not change SQLite or Mermaid output.
@@ -344,6 +346,7 @@ The tests exercise loading and validation, CLI exit codes, graph projection and
 queue flow, Mermaid filtering and escaping, safe HTML generation and repeatable,
 atomic SQLite builds. They use a small fictional repository in
 `tests/fixtures/sample`, copied into temporary directories for mutations.
+Card DOM checks run in headless Chrome/Chromium when installed, otherwise skip.
 The installer tests use a disposable HOME. The module CI runs both test targets
 on Python 3.9 and 3.14 with [path filters](../../.github/workflows/prd-twin.yml).
 
