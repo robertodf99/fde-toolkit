@@ -41,22 +41,10 @@
           }
         },
         "oneOf": [
-          {
-            "required": [
-              "path"
-            ]
-          },
-          {
-            "required": [
-              "uri"
-            ]
-          }
+          {"required": ["path"]},
+          {"required": ["uri"]}
         ],
-        "dependentRequired": {
-          "revision": [
-            "uri"
-          ]
-        },
+        "dependentRequired": {"revision": ["uri"]},
         "required": [
           "id",
           "title"
