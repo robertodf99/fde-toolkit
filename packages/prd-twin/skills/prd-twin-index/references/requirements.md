@@ -218,3 +218,45 @@ Explicit scope fields require a CLI/schema that supports this optional field.
 With an older CLI, report the 0.2.0/schema prerequisite; never extend its schema,
 drop a scope tag or substitute an unlisted value to force validation. The
 architecture default can be represented by omission.
+
+
+## Flows
+
+A requirement may have one optional, nonempty ordered `flow`. Array order is the
+step number. Each step needs `from`, `to`, `kind` (a profile relation alias) and a
+nonblank behavioral `label`. Step `paths` are optional in the schema; the index
+and update skills require call-site evidence on every step. Requires PRD Twin
+0.8.0 or newer, with manifest `version: 1` unchanged.
+
+```yaml
+flow:
+  - from: app.router
+    to: app.service
+    kind: calls
+    label: Passes the upload to the item service
+    paths: [src/routes/items.py]
+  - from: app.service
+    to: data.jobs
+    kind: enqueues
+    label: Queues item processing
+    paths: [src/items/service.py]
+  - from: worker.consumer
+    to: data.jobs
+    kind: consumes
+    label: Picks up the item processing job
+    paths: [src/worker/consumer.py]
+```
+
+Declare these relations in the component files first. Matching uses the same
+`from`, `to` and resolved core kind; aliases with the same core match, reversed
+relations and derived `realized_by`/`part_of` links do not. Unknown endpoints or
+profile relation kinds, undeclared relations and missing/absolute/escaping evidence
+paths are errors. Adjacent steps sharing no node, a flow touching no `realized_by`
+node (including gaps), and flows longer than 10 steps warn and fail strict checks.
+Queue consumption keeps its declared direction: consumer → queue; its label carries
+the story. Branches, parallel steps and standalone flows are unsupported.
+
+The SQLite index stores steps in `flow_step` and evidence in `flow_step_path`;
+positions start at 1. Schema 4 is rebuilt rather than migrated. The HTML payload
+includes ordered steps without evidence paths. Requirement cards play their flow;
+architecture cards list requirement flows that pass through them.

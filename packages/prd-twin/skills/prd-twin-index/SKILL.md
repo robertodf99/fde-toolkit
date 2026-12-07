@@ -271,6 +271,22 @@ classification does not prove implementation or excuse unresolved diagnostics.
 For inferred capabilities follow [step 2b](#2b-capabilities-from-code) and retain `source`/`paths`;
 never turn missing inferred evidence into a gap record.
 
+## 5b. Flows (optional)
+
+For each architecture-scope requirement or inferred capability with an evidenced
+trigger, trace one happy path from its Entrypoint through the realizing Components
+to stores, queues and externals, including the producer/consumer hop across a queue.
+Record at most one ordered `flow` per requirement, using only already-declared
+component relations in their declared direction and matching their profile core.
+Use 10 steps or fewer and a short behavioral `label` for each step. Cite repo-relative
+call-site `paths` on every step; the schema allows omission, but this skill requires
+evidence. Do not invent hops or reverse `consumes` to make the sequence continuous.
+Skip single-hop chains and flows without sufficient code evidence. On large repos,
+prioritize requirements spanning two or more domains. Flows are optional: leave
+requirements without a useful trace unchanged and report their IDs and reasons.
+See the [flow example and validation rules](references/requirements.md#flows).
+Requires PRD Twin 0.8.0 or newer; keep manifest `version: 1`.
+
 ## 6. Validate and deliver
 
 Run `prd-twin check --root <repository-root> --strict`. Correct evidenced manifest
@@ -284,7 +300,7 @@ Deliver: PRDs/domains covered; assigned or disambiguated IDs and source sections
 mode and confirmed repo paths/mount-independent references (if any), disk/connector
 provenance and revision (never absolute local paths); requirement counts per document with exceptions,
 document/inferred counts, area counts and unassigned documents/capabilities,
-code citations per realization link, scope counts and each
+code citations per realization link, flow counts and skipped requirement IDs/reasons, scope counts and each
 gap/superseded decision with evidence;
 profile choices and any added concrete kinds; counts per core kind and Component
 counts per deployable/shared package or directory, service-area membership and

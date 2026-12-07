@@ -16,7 +16,7 @@ class IndexTests(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.root = copy_fixture(Path(temp.name) / 'repo')
 
-    def test_rebuild_stores_optional_technology_with_schema_version_three(self):
+    def test_rebuild_stores_optional_technology_with_schema_version_four(self):
         path = build(load_model(self.root))
         # A previous disposable index is replaced, never altered in place.
         with closing(sqlite3.connect(path)) as db, db:
@@ -26,7 +26,7 @@ class IndexTests(unittest.TestCase):
                lambda d: d['nodes'][1].update(technology="PostgreSQL's test instance"))
         build(load_model(self.root))
         with closing(sqlite3.connect(path)) as db:
-            self.assertEqual(db.execute("SELECT value FROM meta WHERE key='schema_version'").fetchone(), ('3',))
+            self.assertEqual(db.execute("SELECT value FROM meta WHERE key='schema_version'").fetchone(), ('4',))
             self.assertEqual(db.execute("SELECT technology FROM node WHERE id='data.store'").fetchone(),
                              ("PostgreSQL's test instance",))
             self.assertEqual(db.execute("SELECT technology FROM node WHERE id='data.jobs'").fetchone(), (None,))
@@ -74,7 +74,7 @@ class IndexTests(unittest.TestCase):
         model = load_model(self.root)
         path = build(model)
         with closing(sqlite3.connect(path)) as db:
-            self.assertEqual(db.execute("SELECT value FROM meta WHERE key='schema_version'").fetchone(), ('3',))
+            self.assertEqual(db.execute("SELECT value FROM meta WHERE key='schema_version'").fetchone(), ('4',))
             self.assertEqual(db.execute('SELECT * FROM flow_step ORDER BY requirement_id, position').fetchall(), [
                 ('FR-1', i, step['from'], step['to'], step['kind'],
                  'calls' if i == 1 else step['kind'], step['label']) for i, step in enumerate(flow, 1)])

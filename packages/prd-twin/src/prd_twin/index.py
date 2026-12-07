@@ -38,7 +38,7 @@ def build(model, out=None):
             with connection:
                 # executescript starts its own transaction; include BEGIN so DDL and data commit together.
                 connection.executescript('BEGIN;\n' + SCHEMA)
-                connection.executemany('INSERT INTO meta VALUES (?, ?)', [('tool_version', __version__), ('schema_version', '3'), ('profile_name', model.profile.name)])
+                connection.executemany('INSERT INTO meta VALUES (?, ?)', [('tool_version', __version__), ('schema_version', '4'), ('profile_name', model.profile.name)])
                 connection.executemany('INSERT INTO node_kind VALUES (?, ?, ?)', [(k, v['core'], v.get('label')) for k, v in sorted(model.profile.node_kinds.items())])
                 connection.executemany('INSERT INTO relation_kind VALUES (?, ?)', [(k, v['core']) for k, v in sorted(model.profile.relation_kinds.items())])
                 connection.executemany('INSERT INTO document VALUES (?, ?, ?, ?, ?)', [(d.id, d.title, d.path, d.uri, d.revision) for d in model.documents])
