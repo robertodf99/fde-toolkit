@@ -755,7 +755,7 @@ $('tab-overview').click(); $('tab-flow').click(); extra.reopened = mode();
                 card = self.card_snapshot('FR-1', action + """
 // Spread the flow across both axes so centering alone cannot pass this check.
 const involved = ['web.router', 'web.handler', 'data.blobs', 'data.jobs', 'worker.worker'];
-involved.forEach((id, i) => { byId.get(id).x = i * 5000; byId.get(id).y = i % 2 * 12000; });
+involved.forEach((id, i) => { byId.get(id).x = i * 500; byId.get(id).y = i % 2 * 1200; });
 $('tab-flow').click();
 function fits() {
   const side = $('sidebar');
@@ -802,3 +802,44 @@ draw(); ctx.fillText = fillText;
 extra.numbers = labels.filter(label => /^[1-4](, [1-4])*$/.test(label));
 """)
         self.assertEqual(card['extra']['numbers'], ['1, 2', '3', '4'])
+
+    def test_whole_flow_emphasis_and_fit_only_use_drawn_steps(self):
+        self.add_flow()
+        card = self.card_snapshot('FR-1', """
+$('tab-flow').click();
+byId.get('data.blobs').x = -10000;
+byId.get('worker.worker').x = 10000;
+const fitNodes = ['web.router', 'web.handler', 'data.jobs'];
+fitNodes.forEach((id, i) => { byId.get(id).x = i * 100; byId.get(id).y = i % 2 * 100; });
+for (const kind of ['writes', 'consumes']) {
+  [...$('edge-types').querySelectorAll('.toggle')]
+    .find(row => row.querySelector('.name').textContent === kind).click();
+}
+$('flow-whole').click();
+extra.bright = nodes.filter(emphasis).map(n => n.id).sort();
+extra.view = [tx, ty, scale];
+fit(fitNodes.map(id => byId.get(id)));
+extra.expectedView = [tx, ty, scale];
+for (const checkbox of $('edge-types').querySelectorAll('input:checked')) checkbox.click();
+const before = [tx, ty, scale];
+$('flow-whole').click();
+extra.none = nodes.filter(emphasis).length;
+extra.noCameraMove = JSON.stringify(before) === JSON.stringify([tx, ty, scale]);
+""")
+        self.assertEqual(card['extra']['bright'], ['data.jobs', 'web.handler', 'web.router'])
+        self.assertEqual(card['extra']['view'], card['extra']['expectedView'])
+        self.assertEqual(card['extra']['none'], 0)
+        self.assertTrue(card['extra']['noCameraMove'])
+
+    def test_whole_flow_fit_respects_the_wheel_minimum_zoom(self):
+        self.add_flow()
+        card = self.card_snapshot('FR-1', """
+const involved = ['web.router', 'web.handler', 'data.blobs', 'data.jobs', 'worker.worker'];
+involved.forEach((id, i) => { byId.get(id).x = i * 5000; byId.get(id).y = i % 2 * 12000; });
+$('tab-flow').click();
+extra.scale = scale;
+canvas.dispatchEvent(new WheelEvent('wheel', {deltaY: 0, clientX: 640, clientY: 450, cancelable: true}));
+extra.afterWheel = scale;
+""")
+        self.assertEqual(card['extra']['scale'], .08)
+        self.assertEqual(card['extra']['afterWheel'], card['extra']['scale'])

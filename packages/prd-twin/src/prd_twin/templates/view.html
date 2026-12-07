@@ -347,7 +347,8 @@ function flowEdge(step) {
 function emphasis(n) {
   const flow = activeFlow();
   if (flow.length) return flow.some((step, position) =>
-    (flowPosition === null || position === flowPosition) && (n.id === step.from || n.id === step.to));
+    (flowPosition === null ? !!flowEdge(step) : position === flowPosition) &&
+    (n.id === step.from || n.id === step.to));
   const focus = hovered || selected;
   return !focus || neighbours.get(focus.id)?.has(n.id);
 }
@@ -491,7 +492,7 @@ function drawLabels(placed) {
     ctx.fillText(n.label, n.x, n.y + r + 6 / scale);
   }
 }
-function fit(fitNodes = nodes, minimumScale = .08) {
+function fit(fitNodes = nodes) {
   if (!fitNodes.length) return;
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   for (const n of fitNodes) {
@@ -504,7 +505,7 @@ function fit(fitNodes = nodes, minimumScale = .08) {
   const left = sideWidth ? sideWidth + 30 : 40;
   const right = selected ? width - $('details').offsetWidth - 30 : width - 40;
   const available = Math.max(100, right - left);
-  scale = Math.max(minimumScale, Math.min(2, available / (maxX - minX + 100), (height - 160) / (maxY - minY + 100)));
+  scale = Math.max(.08, Math.min(2, available / (maxX - minX + 100), (height - 160) / (maxY - minY + 100)));
   tx = left + available / 2 - (minX + maxX) / 2 * scale;
   ty = height / 2 - (minY + maxY) / 2 * scale;
   schedule();
@@ -567,7 +568,8 @@ function updateFlow(pan = false) {
   if (pan) {
     if (whole) {
       initialFit = false;
-      fit(nodes.filter(n => flow.some(step => step.from === n.id || step.to === n.id)), 0);
+      const drawnSteps = flow.filter(flowEdge);
+      fit(nodes.filter(n => drawnSteps.some(step => step.from === n.id || step.to === n.id)));
     } else panToStep(flow[flowPosition]);
   }
   schedule();
