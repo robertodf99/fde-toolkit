@@ -40,6 +40,10 @@ Version 0.4.0 adds optional document/module descriptions and warns when missing.
 Pin a reviewed 0.4.0-or-newer toolkit commit when using these fields; older CLIs reject them.
 For existing twins, bump the pinned toolkit to 0.4.0 and backfill document/module
 descriptions in the same change; until backfilled, `check` warns and `--strict` fails.
+Version 0.5.0 warns for each `realized_by` target whose core is not Component or
+Entrypoint, including inferred capabilities. Existing twins should link the
+realizing logic and retain resource interactions in component relations;
+`check --strict` fails until invalid links are corrected.
 
 ## Without a PRD
 
@@ -75,8 +79,14 @@ becomes one record summarizing its bullets, must/shall sentences and acceptance
 criteria. Target tens per document and report counts/exceptions. Before marking
 gap, search existing architecture names/evidence for plausible building blocks;
 a link describes architecture, not proof of every acceptance condition. Every
-realization link needs a code-path citation in the bootstrap report; without
-evidenced links a document architecture requirement is gap. Modules group sibling
+realization link may target only a Component or Entrypoint core and needs a
+code-path citation in the bootstrap report. Include an Entrypoint only for the
+required trigger/intake (or an inferred capability's exposure chain).
+DataStore, Queue, External, Prompt and Deployable nodes never realize requirements;
+their role is expressed by the realizing component's `calls`, `reads`, `writes`,
+`enqueues`, `consumes` and `runs_in` relations. When only a store, queue or external
+is evidenced, link the component that writes, enqueues/consumes or calls it;
+without evidenced realizing logic, mark a document requirement as gap. Modules group sibling
 unlabelled sections under their parent heading. Explicit IDs lead their item or
 ID column and are followed by `:` or whitespace, not merely mentioned mid-text. Report
 inaccessible documents separately from omitted readable sections as limitations.
@@ -275,7 +285,7 @@ requirements:
   - id: FR-1
     module: M-1
     title: Manage items
-    description: Create and update item records.
+    description: Accept item creation and update requests through the application router and persist their records.
     realized_by: [app.router, app.service]
 ```
 
@@ -312,7 +322,8 @@ Use explicit product areas/use cases from source content, leaving cross-cutting
 documents unassigned. The CLI never derives membership from titles.
 
 Requirement scope defaults to `architecture`; document records also allow `ui`,
-`superseded` and `gap`. Only empty architecture-scope realization warns. Inferred
+`superseded` and `gap`. Empty architecture-scope realization warns, as does each
+realization target whose core is not Component or Entrypoint, regardless of scope. Inferred
 records allow architecture/ui only. A scope tag or strict pass does not prove a
 feature is implemented. No document/requirement records is a valid pure map.
 
@@ -322,7 +333,8 @@ All commands accept `--root` (default current directory). `build`, `view` and ex
 validate before generating. Exit codes: 0 success, 1 manifest errors (or warnings
 under `check --strict`), 2 usage/I/O failures. Unknown profile kinds, duplicate IDs,
 dangling references and missing/escaping evidence paths are errors; uncovered
-architecture requirements, documents/modules without descriptions, orphan nodes
+architecture requirements, realization targets outside Component/Entrypoint,
+documents/modules without descriptions, orphan nodes
 and ambiguous deployments warn.
 
 `build` writes `.prd-twin/build/twin.sqlite` atomically in one transaction.

@@ -30,6 +30,21 @@ class ProjectionTests(unittest.TestCase):
         self.assertEqual(edges['web.api', 'data.blobs']['kind'], 'reads, writes (3)')
         self.assertEqual(edges['data.blobs', 'web.api']['count'], 1)
 
+    def test_requirement_starts_with_logic_and_keeps_queue_flow_as_context(self):
+        selected = select_nodes(self.model, requirement='FR-1')
+        self.assertEqual(selected, {'web.router', 'web.handler'})
+        data = graph_data(self.model)
+        nodes = {node['id']: node for node in data['nodes']}
+        self.assertEqual(nodes['data.jobs']['requirements'], [])
+        self.assertEqual(nodes['data.store']['requirements'], [])
+        explicit = project(data, selected, flow=False)
+        self.assertEqual({node['id'] for node in explicit['nodes']},
+                         {'web.router', 'web.handler', 'web.api'})
+        flow = project(data, selected)
+        self.assertIn('data.jobs', {node['id'] for node in flow['nodes']})
+        self.assertTrue(any(edge['source'] == 'web.handler' and edge['target'] == 'data.jobs'
+                            and edge['core'] == 'enqueues' for edge in flow['edges']))
+
     def test_containment_replaces_only_the_chosen_valid_runs_in_edge(self):
         self.model.edges += [
             Edge('web.router', 'worker.worker', 'runs_in', 'runs_in', 'test'),

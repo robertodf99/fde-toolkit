@@ -241,21 +241,24 @@ processed in bounded sections without skipping PRDs or duplicating shared nodes.
 
 ## 5. Realization
 
-For document-sourced architectural requirements, fill `realized_by` with directly realizing Entrypoint,
-Component, Prompt and External nodes supported by the requirement and code.
+Only nodes whose core is Component or Entrypoint may appear in `realized_by`,
+for both document requirements and inferred capabilities. Link directly realizing
+logic supported by the requirement and code.
 Include an Entrypoint only when the requirement describes that trigger or intake;
 an entrypoint that merely reaches the implementation is context, not realization.
-Also include Queue/DataStore nodes that the requirement names or that its
-realizing components write directly (through excluded plumbing only), including
-enqueue/claim/ack. Do not follow calls through other Components to attribute
-their writes to the requirement. Exclude unmentioned
-read-only stores and never include Deployable nodes; deployment boundaries provide
-context through `runs_in`. Sort the resulting IDs, including multiple domains
+For inferred capabilities, keep the exposure-chain rule in step 2b.
+Never link DataStore, Queue, External, Prompt or Deployable nodes as realizations.
+Express their role through the realizing component's observed `calls`, `reads`,
+`writes`, `enqueues` or `consumes` relations; deployment boundaries provide
+context through `runs_in`. If the only evidence is a store, queue or external,
+link the component that writes, enqueues/consumes or calls it when supported by code;
+otherwise report a gap for a document requirement, never invent an inferred capability.
+Sort the resulting IDs, including multiple domains
 when necessary. Do not assign arbitrary nodes to silence a
 coverage warning. Before gap, search Entrypoint/route/job/Component names and
 evidence for each architecture requirement, applying the
 [linkage search](references/requirements.md#document-requirement-scopes).
-Set `scope: gap` when no code-supported building block exists, with `realized_by: []`
+Set `scope: gap` when no code-supported Component or qualifying Entrypoint exists, with `realized_by: []`
 and the searched evidence reported. For every `realized_by` pair cite a code path
 and relevant entrypoint/route/job/component symbol in the bootstrap report;
 names/prose alone are insufficient. Remove unsupported links; no evidenced links

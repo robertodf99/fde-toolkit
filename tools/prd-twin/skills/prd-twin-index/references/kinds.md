@@ -40,6 +40,11 @@ New concrete kinds need a reason no catalog kind fits, and must map to one of th
 seven architecture core kinds. Keep the closed core and schemas unchanged.
 
 A Component must realize a requirement OR be called directly by an Entrypoint.
+Only Component and Entrypoint cores may occur in `realized_by`; an Entrypoint
+must describe the required trigger/intake (or the exposure chain of an inferred
+capability). DataStore, Queue, External, Prompt and Deployable nodes never realize
+requirements; retain their interactions through the realizing component's
+`calls`, `reads`, `writes`, `enqueues`, `consumes` and `runs_in` relations.
 All Component kinds obey the same trimming rule: never helpers, utilities,
 repositories, DTOs, mappers, clients, formatters or validators, even if directly
 called. Model a client integration as a relation from the architectural caller
