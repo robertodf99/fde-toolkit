@@ -815,14 +815,14 @@ for (const kind of ['writes', 'consumes']) {
   [...$('edge-types').querySelectorAll('.toggle')]
     .find(row => row.querySelector('.name').textContent === kind).click();
 }
-$('flow-whole').click();
+$('flow-whole').click(); draw();
 extra.bright = nodes.filter(emphasis).map(n => n.id).sort();
 extra.view = [tx, ty, scale];
 fit(fitNodes.map(id => byId.get(id)));
 extra.expectedView = [tx, ty, scale];
 for (const checkbox of $('edge-types').querySelectorAll('input:checked')) checkbox.click();
 const before = [tx, ty, scale];
-$('flow-whole').click();
+$('flow-whole').click(); draw();
 extra.none = nodes.filter(emphasis).length;
 extra.noCameraMove = JSON.stringify(before) === JSON.stringify([tx, ty, scale]);
 """)
@@ -843,3 +843,45 @@ extra.afterWheel = scale;
 """)
         self.assertEqual(card['extra']['scale'], .08)
         self.assertEqual(card['extra']['afterWheel'], card['extra']['scale'])
+
+    def test_whole_flow_resolves_each_step_once_per_draw_even_with_many_edges(self):
+        self.add_flow()
+        card = self.card_snapshot('FR-1', """
+$('tab-flow').click();
+for (let i = 0; i < 250; i++) {
+  edges.push({source: byId.get('web.api'), target: byId.get('data.store'), kind: 'calls', core: 'calls'});
+}
+const original = flowEdge;
+let lookups = 0;
+flowEdge = step => { lookups++; return original(step); };
+draw(); extra.drawLookups = lookups;
+extra.bright = nodes.filter(emphasis).map(n => n.id).sort();
+extra.afterEmphasis = lookups;
+flowEdge = original;
+""")
+        self.assertEqual(card['extra']['drawLookups'], len(sample_flow()))
+        self.assertEqual(card['extra']['afterEmphasis'], card['extra']['drawLookups'])
+        self.assertEqual(card['extra']['bright'],
+                         ['data.blobs', 'data.jobs', 'web.handler', 'web.router', 'worker.worker'])
+
+    def test_step_emphasis_only_lights_endpoints_of_a_drawn_edge(self):
+        self.add_flow()
+        card = self.card_snapshot('FR-1', """
+$('tab-flow').click();
+document.querySelector('.flow-step[data-position="3"]').click();
+function bright() { draw(); return nodes.filter(emphasis).map(n => n.id).sort(); }
+const filter = [...$('edge-types').querySelectorAll('.toggle')]
+  .find(row => row.querySelector('.name').textContent === 'consumes');
+extra.visible = bright();
+filter.click(); extra.edgeHidden = bright();
+filter.click(); extra.edgeRestored = bright();
+const queueFilter = [...$('node-types').querySelectorAll('.toggle')]
+  .find(row => row.querySelector('.name').textContent === 'Queue');
+queueFilter.click(); extra.nodeHidden = bright();
+queueFilter.click(); extra.nodeRestored = bright();
+$('flow-whole').click(); extra.whole = bright();
+""")
+        endpoints = ['data.jobs', 'worker.worker']
+        self.assertEqual(card['extra'], dict(visible=endpoints, edgeHidden=[], edgeRestored=endpoints,
+            nodeHidden=[], nodeRestored=endpoints,
+            whole=['data.blobs', 'data.jobs', 'web.handler', 'web.router', 'worker.worker']))

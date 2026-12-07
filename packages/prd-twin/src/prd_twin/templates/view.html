@@ -192,6 +192,7 @@ data.nodes.forEach(n => { n.label = n.name.length > 36 ? n.name.slice(0, 35) + '
 const allEdges = data.edges.map(e => ({...e, source: byId.get(e.source), target: byId.get(e.target)}))
   .filter(e => e.source && e.target);
 const hidden = {edges: new Set(), nodes: new Set()};
+const drawnFlowNodeIds = new Set();
 let nodes = [], edges = [], neighbours = new Map(), selected = null, hovered = null;
 let query = '', width = 0, height = 0, scale = 1, tx = 0, ty = 0;
 let framePending = false, ticksLeft = 0, dragging = null, pointer = null;
@@ -345,10 +346,7 @@ function flowEdge(step) {
   return edges.find(e => e.source.id === step.from && e.target.id === step.to && e.core === step.core);
 }
 function emphasis(n) {
-  const flow = activeFlow();
-  if (flow.length) return flow.some((step, position) =>
-    (flowPosition === null ? !!flowEdge(step) : position === flowPosition) &&
-    (n.id === step.from || n.id === step.to));
+  if (activeFlow().length) return drawnFlowNodeIds.has(n.id);
   const focus = hovered || selected;
   return !focus || neighbours.get(focus.id)?.has(n.id);
 }
@@ -373,12 +371,14 @@ function draw() {
   ctx.translate(tx, ty); ctx.scale(scale, scale);
   const focus = hovered || selected, flow = activeFlow(), step = activeFlowStep();
   const activeEdges = new Map();
+  drawnFlowNodeIds.clear();
   flow.forEach((step, position) => {
     if (flowPosition !== null && position !== flowPosition) return;
     const edge = flowEdge(step);
     if (!edge) return;
     if (!activeEdges.has(edge)) activeEdges.set(edge, []);
     activeEdges.get(edge).push(position + 1);
+    drawnFlowNodeIds.add(edge.source.id); drawnFlowNodeIds.add(edge.target.id);
   });
   const earlierEdges = new Set(step ? selected.flow.slice(0, flowPosition).map(flowEdge) : []);
   const groups = visibleAreas();
