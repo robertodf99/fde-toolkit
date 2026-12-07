@@ -413,10 +413,15 @@ $('tab-overview').dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowRight',
 extra.focus = document.activeElement.id;
 document.dispatchEvent(new KeyboardEvent('keydown', {key: '/', bubbles: true, cancelable: true}));
 extra.search = document.activeElement.id;
-$('close-details').click(); extra.closed = $('details').hidden;
+$('close-details').click();
+extra.visibleDuringClose = !$('details').hidden;
+select(null);
+$('details').dispatchEvent(new TransitionEvent('transitionend', {propertyName: 'transform'}));
+extra.closedAfterTransition = $('details').hidden;
 select(byId.get('web.router'));
 """)
-        self.assertEqual(card['extra'], dict(focus='tab-relations', search='search', closed=True))
+        self.assertEqual(card['extra'], dict(focus='tab-relations', search='search',
+                                              visibleDuringClose=True, closedAfterTransition=True))
 
     def test_search_shortcut_reopens_collapsed_controls(self):
         card = self.card_snapshot('web.router', """
@@ -429,6 +434,7 @@ extra.visible = !$('sidebar').hidden && getComputedStyle($('sidebar')).display !
 
     def test_docked_panels_fit_and_narrow_layout(self):
         action = """
+document.getAnimations().forEach(animation => animation.finish());
 fit();
 const side = $('sidebar').getBoundingClientRect(), detail = $('details').getBoundingClientRect();
 extra.viewport = {width: innerWidth, height: innerHeight};

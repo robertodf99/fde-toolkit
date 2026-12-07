@@ -51,6 +51,11 @@ details[open] > summary::before { transform: rotate(90deg); }
 select { padding: 4px; max-width: 125px; }
 footer { padding: 9px 8px; border-top: 1px solid #26262b; font-size: 10px; color: #8b8b94; white-space: nowrap; }
 #show-sidebar { position: fixed; top: 12px; left: 12px; }
+#sidebar, #details { transition: transform 200ms ease-out, opacity 200ms ease-out; }
+#sidebar.dock-closed { transform: translateX(-100%); opacity: 0; transition-timing-function: ease-in; }
+#details.dock-closed { transform: translateX(100%); opacity: 0; transition-timing-function: ease-in; }
+#show-sidebar { transition: opacity 200ms ease-out; }
+#show-sidebar.dock-closed { opacity: 0; transition-timing-function: ease-in; pointer-events: none; }
 #tools { position: fixed; right: 16px; bottom: 16px; display: flex; align-items: center; gap: 12px; }
 body.inspecting #tools { right: 346px; }
 #fit { border-radius: 0; background: #161619; border-color: #26262b; }
@@ -96,6 +101,9 @@ body.inspecting #tools { right: 346px; }
   body.inspecting #tools { right: 12px; bottom: 12px; }
   body.inspecting [role=tabpanel] { padding-bottom: 56px; }
 }
+@media (prefers-reduced-motion: reduce) {
+  #sidebar, #details, #show-sidebar { transition: none !important; }
+}
 </style>
 </head>
 <body>
@@ -130,6 +138,39 @@ body.inspecting #tools { right: 346px; }
 'use strict';
 const data = JSON.parse(document.getElementById('twin-data').textContent);
 const $ = id => document.getElementById(id);
+const dockTransitions = new WeakMap();
+function setVisible(element, visible, transitionProperty = 'transform') {
+  const closed = element.classList.contains('dock-closed');
+  if (visible ? (!element.hidden && !closed) : (element.hidden || closed)) return;
+  const pending = dockTransitions.get(element);
+  if (pending) {
+    element.removeEventListener('transitionend', pending.finish);
+    clearTimeout(pending.timeout);
+    dockTransitions.delete(element);
+  }
+  if (visible) {
+    element.hidden = false;
+    element.classList.add('dock-closed');
+    void element.offsetWidth;
+    element.classList.remove('dock-closed');
+    return;
+  }
+  element.classList.add('dock-closed');
+  const seconds = getComputedStyle(element).transitionDuration.split(',').map(value =>
+    parseFloat(value) * (value.trim().endsWith('ms') ? 1 : 1000));
+  const milliseconds = Math.max(0, ...seconds);
+  const finish = event => {
+    if (event && (event.target !== element || event.propertyName !== transitionProperty)) return;
+    element.removeEventListener('transitionend', finish);
+    clearTimeout(timeout);
+    dockTransitions.delete(element);
+    element.hidden = true;
+  };
+  const timeout = setTimeout(finish, milliseconds + 50);
+  dockTransitions.set(element, {finish, timeout});
+  if (milliseconds === 0) finish();
+  else element.addEventListener('transitionend', finish);
+}
 $('profile').textContent = data.profile;
 $('edge-total').textContent = data.edges.length.toLocaleString('en');
 $('node-total').textContent = data.nodes.length.toLocaleString('en');
@@ -559,7 +600,7 @@ function renderDetails(node) {
 }
 function select(node) {
   selected = node; activeTab = 'overview';
-  $('details').hidden = !node;
+  setVisible($('details'), !!node);
   document.body.classList.toggle('inspecting', !!node);
   if (node) renderDetails(node);
   else { $('detail-content').replaceChildren(); $('detail-identity').replaceChildren(); }
@@ -632,13 +673,13 @@ document.addEventListener('keydown', event => {
   if (event.key === '/' && !event.ctrlKey && !event.metaKey && !event.altKey && !textEntry) {
     event.preventDefault();
     if (matchMedia('(max-width: 700px)').matches) select(null);
-    $('sidebar').hidden = false; $('show-sidebar').hidden = true;
+    setVisible($('sidebar'), true); setVisible($('show-sidebar'), false, 'opacity');
     $('search').focus();
   }
   if (event.key === 'Escape') { select(null); hovered = null; schedule(); }
 });
-$('collapse').addEventListener('click', () => { $('sidebar').hidden = true; $('show-sidebar').hidden = false; });
-$('show-sidebar').addEventListener('click', () => { $('sidebar').hidden = false; $('show-sidebar').hidden = true; });
+$('collapse').addEventListener('click', () => { setVisible($('sidebar'), false); setVisible($('show-sidebar'), true, 'opacity'); });
+$('show-sidebar').addEventListener('click', () => { setVisible($('sidebar'), true); setVisible($('show-sidebar'), false, 'opacity'); });
 function resize() {
   const oldWidth = width, oldHeight = height;
   width = innerWidth; height = innerHeight;
