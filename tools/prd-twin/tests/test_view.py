@@ -230,7 +230,8 @@ snapshot = {
   text: panel.textContent,
   breadcrumb: panel.querySelector('.breadcrumb')?.textContent,
   name: panel.querySelector('h2')?.textContent,
-  id: panel.querySelector('.node-id')?.textContent,
+  id: panel.dataset.nodeId,
+  idLine: panel.querySelector('.node-id') !== null,
   fields: Object.fromEntries([...panel.querySelectorAll('tr')].map(row =>
     [row.querySelector('th').textContent, row.querySelector('td').textContent])),
   rows: [...panel.querySelectorAll('.area-row')].map(row => ({
@@ -277,6 +278,7 @@ document.body.append(report);
         self.assertEqual(card['breadcrumb'], 'Queue / data')
         self.assertEqual(card['name'], 'extraction_jobs')
         self.assertEqual(card['id'], 'data.jobs')
+        self.assertFalse(card['idLine'])
         self.assertEqual(card['fields']['Kind'], 'Queue')
         self.assertEqual(card['fields']['Domain'], 'data')
         self.assertEqual(card['description'], 'Database table used as a durable job queue.')
@@ -530,7 +532,7 @@ function luminance(rgb) {
   }).reduce((total, c, i) => total + c * [.2126, .7152, .0722][i], 0);
 }
 const background = luminance(getComputedStyle($('details')).backgroundColor);
-extra.contrast = [...document.querySelectorAll('summary, .filter-count, .breadcrumb, .node-id, #details th, .tab-count')]
+extra.contrast = [...document.querySelectorAll('summary, .filter-count, .breadcrumb, #details th, .tab-count')]
   .map(el => (luminance(getComputedStyle(el).color) + .05) / (background + .05));
 """)
         self.assertTrue(card['extra']['contrast'])

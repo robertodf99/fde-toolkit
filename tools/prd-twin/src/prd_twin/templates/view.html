@@ -62,7 +62,6 @@ body.inspecting #tools { right: 346px; }
 .node-title { display: flex; align-items: baseline; gap: 8px; margin-top: 6px; }
 .node-title .dot { width: 9px; height: 9px; flex-basis: 9px; }
 #details h2 { font-size: 15px; font-weight: 600; color: #f2f2f5; margin: 0; overflow-wrap: anywhere; min-width: 0; }
-.node-id { color: #8b8b94; font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; margin-top: 2px; overflow-wrap: anywhere; }
 #detail-content { display: flex; flex-direction: column; min-height: 0; flex: 1; }
 .tabs { display: flex; gap: 14px; padding: 0 16px; border-bottom: 1px solid #26262b; }
 .tabs button { padding: 9px 0; background: transparent; border: 0; border-bottom: 1px solid transparent; border-radius: 0; font-size: 11.5px; color: #9a9aa3; white-space: nowrap; }
@@ -529,7 +528,8 @@ function renderDetails(node) {
   const panel = $('detail-content'); panel.replaceChildren();
   const identity = $('detail-identity'); identity.replaceChildren();
   const title = element('div', '', 'node-title'); title.append(typeSwatch(node), element('h2', node.name));
-  identity.append(element('div', node.core + (node.domain !== null ? ' / ' + node.domain : ''), 'breadcrumb'), title, element('div', node.id, 'node-id'));
+  identity.append(element('div', node.core + (node.domain !== null ? ' / ' + node.domain : ''), 'breadcrumb'), title);
+  $('details').dataset.nodeId = node.id;
   const relations = nodeRelations(node);
   const tabs = element('div', '', 'tabs'); tabs.setAttribute('role', 'tablist'); tabs.setAttribute('aria-label', 'Node details');
   panel.append(tabs);
