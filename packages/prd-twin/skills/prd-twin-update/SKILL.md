@@ -188,11 +188,19 @@ role is gone, not just the stricter new rule.
 Report existing table-level DataStores as granularity findings instead of automatically
 consolidating unrelated nodes or creating more of them.
 
+A requirement flow is affected when any old or new diff path overlaps a step's
+`paths` or either step node's `paths`, using the same path-segment rules above,
+or when a relation used by a step changes or is removed (match `from`, `to` and
+resolved core). Include these requirement IDs in the affected set even when
+architecture and realization are unchanged. Follow renames and removed evidence
+against the base as well as HEAD. Missing step paths do not exempt its node paths
+or relation changes from this check.
+
 Internal logic, tests, refactors or dependency bumps without an architectural
 trigger normally need no graph edit. Check the affected IDs' `realized_by` before
 declaring no-op: a requirement may now be implemented by an existing node.
-If neither architecture nor realization changed and neither description backfill
-nor non-logic realization repair is needed, leave all YAML byte-identical,
+If architecture, realization and flows are unchanged and no description backfill
+or non-logic realization repair is needed, leave all YAML byte-identical,
 run the strict gate, and report a no-op with the inspected diff/IDs.
 
 ## 3. Edit only owning files
@@ -262,6 +270,15 @@ Add/remove `realized_by` links based on evidence; leave missing implementation a
 a reported gap for document requirements. Do not introduce fake links to pass strict checks. Keep derived
 `realized_by`/`part_of` out of component relations. Do not clean up unrelated YAML.
 
+For affected flows, inspect the call sites and rewrite only the changed trace,
+using the bootstrap [flow rules](../prd-twin-index/SKILL.md#5b-flows-optional).
+Keep one evidenced happy path of at most 10 steps and cite call-site `paths` on
+every step. Use only declared relations in their existing direction; a removed
+relation must be reflected in the affected flow, not retained as a stale hop.
+Remove/report a flow when no useful evidenced chain remains; never invent a
+replacement. Preserve every unaffected flow byte-identically. Existing flows
+require PRD Twin 0.8.0 or newer; report an older CLI instead of dropping the field.
+
 ## 4. Verify and report
 
 Run `prd-twin check --root <repository-root> --strict`; fix only caused or scoped
@@ -277,8 +294,8 @@ Suggest the [CI gate](references/ci.md) when one is absent; do not install CI or
 publish a PR without a separate request.
 
 Deliver: base SHA, mode and affected IDs; architecture triggers/no-op evidence;
-changed YAML files/nodes/links; gaps/assumptions and baseline diagnostics; exact
-checks/results; proposed ownership moves and pending approvals; unrelated-file
+changed YAML files/nodes/links; affected/removed flow IDs, flow counts and skipped
+traces with reasons; gaps/assumptions and baseline diagnostics; exact checks/results; proposed ownership moves and pending approvals; unrelated-file
 preservation result; counts per core kind and
 Component counts per affected deployable/shared package or directory; document
 additions with their authorization; area counts and unassigned documents/capabilities;

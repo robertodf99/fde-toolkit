@@ -7,7 +7,7 @@ import sys
 import tempfile
 import unittest
 
-from helpers import copy_fixture, mutate
+from helpers import copy_fixture, mutate, sample_flow
 from prd_twin.check import check
 from prd_twin.index import build
 from prd_twin.model import load_model
@@ -234,19 +234,10 @@ snapshot = {
   idLine: panel.querySelector('.node-id') !== null,
   fields: Object.fromEntries([...panel.querySelectorAll('tr')].map(row =>
     [row.querySelector('th').textContent, row.querySelector('td').textContent])),
-  rows: [...panel.querySelectorAll('.area-row')].map(row => ({
-    name: row.querySelector('.area-name').textContent,
-    count: row.querySelector('.area-count').textContent,
-    width: row.querySelector('.area-bar').style.width,
-  })),
   description: panel.querySelector('p.description')?.textContent ?? null,
   tabs: tabs.map(tab => ({text: tab.textContent, selected: tab.getAttribute('aria-selected'),
     disabled: tab.disabled, linked: !!panel.querySelector('#' + tab.getAttribute('aria-controls'))})),
   active: active?.id,
-  relations: [...(active?.querySelectorAll('.relation') || [])].map(row => ({
-    id: row.dataset.nodeId, text: row.textContent, label: row.getAttribute('aria-label'),
-    title: row.title, disambiguator: row.querySelector('.relation-id')?.textContent ?? null,
-  })),
   injected: !!panel.querySelector('img,script'),
   extra,
 };
@@ -272,7 +263,7 @@ document.body.append(report);
         self.assertNotIn('error', snapshot, snapshot)
         return snapshot
 
-    def test_inspector_identity_and_only_member_areas(self):
+    def test_inspector_identity_without_area_membership(self):
         self.add_areas()
         card = self.card_snapshot('data.jobs')
         self.assertFalse(card['breadcrumb'])
@@ -282,9 +273,9 @@ document.body.append(report);
         self.assertEqual(card['fields']['Kind'], 'Queue')
         self.assertEqual(card['fields']['Domain'], 'data')
         self.assertEqual(card['description'], 'Database table used as a durable job queue.')
-        self.assertEqual(card['rows'], [])
+        self.assertNotIn('Areas', card['fields'])
         card = self.card_snapshot('web.handler')
-        self.assertEqual(card['rows'], [dict(name='Item intake', count='2', width='100%')])
+        self.assertNotIn('Areas', card['fields'])
 
     def test_technology_is_shown_next_to_kind_and_searchable(self):
         mutate(self.root, 'components/data.yaml',
@@ -315,20 +306,36 @@ select(byId.get('data.store'));
         self.assertEqual(card['fields']['Technology'], text)
         self.assertFalse(card['injected'])
 
-    def test_shared_and_unassigned_area_rows(self):
+    def test_inspector_omits_areas_for_all_nodes_while_canvas_clouds_remain(self):
         self.add_areas()
         def change(data):
             data['requirements'][1]['area'] = 'billing'
             data['requirements'][2]['realized_by'].append('web.handler')
         mutate(self.root, 'requirements.yaml', change)
-        card = self.card_snapshot('web.handler')
-        self.assertEqual(card['rows'], [
-            dict(name='Item intake', count='2', width='100%'),
-            dict(name='Billing', count='1', width='50%')])
-        card = self.card_snapshot('web.api')
-        self.assertEqual(card['rows'], [])
-        self.assertIn('not linked to any area', card['fields']['Areas'])
-        self.assertIn('floats between clouds', card['fields']['Areas'])
+        card = self.card_snapshot('web.handler', """
+extra.cards = data.nodes.map(node => {
+  select(node);
+  return {id: node.id, fields: [...$('details').querySelectorAll('th')].map(e => e.textContent),
+    areaRows: $('details').querySelectorAll('.area-row, .area-track, .area-bar, .area-label, .area-name, .area-count').length};
+});
+select(byId.get('web.handler'));
+extra.clouds = visibleAreas().size;
+extra.legend = $('area-legend').textContent;
+extra.cloudsEnabled = $('clouds').checked;
+""")
+        self.assertEqual(len(card['extra']['cards']), len(load_model(self.root).nodes) + 9)
+        for node in card['extra']['cards']:
+            with self.subTest(node=node['id']):
+                self.assertNotIn('Areas', node['fields'])
+                self.assertEqual(node['areaRows'], 0)
+        self.assertGreater(card['extra']['clouds'], 0)
+        self.assertIn('Item intake', card['extra']['legend'])
+        self.assertIn('Billing', card['extra']['legend'])
+        self.assertTrue(card['extra']['cloudsEnabled'])
+        html = render(load_model(self.root))
+        for dead in ('.area-row', '.area-track', '.area-bar', '.area-label', '.area-name', '.area-count',
+                     'floats between clouds'):
+            self.assertNotIn(dead, html)
 
     def test_all_node_kinds_and_no_declared_areas(self):
         card = self.card_snapshot('web.api')
@@ -341,99 +348,25 @@ select(byId.get('data.store'));
                 self.assertFalse(card['breadcrumb'])
                 self.assertEqual(card['fields']['Kind'], core)
                 self.assertNotIn('Domain', card['fields'])
-                self.assertEqual(card['rows'], [dict(name='Item intake', count='1', width='100%')])
+                self.assertNotIn('Areas', card['fields'])
                 self.assertTrue(card['description'])
 
-    def test_tabs_relations_direction_and_click_select(self):
-        card = self.card_snapshot('web.router', """
-$('tab-relations').click();
-extra.groups = [...document.querySelectorAll('#panel-relations .relation-heading')].map(e => e.textContent);
-""")
-        self.assertEqual([tab['text'] for tab in card['tabs']], ['Overview', 'Relations 3'])
-        self.assertTrue(all(tab['linked'] for tab in card['tabs']))
-        self.assertEqual(card['active'], 'panel-relations')
-        self.assertEqual(card['tabs'][1]['selected'], 'true')
-        self.assertEqual(card['extra']['groups'], ['Calls 1', 'Realized by 1', 'Runs in 1'])
-        self.assertEqual({row['id'] for row in card['relations']}, {'web.handler', 'web.api', 'FR-1'})
-        self.assertTrue(any(row['text'].startswith('←') and row['id'] == 'FR-1' for row in card['relations']))
-        card = self.card_snapshot('web.router', """
-$('tab-relations').click();
-document.querySelector('#panel-relations [data-node-id="web.handler"]').click();
-""")
-        self.assertEqual(card['id'], 'web.handler')
-        self.assertEqual(card['name'], 'DocumentService')
-        self.assertEqual(card['active'], 'panel-overview')
-
-    def test_two_tabs_for_every_node_kind(self):
-        for node, count in [('web.router', 3), ('PRD-1', 3), ('M-1', 3), ('FR-1', 3)]:
-            with self.subTest(node=node):
-                card = self.card_snapshot(node, """
-$('tab-relations').click();
-extra.panels = $('detail-content').querySelectorAll('[role=tabpanel]').length;
-""")
-                self.assertEqual([tab['text'] for tab in card['tabs']], ['Overview', 'Relations ' + str(count)])
-                self.assertTrue(all(tab['linked'] for tab in card['tabs']))
-                self.assertEqual(card['extra']['panels'], 2)
-                self.assertEqual(len(card['relations']), count)
-
-    def test_relations_navigate_between_requirements_and_architecture(self):
-        for source, target in [('web.handler', 'FR-1'), ('FR-1', 'web.router')]:
-            with self.subTest(source=source):
-                card = self.card_snapshot(source, """
-$('tab-relations').click();
-$('panel-relations').querySelector('[data-node-id="__TARGET__"]').click();
-""".replace('__TARGET__', target))
-                self.assertEqual(card['id'], target)
-                self.assertEqual(card['active'], 'panel-overview')
-
-    def test_filters_update_navigation_counts_and_disabled_tabs(self):
-        card = self.card_snapshot('web.router', """
-$('tab-relations').click();
-const row = [...document.querySelectorAll('#edge-types .toggle')].find(e => e.querySelector('.name').textContent === 'realized_by');
-extra.before = row.querySelector('.filter-count').textContent;
-row.click();
-extra.after = row.querySelector('.filter-count').textContent;
-extra.checked = row.querySelector('input').checked;
-""")
-        self.assertEqual(card['extra'], dict(before='8', after='hidden', checked=False))
-        self.assertEqual(card['tabs'][1]['text'], 'Relations 2')
-        self.assertFalse(card['tabs'][1]['disabled'])
-        self.assertEqual(card['active'], 'panel-relations')
-        card = self.card_snapshot('web.router', """
-const row = [...document.querySelectorAll('#node-types .toggle')].find(e => e.querySelector('.name').textContent === 'Requirement');
-row.click();
-$('tab-relations').click();
-""")
-        self.assertEqual({row['id'] for row in card['relations']}, {'web.api', 'web.handler'})
-        card = self.card_snapshot('web.router', """
-$('search').value = 'web.'; $('search').dispatchEvent(new Event('input'));
-$('tab-relations').click();
-""")
-        self.assertEqual(len(card['relations']), 2)
-
     def test_two_tab_keyboard_navigation_wraps_and_supports_home_end(self):
-        card = self.card_snapshot('web.router', """
+        self.add_flow()
+        card = self.card_snapshot('FR-1', """
 $('tab-overview').focus(); extra.focuses = [];
 for (const key of ['ArrowRight', 'ArrowRight', 'ArrowLeft', 'Home', 'End', 'ArrowLeft']) {
   document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {key, bubbles: true}));
   extra.focuses.push(document.activeElement.id);
 }
 """)
-        self.assertEqual(card['extra']['focuses'], ['tab-relations', 'tab-overview', 'tab-relations',
-                                                    'tab-overview', 'tab-relations', 'tab-overview'])
-        self.assertEqual(card['active'], 'panel-overview')
-
-    def test_hiding_all_edges_disables_relations_and_returns_to_overview(self):
-        card = self.card_snapshot('web.router', """
-$('tab-relations').click();
-for (const checkbox of $('edge-types').querySelectorAll('input')) checkbox.click();
-""")
-        self.assertEqual([tab['text'] for tab in card['tabs']], ['Overview', 'Relations 0'])
-        self.assertTrue(card['tabs'][1]['disabled'])
+        self.assertEqual(card['extra']['focuses'], ['tab-flow', 'tab-overview', 'tab-flow',
+                                                    'tab-overview', 'tab-flow', 'tab-overview'])
         self.assertEqual(card['active'], 'panel-overview')
 
     def test_tab_keyboard_search_shortcut_and_close(self):
-        card = self.card_snapshot('web.router', """
+        self.add_flow()
+        card = self.card_snapshot('FR-1', """
 $('tab-overview').focus();
 $('tab-overview').dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowRight', bubbles: true}));
 extra.focus = document.activeElement.id;
@@ -444,9 +377,9 @@ extra.visibleDuringClose = !$('details').hidden;
 select(null);
 $('details').dispatchEvent(new TransitionEvent('transitionend', {propertyName: 'transform'}));
 extra.closedAfterTransition = $('details').hidden;
-select(byId.get('web.router'));
+select(byId.get('FR-1'));
 """)
-        self.assertEqual(card['extra'], dict(focus='tab-relations', search='search',
+        self.assertEqual(card['extra'], dict(focus='tab-flow', search='search',
                                               visibleDuringClose=True, closedAfterTransition=True))
 
     def test_search_shortcut_reopens_collapsed_controls(self):
@@ -480,49 +413,6 @@ extra.detailWidth = $('details').getBoundingClientRect().width;
         self.assertEqual(card['extra']['width'], 600)
         self.assertTrue(card['extra']['sideHidden'])
         self.assertLess(card['extra']['detailWidth'], 600)
-
-    def test_repeated_relation_and_realization_names_show_ids(self):
-        def rename(data):
-            for node in data['nodes']:
-                node['name'] = 'Shared name'
-        mutate(self.root, 'components/web.yaml', rename)
-        for node, tab, expected in [('web.router', 'relations', {'web.api', 'web.handler'}),
-                                    ('FR-1', 'relations', {'web.router', 'web.handler'})]:
-            with self.subTest(tab=tab):
-                card = self.card_snapshot(node, "$('tab-" + tab + "').click();")
-                duplicates = [row for row in card['relations'] if row['disambiguator']]
-                self.assertEqual({row['id'] for row in duplicates}, expected)
-                for row in duplicates:
-                    self.assertEqual(row['disambiguator'], row['id'])
-                    self.assertEqual(row['title'], row['id'])
-                    self.assertIn(row['id'], row['label'])
-
-    def test_repeated_neighbor_name_disambiguates_both_directions(self):
-        mutate(self.root, 'components/web.yaml', lambda data: data['relations'].append(
-            {'from': 'web.handler', 'to': 'web.router', 'kind': 'calls'}))
-        card = self.card_snapshot('web.router', "$('tab-relations').click();")
-        repeated = [row for row in card['relations'] if row['id'] == 'web.handler']
-        self.assertEqual(len(repeated), 2)
-        self.assertTrue(all(row['disambiguator'] == 'web.handler' for row in repeated))
-
-    def test_area_names_stay_above_full_width_bars_with_aligned_counts(self):
-        self.add_areas()
-        name = 'UC01 · Onboarding and supplier approval across all operating companies'
-        mutate(self.root, 'requirements.yaml', lambda d: d['areas'][0].update(name=name))
-        card = self.card_snapshot('web.handler', """
-const row = document.querySelector('.area-row'), name = row.querySelector('.area-name');
-const label = row.querySelector('.area-label').getBoundingClientRect();
-const track = row.querySelector('.area-track').getBoundingClientRect();
-const count = row.querySelector('.area-count').getBoundingClientRect();
-extra.title = name.title;
-extra.ellipsized = name.scrollWidth > name.clientWidth && getComputedStyle(name).textOverflow === 'ellipsis';
-extra.barBelow = track.top >= label.bottom;
-extra.fullWidth = Math.abs(track.width - label.width) < 1;
-extra.countAligned = Math.abs(count.right - label.right) < 1;
-""")
-        self.assertEqual(card['extra'], dict(title=name, ellipsized=True, barBelow=True,
-                                             fullWidth=True, countAligned=True))
-        self.assertEqual(card['rows'], [dict(name=name, count='2', width='100%')])
 
     def test_search_shortcut_from_checkbox_and_select_preserves_text_entry(self):
         card = self.card_snapshot('web.router', """
@@ -570,24 +460,13 @@ function luminance(rgb) {
   }).reduce((total, c, i) => total + c * [.2126, .7152, .0722][i], 0);
 }
 const background = luminance(getComputedStyle($('details')).backgroundColor);
-extra.contrast = [...document.querySelectorAll('summary, .filter-count, #details th, .tab-count')]
+extra.contrast = [...document.querySelectorAll('summary, .filter-count, #details th')]
   .map(el => (luminance(getComputedStyle(el).color) + .05) / (background + .05));
 """)
         self.assertTrue(card['extra']['contrast'])
         self.assertGreaterEqual(min(card['extra']['contrast']), 4.5)
 
-    def test_self_relation_is_marked_and_preserves_current_tab(self):
-        card = self.card_snapshot('data.jobs', """
-$('tab-relations').click();
-const self = $('panel-relations').querySelector('[data-node-id="data.jobs"]');
-extra.self = self.querySelector('.self-label')?.textContent;
-self.click();
-""")
-        self.assertEqual(card['extra'], dict(self=' (self)'))
-        self.assertEqual(card['id'], 'data.jobs')
-        self.assertEqual(card['active'], 'panel-relations')
-
-    def test_hostile_card_and_relation_text_is_literal(self):
+    def test_hostile_card_text_is_literal(self):
         self.add_areas()
         text = '</script><img src=x onerror=alert(1)>'
         mutate(self.root, 'requirements.yaml', lambda d: d['areas'][0].update(name=text))
@@ -595,10 +474,7 @@ self.click();
         card = self.card_snapshot('web.router')
         self.assertEqual(card['name'], text)
         self.assertEqual(card['description'], text)
-        self.assertEqual(card['rows'][0]['name'], text)
-        self.assertFalse(card['injected'])
-        card = self.card_snapshot('FR-1', "$('tab-relations').click();")
-        self.assertTrue(any(text in row['text'] for row in card['relations']))
+        self.assertNotIn('Areas', card['fields'])
         self.assertFalse(card['injected'])
         mutate(self.root, 'components/web.yaml', lambda d: d['nodes'][1].update(description=''))
         self.assertIsNone(self.card_snapshot('web.router')['description'])
@@ -620,3 +496,326 @@ self.click();
         self.assertEqual(result.stdout.strip(), str(path))
         self.assertTrue(path.is_file())
         self.assertEqual((path.parent / '.gitignore').read_text().strip(), '*')
+
+    def add_flow(self):
+        mutate(self.root, 'requirements.yaml', lambda d: d['requirements'][0].update(flow=sample_flow()))
+
+    def test_flow_payload_preserves_order_core_labels_and_omits_paths(self):
+        self.add_flow()
+        payload = graph_payload(load_model(self.root))
+        nodes = {n['id']: n for n in payload['nodes']}
+        self.assertEqual(nodes['FR-1']['flow'], [
+            {k: v for k, v in dict(step, core=step['kind']).items() if k != 'paths'}
+            for step in sample_flow()])
+        self.assertFalse(any('flow' in n for n in payload['nodes'] if n['id'] != 'FR-1'))
+
+    def test_only_requirements_with_flows_get_a_second_tab(self):
+        self.add_flow()
+        card = self.card_snapshot('FR-1', """
+extra.cards = data.nodes.map(node => {
+  select(node);
+  return {id: node.id, tabs: [...$('details').querySelectorAll('[role=tab]')].map(tab => tab.textContent),
+    active: activeTab, panels: $('details').querySelectorAll('[role=tabpanel]').length};
+});
+select(byId.get('FR-1'));
+""")
+        self.assertEqual(len(card['extra']['cards']), len(graph_payload(load_model(self.root))['nodes']))
+        for node in card['extra']['cards']:
+            with self.subTest(node=node['id']):
+                labels = ['Overview', 'Flow'] if node['id'] == 'FR-1' else ['Overview']
+                self.assertEqual(node['tabs'], labels)
+                self.assertEqual(node['panels'], len(labels))
+                self.assertEqual(node['active'], 'overview')
+        html = render(load_model(self.root))
+        for dead in ('tab-relations', 'appendRelations', 'nodeRelations', '.relation-group', '.relation-id',
+                     'flowsThrough', 'appendFlows', '.flow-link', '.flow-positions', 'tab-flows'):
+            self.assertFalse(dead in html, dead + ' should be removed')
+
+    def test_flow_player_navigation_draws_highlights_and_pans_without_zooming(self):
+        self.add_flow()
+        card = self.card_snapshot('FR-1', r"""
+$('tab-flow').click();
+document.querySelector('.flow-step[data-position="0"]').click();
+function state() {
+  const strokes = [], labels = [];
+  const stroke = ctx.stroke.bind(ctx), fillText = ctx.fillText.bind(ctx);
+  ctx.stroke = () => { strokes.push({colour: ctx.strokeStyle, width: ctx.lineWidth, alpha: ctx.globalAlpha}); stroke(); };
+  ctx.fillText = (...args) => { labels.push(String(args[0])); fillText(...args); };
+  draw(); ctx.stroke = stroke; ctx.fillText = fillText;
+  const a = byId.get(selected.flow[flowPosition].from), b = byId.get(selected.flow[flowPosition].to);
+  const left = $('sidebar').offsetWidth, right = innerWidth - $('details').offsetWidth;
+  return {position: flowPosition, current: document.querySelector('.flow-step[aria-current=step]')?.dataset.position,
+    back: $('flow-back').disabled, next: $('flow-next').disabled,
+    bright: nodes.filter(emphasis).map(n => n.id).sort(),
+    activeEdges: strokes.filter(s => s.colour === '#ffffff' && s.alpha === 1).length,
+    numbered: labels.includes(String(flowPosition + 1)), scale,
+    centered: Math.abs((a.x + b.x) / 2 * scale + tx - (left + right) / 2) < 1};
+}
+extra.first = state();
+$('flow-next').click(); extra.next = state();
+$('flow-back').click(); extra.back = state();
+document.querySelector('.flow-step[data-position="3"]').click(); extra.last = state();
+""")
+        first, next_step, back, last = [card['extra'][key] for key in ('first', 'next', 'back', 'last')]
+        for state, position, bright in [(first, 0, ['web.handler', 'web.router']),
+                                       (next_step, 1, ['data.blobs', 'web.handler']),
+                                       (back, 0, ['web.handler', 'web.router']),
+                                       (last, 3, ['data.jobs', 'worker.worker'])]:
+            self.assertEqual(state['position'], position)
+            self.assertEqual(state['current'], str(position))
+            self.assertEqual(state['bright'], bright)
+            self.assertEqual(state['activeEdges'], 1)
+            self.assertTrue(state['numbered'])
+            self.assertTrue(state['centered'])
+            self.assertEqual(state['scale'], first['scale'])
+        self.assertTrue(first['back'])
+        self.assertFalse(first['next'])
+        self.assertFalse(last['back'])
+        self.assertTrue(last['next'])
+
+    def test_flow_exit_on_overview_escape_close_and_other_selection(self):
+        self.add_flow()
+        card = self.card_snapshot('FR-1', """
+extra.exits = [];
+for (const exit of [() => $('tab-overview').click(),
+                    () => document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape'})),
+                    () => $('close-details').click(), () => select(byId.get('web.handler'))]) {
+  select(byId.get('FR-1')); $('tab-flow').click();
+  document.querySelector('.flow-step[data-position="0"]').click(); exit();
+  extra.exits.push(activeFlowStep() === null);
+}
+extra.neighbours = nodes.filter(emphasis).map(n => n.id).sort();
+""")
+        self.assertEqual(card['extra']['exits'], [True] * 4)
+        self.assertEqual(card['extra']['neighbours'], ['FR-1', 'FR-2', 'data.blobs', 'data.jobs',
+                                                      'data.store', 'web.api', 'web.handler', 'web.router'])
+
+    def test_hidden_flow_steps_are_muted_do_not_pan_and_restore_after_filters(self):
+        self.add_flow()
+        card = self.card_snapshot('FR-1', """
+$('tab-flow').click();
+hidden.nodes.add('Queue'); rebuild();
+extra.hidden = document.querySelector('.flow-step[data-position="3"]').classList.contains('flow-hidden');
+const before = [tx, ty, scale];
+document.querySelector('.flow-step[data-position="3"]').click();
+extra.unchanged = JSON.stringify(before) === JSON.stringify([tx, ty, scale]);
+extra.position = flowPosition;
+hidden.nodes.delete('Queue'); rebuild();
+extra.restored = !document.querySelector('.flow-step[data-position="3"]').classList.contains('flow-hidden');
+extra.kept = flowPosition;
+hidden.edges.add('consumes'); rebuild();
+extra.edgeHidden = document.querySelector('.flow-step[data-position="3"]').classList.contains('flow-hidden');
+""")
+        self.assertEqual(card['extra'], dict(hidden=True, unchanged=True, position=3,
+                                             restored=True, kept=3, edgeHidden=True))
+        self.assertEqual(card['active'], 'panel-flow')
+
+    def test_flow_labels_and_requirement_names_are_literal_text(self):
+        self.add_flow()
+        text = '</script><img src=x onerror=alert(1)>'
+        mutate(self.root, 'requirements.yaml', lambda d: d['requirements'][0].update(title=text))
+        mutate(self.root, 'requirements.yaml', lambda d: d['requirements'][0]['flow'][0].update(label=text))
+        card = self.card_snapshot('FR-1', "$('tab-flow').click();")
+        self.assertIn(text, card['text'])
+        self.assertFalse(card['injected'])
+
+    def test_filter_counts_still_update_without_relations_tab(self):
+        card = self.card_snapshot('web.router', """
+const row = [...document.querySelectorAll('#edge-types .toggle')].find(e => e.querySelector('.name').textContent === 'realized_by');
+extra.before = row.querySelector('.filter-count').textContent;
+row.click();
+extra.after = row.querySelector('.filter-count').textContent;
+extra.checked = row.querySelector('input').checked;
+""")
+        self.assertEqual(card['extra'], dict(before='8', after='hidden', checked=False))
+
+    def test_flow_pan_uses_available_space_when_controls_are_collapsed_or_narrow(self):
+        self.add_flow()
+        for width, action in [(1280, "$('collapse').click();"), (600, '')]:
+            with self.subTest(width=width):
+                card = self.card_snapshot('FR-1', action + """
+$('tab-flow').click();
+document.querySelector('.flow-step[data-position="0"]').click();
+const step = selected.flow[flowPosition], a = byId.get(step.from), b = byId.get(step.to);
+extra.centered = Math.abs((a.x + b.x) / 2 * scale + tx - (innerWidth - $('details').offsetWidth) / 2) < 1;
+""", width=width)
+                self.assertTrue(card['extra']['centered'])
+
+    def test_whole_flow_is_default_and_draws_every_step_and_involved_node(self):
+        self.add_flow()
+        card = self.card_snapshot('FR-1', """
+$('tab-flow').click();
+const strokes = [], labels = [];
+const stroke = ctx.stroke.bind(ctx), fillText = ctx.fillText.bind(ctx);
+ctx.stroke = () => { strokes.push({colour: ctx.strokeStyle, alpha: ctx.globalAlpha}); stroke(); };
+ctx.fillText = (...args) => { labels.push(String(args[0])); fillText(...args); };
+draw(); ctx.stroke = stroke; ctx.fillText = fillText;
+extra.edges = strokes.filter(s => s.colour === '#ffffff' && s.alpha === 1).length;
+extra.numbers = labels.filter(label => /^[1-4]$/.test(label));
+extra.bright = nodes.filter(emphasis).map(n => n.id).sort();
+extra.selectedRows = document.querySelectorAll('.flow-step[aria-current=step]').length;
+extra.whole = $('flow-whole').getAttribute('aria-pressed');
+""")
+        self.assertEqual(card['extra'], dict(edges=4, numbers=['1', '2', '3', '4'],
+            bright=['data.blobs', 'data.jobs', 'web.handler', 'web.router', 'worker.worker'],
+            selectedRows=0, whole='true'))
+
+    def test_whole_flow_switches_to_steps_and_back_and_reopens_as_whole(self):
+        self.add_flow()
+        card = self.card_snapshot('FR-1', """
+$('tab-flow').click();
+function mode() {
+  return {current: document.querySelector('.flow-step[aria-current=step]')?.dataset.position ?? null,
+    whole: $('flow-whole').getAttribute('aria-pressed'), status: $('flow-status').textContent};
+}
+extra.start = mode();
+$('flow-next').click(); extra.first = mode();
+$('flow-back').click(); extra.back = mode();
+$('flow-next').click(); extra.second = mode();
+$('flow-whole').click(); extra.all = mode();
+document.querySelector('.flow-step[data-position="3"]').click(); extra.jump = mode();
+$('tab-overview').click(); $('tab-flow').click(); extra.reopened = mode();
+""")
+        whole = dict(current=None, whole='true', status='Whole flow · 4 steps')
+        first = dict(current='0', whole='false', status='Step 1 of 4')
+        self.assertEqual(card['extra'], dict(start=whole, first=first, back=first,
+            second=dict(current='1', whole='false', status='Step 2 of 4'), all=whole,
+            jump=dict(current='3', whole='false', status='Step 4 of 4'), reopened=whole))
+
+    def test_whole_flow_fits_nodes_inside_final_docks_and_restores_fit_from_step(self):
+        self.add_flow()
+        for width, action in [(1280, ''), (1280, "$('collapse').click();"), (600, '')]:
+            with self.subTest(width=width, action=action):
+                card = self.card_snapshot('FR-1', action + """
+// Spread the flow across both axes so centering alone cannot pass this check.
+const involved = ['web.router', 'web.handler', 'data.blobs', 'data.jobs', 'worker.worker'];
+involved.forEach((id, i) => { byId.get(id).x = i * 500; byId.get(id).y = i % 2 * 1200; });
+$('tab-flow').click();
+function fits() {
+  const side = $('sidebar');
+  const left = side.classList.contains('dock-closed') ? 0 : side.offsetWidth;
+  const right = innerWidth - $('details').offsetWidth;
+  return involved.every(id => {
+    const n = byId.get(id), r = radius(n) * scale, x = n.x * scale + tx, y = n.y * scale + ty;
+    return x - r >= left && x + r <= right && y - r >= 0 && y + r <= innerHeight;
+  });
+}
+extra.initialFit = fits();
+document.querySelector('.flow-step[data-position="0"]').click();
+scale = 4; tx = ty = 0;
+$('flow-whole').click(); extra.returnFit = fits();
+""", width=width)
+                self.assertEqual(card['extra'], dict(initialFit=True, returnFit=True))
+
+    def test_whole_flow_skips_hidden_step_edges_and_numbers(self):
+        self.add_flow()
+        card = self.card_snapshot('FR-1', """
+$('tab-flow').click();
+hidden.nodes.add('Queue'); rebuild();
+const labels = [], strokes = [];
+const stroke = ctx.stroke.bind(ctx), fillText = ctx.fillText.bind(ctx);
+ctx.stroke = () => { strokes.push({colour: ctx.strokeStyle, alpha: ctx.globalAlpha}); stroke(); };
+ctx.fillText = (...args) => { labels.push(String(args[0])); fillText(...args); };
+draw(); ctx.stroke = stroke; ctx.fillText = fillText;
+extra.numbers = labels.filter(label => /^[1-4]$/.test(label));
+extra.edges = strokes.filter(s => s.colour === '#ffffff' && s.alpha === 1).length;
+extra.muted = [...document.querySelectorAll('.flow-step.flow-hidden')].map(row => row.dataset.position);
+extra.selectedRows = document.querySelectorAll('.flow-step[aria-current=step]').length;
+""")
+        self.assertEqual(card['extra'], dict(numbers=['1', '2'], edges=2, muted=['2', '3'], selectedRows=0))
+
+    def test_whole_flow_keeps_each_step_number_when_steps_share_an_edge(self):
+        flow = sample_flow()
+        flow[1] = dict(flow[0], label='Checks the upload')
+        mutate(self.root, 'requirements.yaml', lambda d: d['requirements'][0].update(flow=flow))
+        card = self.card_snapshot('FR-1', """
+$('tab-flow').click();
+const labels = [], fillText = ctx.fillText.bind(ctx);
+ctx.fillText = (...args) => { labels.push(String(args[0])); fillText(...args); };
+draw(); ctx.fillText = fillText;
+extra.numbers = labels.filter(label => /^[1-4](, [1-4])*$/.test(label));
+""")
+        self.assertEqual(card['extra']['numbers'], ['1, 2', '3', '4'])
+
+    def test_whole_flow_emphasis_and_fit_only_use_drawn_steps(self):
+        self.add_flow()
+        card = self.card_snapshot('FR-1', """
+$('tab-flow').click();
+byId.get('data.blobs').x = -10000;
+byId.get('worker.worker').x = 10000;
+const fitNodes = ['web.router', 'web.handler', 'data.jobs'];
+fitNodes.forEach((id, i) => { byId.get(id).x = i * 100; byId.get(id).y = i % 2 * 100; });
+for (const kind of ['writes', 'consumes']) {
+  [...$('edge-types').querySelectorAll('.toggle')]
+    .find(row => row.querySelector('.name').textContent === kind).click();
+}
+$('flow-whole').click(); draw();
+extra.bright = nodes.filter(emphasis).map(n => n.id).sort();
+extra.view = [tx, ty, scale];
+fit(fitNodes.map(id => byId.get(id)));
+extra.expectedView = [tx, ty, scale];
+for (const checkbox of $('edge-types').querySelectorAll('input:checked')) checkbox.click();
+const before = [tx, ty, scale];
+$('flow-whole').click(); draw();
+extra.none = nodes.filter(emphasis).length;
+extra.noCameraMove = JSON.stringify(before) === JSON.stringify([tx, ty, scale]);
+""")
+        self.assertEqual(card['extra']['bright'], ['data.jobs', 'web.handler', 'web.router'])
+        self.assertEqual(card['extra']['view'], card['extra']['expectedView'])
+        self.assertEqual(card['extra']['none'], 0)
+        self.assertTrue(card['extra']['noCameraMove'])
+
+    def test_whole_flow_fit_respects_the_wheel_minimum_zoom(self):
+        self.add_flow()
+        card = self.card_snapshot('FR-1', """
+const involved = ['web.router', 'web.handler', 'data.blobs', 'data.jobs', 'worker.worker'];
+involved.forEach((id, i) => { byId.get(id).x = i * 5000; byId.get(id).y = i % 2 * 12000; });
+$('tab-flow').click();
+extra.scale = scale;
+canvas.dispatchEvent(new WheelEvent('wheel', {deltaY: 0, clientX: 640, clientY: 450, cancelable: true}));
+extra.afterWheel = scale;
+""")
+        self.assertEqual(card['extra']['scale'], .08)
+        self.assertEqual(card['extra']['afterWheel'], card['extra']['scale'])
+
+    def test_whole_flow_resolves_each_step_once_per_draw_even_with_many_edges(self):
+        self.add_flow()
+        card = self.card_snapshot('FR-1', """
+$('tab-flow').click();
+for (let i = 0; i < 250; i++) {
+  edges.push({source: byId.get('web.api'), target: byId.get('data.store'), kind: 'calls', core: 'calls'});
+}
+const original = flowEdge;
+let lookups = 0;
+flowEdge = step => { lookups++; return original(step); };
+draw(); extra.drawLookups = lookups;
+extra.bright = nodes.filter(emphasis).map(n => n.id).sort();
+extra.afterEmphasis = lookups;
+flowEdge = original;
+""")
+        self.assertEqual(card['extra']['drawLookups'], len(sample_flow()))
+        self.assertEqual(card['extra']['afterEmphasis'], card['extra']['drawLookups'])
+        self.assertEqual(card['extra']['bright'],
+                         ['data.blobs', 'data.jobs', 'web.handler', 'web.router', 'worker.worker'])
+
+    def test_step_emphasis_only_lights_endpoints_of_a_drawn_edge(self):
+        self.add_flow()
+        card = self.card_snapshot('FR-1', """
+$('tab-flow').click();
+document.querySelector('.flow-step[data-position="3"]').click();
+function bright() { draw(); return nodes.filter(emphasis).map(n => n.id).sort(); }
+const filter = [...$('edge-types').querySelectorAll('.toggle')]
+  .find(row => row.querySelector('.name').textContent === 'consumes');
+extra.visible = bright();
+filter.click(); extra.edgeHidden = bright();
+filter.click(); extra.edgeRestored = bright();
+const queueFilter = [...$('node-types').querySelectorAll('.toggle')]
+  .find(row => row.querySelector('.name').textContent === 'Queue');
+queueFilter.click(); extra.nodeHidden = bright();
+queueFilter.click(); extra.nodeRestored = bright();
+$('flow-whole').click(); extra.whole = bright();
+""")
+        endpoints = ['data.jobs', 'worker.worker']
+        self.assertEqual(card['extra'], dict(visible=endpoints, edgeHidden=[], edgeRestored=endpoints,
+            nodeHidden=[], nodeRestored=endpoints,
+            whole=['data.blobs', 'data.jobs', 'web.handler', 'web.router', 'worker.worker']))

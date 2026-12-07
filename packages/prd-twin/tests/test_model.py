@@ -4,6 +4,7 @@ import unittest
 import yaml
 
 from prd_twin.model import load_model, ManifestError
+from helpers import sample_flow
 
 
 class LoaderTests(unittest.TestCase):
@@ -63,3 +64,32 @@ class LoaderTests(unittest.TestCase):
         with self.assertRaises(ManifestError) as caught:
             load_model(self.root)
         self.assertIn('duplicate', str(caught.exception))
+
+    def test_flow_resolves_profile_alias_and_defaults_optional_paths(self):
+        step = dict(sample_flow()[0], kind='http_call')
+        step.pop('paths')
+        self.write('requirements.yaml', {'version': 1, 'requirements': [
+            {'id': 'cap.upload', 'title': 'Upload', 'description': '', 'realized_by': [],
+             'source': 'inferred', 'paths': ['app.py'], 'flow': [step]}]})
+        requirement = load_model(self.root).requirements[0]
+        self.assertEqual((requirement.flow[0].from_id, requirement.flow[0].to_id,
+                          requirement.flow[0].kind, requirement.flow[0].core,
+                          requirement.flow[0].paths),
+                         ('web.router', 'web.handler', 'http_call', 'calls', []))
+        self.assertEqual(requirement.flow[0].label, step['label'])
+
+    def test_flow_schema_rejects_empty_malformed_or_extra_fields(self):
+        step = sample_flow()[0]
+        invalid = [[], [dict(step, label='')], [dict(step, label='   ')],
+                   [dict(step, other=True)], [dict(step, paths=[''])],
+                   [dict(step, paths=['apps/api', 'apps/api'])],
+                   [dict(step, **{'from': 'bad id'})], [dict(step, kind=42)],
+                   [dict(step, paths='apps/api')]]
+        invalid.extend([[{k: v for k, v in step.items() if k != key}]
+                        for key in ('from', 'to', 'kind', 'label')])
+        for flow in invalid:
+            with self.subTest(flow=flow):
+                self.write('requirements.yaml', {'version': 1, 'requirements': [
+                    {'id': 'FR-1', 'title': 'Upload', 'description': '', 'realized_by': [], 'flow': flow}]})
+                with self.assertRaises(ManifestError):
+                    load_model(self.root)

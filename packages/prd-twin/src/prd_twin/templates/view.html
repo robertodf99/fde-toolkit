@@ -71,28 +71,20 @@ body.inspecting #tools { right: 346px; }
 .tabs { display: flex; gap: 14px; padding: 0 16px; border-bottom: 1px solid #26262b; }
 .tabs button { padding: 9px 0; background: transparent; border: 0; border-bottom: 1px solid transparent; border-radius: 0; font-size: 11.5px; color: #9a9aa3; white-space: nowrap; }
 .tabs button[aria-selected=true] { color: #ededf0; border-bottom-color: #ededf0; }
-.tabs button:disabled { color: #8b8b94; cursor: default; }
-.tabs .tab-count { color: #8b8b94; }
 [role=tabpanel] { padding: 14px 16px; overflow-y: auto; scrollbar-width: thin; min-height: 0; }
 #details p { margin: 0 0 14px; color: #c4c4cb; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
 #details table { width: 100%; border-collapse: collapse; table-layout: fixed; }
 #details th, #details td { text-align: left; vertical-align: top; padding: 4px 0; font-weight: 400; overflow-wrap: anywhere; }
 #details th { color: #8b8b94; width: 78px; }
-.area-row { margin: 3px 0 9px; }
-.area-track { display: block; width: 100%; margin-top: 4px; }
-.area-bar { display: block; height: 4px; border-radius: 1px; }
-.area-label { display: flex; gap: 8px; color: #9a9aa3; font-size: 11px; min-width: 0; }
-.area-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.area-count { margin-left: auto; font-variant-numeric: tabular-nums; }
-.muted { color: #9a9aa3; line-height: 1.55; }
-.relation-group + .relation-group { margin-top: 14px; }
-.relation-heading { display: flex; justify-content: space-between; color: #9a9aa3; font-size: 11.5px; font-weight: 400; margin: 0 0 3px; }
-.relation { display: flex; align-items: center; gap: 8px; min-height: 24px; width: 100%; padding: 3px 0; text-align: left; border: 0; background: transparent; border-radius: 0; overflow-wrap: anywhere; }
-.relation:hover { background: #1f1f24; }
-.relation .arrow { color: #8b8b94; width: 12px; flex-shrink: 0; }
-.relation .relation-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.relation-id { color: #8b8b94; font: 10.5px ui-monospace, SFMono-Regular, Menlo, monospace; max-width: 55%; min-width: 35px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.self-label { color: #8b8b94; flex-shrink: 0; font-size: 11px; }
+.flow-controls { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+#flow-status { display: block; color: #9a9aa3; font-variant-numeric: tabular-nums; margin-bottom: 12px; }
+#flow-whole[aria-pressed=true] { border-color: #6f9dcc; background: #232b35; }
+.flow-controls button:disabled { opacity: .45; cursor: default; }
+.flow-step { display: block; width: 100%; text-align: left; padding: 10px; margin-bottom: 6px; border: 1px solid #2b2b31; background: transparent; overflow-wrap: anywhere; }
+.flow-step[aria-current=step] { background: #232b35; border-color: #6f9dcc; }
+.flow-step.flow-hidden { opacity: .5; }
+.flow-step .flow-route { display: block; color: #9a9aa3; font-size: 11px; margin-top: 5px; }
+.flow-step .flow-label { display: block; margin-top: 5px; line-height: 1.5; }
 #empty { position: fixed; top: 48%; left: 50%; color: #9a9aa3; pointer-events: none; }
 @media (max-width: 900px) { #hint { display: none; } }
 @media (max-width: 700px) {
@@ -193,10 +185,11 @@ data.nodes.forEach(n => { n.label = n.name.length > 36 ? n.name.slice(0, 35) + '
 const allEdges = data.edges.map(e => ({...e, source: byId.get(e.source), target: byId.get(e.target)}))
   .filter(e => e.source && e.target);
 const hidden = {edges: new Set(), nodes: new Set()};
+const drawnFlowNodeIds = new Set();
 let nodes = [], edges = [], neighbours = new Map(), selected = null, hovered = null;
 let query = '', width = 0, height = 0, scale = 1, tx = 0, ty = 0;
 let framePending = false, ticksLeft = 0, dragging = null, pointer = null;
-let initialFit = true, activeTab = 'overview';
+let initialFit = true, activeTab = 'overview', flowPosition = null;
 let sizing = 'degree', labelMode = 'auto', showArrows = false;
 let showClouds = areas.size > 0;
 let degreeMin = 0, degreeMax = 0;
@@ -336,7 +329,18 @@ function rebuild() {
   $('matches').textContent = query ? nodes.length.toLocaleString('en') + ' matching nodes' : '';
   reheat();
 }
+function activeFlow() {
+  return activeTab === 'flow' ? selected?.flow || [] : [];
+}
+function activeFlowStep() {
+  return activeFlow()[flowPosition] || null;
+}
+function flowEdge(step) {
+  return edges.find(e => e.source.id === step.from && e.target.id === step.to && e.core === step.core);
+}
 function emphasis(n) {
+  // draw() fills drawnFlowNodeIds before checking emphasis for this frame.
+  if (activeFlow().length) return drawnFlowNodeIds.has(n.id);
   const focus = hovered || selected;
   return !focus || neighbours.get(focus.id)?.has(n.id);
 }
@@ -359,7 +363,18 @@ function draw() {
   ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
   ctx.clearRect(0, 0, width, height);
   ctx.translate(tx, ty); ctx.scale(scale, scale);
-  const focus = hovered || selected;
+  const focus = hovered || selected, flow = activeFlow(), step = activeFlowStep();
+  const activeEdges = new Map();
+  drawnFlowNodeIds.clear();
+  flow.forEach((step, position) => {
+    if (flowPosition !== null && position !== flowPosition) return;
+    const edge = flowEdge(step);
+    if (!edge) return;
+    if (!activeEdges.has(edge)) activeEdges.set(edge, []);
+    activeEdges.get(edge).push(position + 1);
+    drawnFlowNodeIds.add(edge.source.id); drawnFlowNodeIds.add(edge.target.id);
+  });
+  const earlierEdges = new Set(step ? selected.flow.slice(0, flowPosition).map(flowEdge) : []);
   const groups = visibleAreas();
   ctx.globalAlpha = focus ? .035 : .10;
   for (const group of groups.values()) {
@@ -369,9 +384,10 @@ function draw() {
   // Edges and nodes each have one drawing pass; all geometry stays on canvas.
   for (const e of edges) {
     const a = e.source, b = e.target, bright = emphasis(a) && emphasis(b);
-    ctx.globalAlpha = bright ? (focus ? .9 : edgeAlpha) : .035;
-    ctx.strokeStyle = ctx.fillStyle = data.edgeColours[e.core] || '#888894';
-    ctx.lineWidth = (bright && focus ? 1.8 : 1.15) / Math.sqrt(scale);
+    const active = activeEdges.has(e), earlier = earlierEdges.has(e);
+    ctx.globalAlpha = flow.length ? (active ? 1 : earlier ? .25 : .035) : bright ? (focus ? .9 : edgeAlpha) : .035;
+    ctx.strokeStyle = ctx.fillStyle = active ? '#ffffff' : data.edgeColours[e.core] || '#888894';
+    ctx.lineWidth = (active ? 3.5 : bright && focus ? 1.8 : 1.15) / Math.sqrt(scale);
     const pattern = dashPattern(e.core);
     ctx.setLineDash(pattern.map(length => length / scale));
     ctx.lineCap = e.core === 'part_of' ? 'round' : 'butt';
@@ -381,7 +397,7 @@ function draw() {
       ctx.arc(a.x + r, a.y - r, r * 1.4, .3, Math.PI * 1.9);
     } else { ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); }
     ctx.stroke();
-    if (showArrows && a !== b) {
+    if ((showArrows || active) && a !== b) {
       const angle = Math.atan2(b.y - a.y, b.x - a.x), r = radius(b) + 2;
       const x = b.x - Math.cos(angle) * r, y = b.y - Math.sin(angle) * r, s = 5 / Math.sqrt(scale);
       ctx.beginPath(); ctx.moveTo(x, y);
@@ -403,6 +419,18 @@ function draw() {
     }
   }
   drawLabels(drawAreaLabels(groups));
+  for (const [edge, positions] of activeEdges) {
+    const a = edge.source, b = edge.target;
+    const x = a === b ? a.x + radius(a) * 2 : (a.x + b.x) / 2;
+    const y = a === b ? a.y - radius(a) * 2 : (a.y + b.y) / 2;
+    const label = positions.join(', ');
+    ctx.font = '600 ' + (12 / scale) + 'px -apple-system, BlinkMacSystemFont, sans-serif';
+    const badgeRadius = Math.max(11 / scale, ctx.measureText(label).width / 2 + 4 / scale);
+    ctx.globalAlpha = 1; ctx.fillStyle = '#141418';
+    ctx.beginPath(); ctx.arc(x, y, badgeRadius, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(label, x, y);
+  }
   ctx.globalAlpha = 1;
 }
 function drawAreaLabels(groups) {
@@ -458,16 +486,18 @@ function drawLabels(placed) {
     ctx.fillText(n.label, n.x, n.y + r + 6 / scale);
   }
 }
-function fit() {
-  if (!nodes.length) return;
+function fit(fitNodes = nodes) {
+  if (!fitNodes.length) return;
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-  for (const n of nodes) {
+  for (const n of fitNodes) {
     minX = Math.min(minX, n.x - radius(n)); maxX = Math.max(maxX, n.x + radius(n));
     minY = Math.min(minY, n.y - radius(n)); maxY = Math.max(maxY, n.y + radius(n));
   }
-  const sidebar = $('sidebar').getBoundingClientRect();
-  const left = sidebar.width ? sidebar.right + 30 : 40;
-  const right = $('details').hidden ? width - 40 : $('details').getBoundingClientRect().left - 30;
+  // Measure final dock geometry so opening transitions cannot hide fitted nodes.
+  const sidebar = $('sidebar');
+  const sideWidth = sidebar.hidden || sidebar.classList.contains('dock-closed') ? 0 : sidebar.offsetWidth;
+  const left = sideWidth ? sideWidth + 30 : 40;
+  const right = selected ? width - $('details').offsetWidth - 30 : width - 40;
   const available = Math.max(100, right - left);
   scale = Math.max(.08, Math.min(2, available / (maxX - minX + 100), (height - 160) / (maxY - minY + 100)));
   tx = left + available / 2 - (minX + maxX) / 2 * scale;
@@ -485,86 +515,88 @@ function typeSwatch(node) {
   swatch.setAttribute('aria-hidden', 'true');
   return swatch;
 }
-function nodeRelations(node) {
-  return edges.filter(edge => edge.source === node || edge.target === node).map(edge => ({
-    edge, target: edge.source === node ? edge.target : edge.source,
-    outgoing: edge.source === node,
-  }));
+function panToStep(step) {
+  if (!flowEdge(step)) return;
+  const a = byId.get(step.from), b = byId.get(step.to);
+  // Use the final dock positions, even while the inspector is sliding open.
+  const sidebar = $('sidebar');
+  const left = sidebar.hidden || sidebar.classList.contains('dock-closed') ? 0 : sidebar.offsetWidth;
+  const right = width - $('details').offsetWidth;
+  tx = (left + right) / 2 - (a.x + b.x) / 2 * scale;
+  ty = height / 2 - (a.y + b.y) / 2 * scale;
+  initialFit = false;
 }
-function appendRelations(panel, rows) {
-  const groups = new Map(), names = new Map();
-  for (const {target} of rows) {
-    names.set(target.name, (names.get(target.name) || 0) + 1);
+function updateFlow(pan = false) {
+  const flow = activeFlow();
+  if (!flow.length) return;
+  const whole = flowPosition === null;
+  $('flow-back').disabled = whole || flowPosition === 0;
+  $('flow-next').disabled = !whole && flowPosition === flow.length - 1;
+  $('flow-whole').setAttribute('aria-pressed', String(whole));
+  $('flow-status').textContent = whole ? 'Whole flow · ' + flow.length + ' steps' : 'Step ' + (flowPosition + 1) + ' of ' + flow.length;
+  for (const row of $('panel-flow').querySelectorAll('.flow-step')) {
+    const position = Number(row.dataset.position), visible = !!flowEdge(flow[position]);
+    if (position === flowPosition) row.setAttribute('aria-current', 'step');
+    else row.removeAttribute('aria-current');
+    row.classList.toggle('flow-hidden', !visible);
+    row.title = visible ? '' : 'Hidden by filters';
   }
-  for (const row of rows) {
-    const kind = row.edge.kind;
-    if (!groups.has(kind)) groups.set(kind, []);
-    groups.get(kind).push(row);
+  if (pan) {
+    if (whole) {
+      initialFit = false;
+      const drawnSteps = flow.filter(flowEdge);
+      fit(nodes.filter(n => drawnSteps.some(step => step.from === n.id || step.to === n.id)));
+    } else panToStep(flow[flowPosition]);
   }
-  for (const [kind, members] of [...groups].sort(([a], [b]) => a.localeCompare(b))) {
-    const group = element('section', '', 'relation-group');
-    const title = kind.replace(/_/g, ' ');
-    const heading = element('h3', title.charAt(0).toUpperCase() + title.slice(1), 'relation-heading');
-    heading.append(element('span', ' ' + members.length.toLocaleString('en'))); group.append(heading);
-    for (const {target, outgoing} of members.sort((a, b) => a.target.name.localeCompare(b.target.name))) {
-      const button = element('button', '', 'relation'); button.type = 'button';
-      button.dataset.nodeId = target.id; button.title = target.id;
-      const duplicate = names.get(target.name) > 1, self = target === selected;
-      const relationLabel = (outgoing ? 'Outgoing ' : 'Incoming ') + title;
-      button.setAttribute('aria-label', relationLabel + ': ' + target.name + (duplicate ? ' (' + target.id + ')' : '') + (self ? ' (self)' : ''));
-      const arrow = element('span', outgoing ? '→' : '←', 'arrow'); arrow.setAttribute('aria-hidden', 'true');
-      button.append(arrow);
-      button.append(typeSwatch(target), element('span', target.name, 'relation-name'));
-      if (duplicate) button.append(element('span', target.id, 'relation-id'));
-      if (self) button.append(element('span', ' (self)', 'self-label'));
-      button.addEventListener('click', () => {
-        if (self) return;
-        select(target); $('tab-overview').focus();
-      });
-      group.append(button);
-    }
-    panel.append(group);
-  }
+  schedule();
+}
+function jumpToStep(position) {
+  flowPosition = Math.max(0, Math.min(selected.flow.length - 1, position));
+  updateFlow(true);
+}
+function appendFlow(panel, flow) {
+  const controls = element('div', '', 'flow-controls');
+  const back = element('button', 'Back'), next = element('button', 'Next'), whole = element('button', 'Whole flow');
+  const status = element('span', '');
+  back.type = next.type = whole.type = 'button';
+  back.id = 'flow-back'; next.id = 'flow-next'; whole.id = 'flow-whole'; status.id = 'flow-status';
+  status.setAttribute('role', 'status');
+  back.addEventListener('click', () => jumpToStep(flowPosition - 1));
+  next.addEventListener('click', () => jumpToStep(flowPosition === null ? 0 : flowPosition + 1));
+  whole.addEventListener('click', () => { flowPosition = null; updateFlow(true); });
+  controls.append(back, whole, next); panel.append(controls, status);
+  flow.forEach((step, position) => {
+    const button = element('button', String(position + 1), 'flow-step');
+    button.type = 'button'; button.dataset.position = position;
+    button.append(element('span', step.label, 'flow-label'));
+    button.append(element('span', step.from + ' → ' + step.to + ' · ' + step.kind, 'flow-route'));
+    button.addEventListener('click', () => jumpToStep(position));
+    panel.append(button);
+  });
 }
 function overview(node, panel) {
   if (node.description) panel.append(element('p', node.description, 'description'));
   const table = element('table', '');
   function field(name, value) {
-    const row = element('tr', ''), heading = element('th', name), cell = element('td', '');
+    const row = element('tr', ''), heading = element('th', name), cell = element('td', value);
     heading.scope = 'row';
-    if (typeof value === 'string') cell.textContent = value; else cell.append(value);
     row.append(heading, cell); table.append(row);
   }
   field('Kind', node.core);
   if (node.technology) field('Technology', node.technology);
   if (node.domain !== null) field('Domain', node.domain);
-  if (areas.size) {
-    const counts = node.area_counts || (node.area ? {[node.area]: 1} : {});
-    const members = data.areas.filter(area => counts[area.id] > 0);
-    const list = element('div', '');
-    const maximum = Math.max(1, ...members.map(area => counts[area.id]));
-    for (const area of members) {
-      const row = element('div', '', 'area-row'), track = element('span', '', 'area-track');
-      const bar = element('i', '', 'area-bar');
-      bar.style.width = (100 * counts[area.id] / maximum) + '%'; bar.style.backgroundColor = area.colour;
-      bar.setAttribute('aria-hidden', 'true'); track.append(bar);
-      const label = element('span', '', 'area-label'), name = element('span', area.name, 'area-name');
-      name.title = area.name;
-      label.append(name, element('span', counts[area.id].toLocaleString('en'), 'area-count'));
-      row.append(label, track); list.append(row);
-    }
-    if (!members.length) list.append(element('span', 'This node is not linked to any area and floats between clouds.', 'muted'));
-    field('Areas', list);
-  }
   panel.append(table);
 }
-function activateTab(name) {
+function activateTab(name, pan = true) {
+  if (name === 'flow' && activeTab !== 'flow') flowPosition = null;
   activeTab = name;
   for (const tab of $('detail-content').querySelectorAll('[role=tab]')) {
     const current = tab.id === 'tab-' + name;
     tab.setAttribute('aria-selected', String(current)); tab.tabIndex = current ? 0 : -1;
     $(tab.getAttribute('aria-controls')).hidden = !current;
   }
+  if (name === 'flow') updateFlow(pan);
+  schedule();
 }
 function renderDetails(node) {
   const panel = $('detail-content'); panel.replaceChildren();
@@ -572,13 +604,13 @@ function renderDetails(node) {
   const title = element('div', '', 'node-title'); title.append(typeSwatch(node), element('h2', node.name));
   identity.append(title);
   $('details').dataset.nodeId = node.id;
-  const relations = nodeRelations(node);
+  const sections = [['overview', 'Overview']];
+  if (node.core === 'Requirement' && node.flow?.length) sections.push(['flow', 'Flow']);
   const tabs = element('div', '', 'tabs'); tabs.setAttribute('role', 'tablist'); tabs.setAttribute('aria-label', 'Node details');
   panel.append(tabs);
-  for (const [name, label, rows] of [['overview', 'Overview', null], ['relations', 'Relations', relations]]) {
+  for (const [name, label] of sections) {
     const tab = element('button', label); tab.type = 'button'; tab.id = 'tab-' + name;
     tab.setAttribute('role', 'tab'); tab.setAttribute('aria-controls', 'panel-' + name);
-    if (rows) { tab.append(element('span', ' ' + rows.length.toLocaleString('en'), 'tab-count')); tab.disabled = !rows.length; }
     tab.addEventListener('click', () => activateTab(name));
     tab.addEventListener('keydown', event => {
       const enabled = [...tabs.children].filter(button => !button.disabled);
@@ -593,15 +625,15 @@ function renderDetails(node) {
     tabs.append(tab);
     const body = element('div', ''); body.id = 'panel-' + name;
     body.setAttribute('role', 'tabpanel'); body.setAttribute('aria-labelledby', tab.id); body.tabIndex = 0;
-    if (!rows) overview(node, body);
-    else appendRelations(body, rows);
+    if (name === 'overview') overview(node, body);
+    else appendFlow(body, node.flow);
     panel.append(body);
   }
-  if ($('tab-' + activeTab).disabled) activeTab = 'overview';
-  activateTab(activeTab);
+  if (!$('tab-' + activeTab)) activeTab = 'overview';
+  activateTab(activeTab, false);
 }
 function select(node) {
-  selected = node; activeTab = 'overview';
+  selected = node; activeTab = 'overview'; flowPosition = null;
   setVisible($('details'), !!node);
   document.body.classList.toggle('inspecting', !!node);
   if (node) renderDetails(node);
@@ -663,7 +695,7 @@ $('sizing').addEventListener('change', () => { sizing = $('sizing').value; updat
 $('labels').addEventListener('change', () => { labelMode = $('labels').value; schedule(); });
 $('arrows').addEventListener('change', () => { showArrows = $('arrows').checked; schedule(); });
 $('clouds').addEventListener('change', () => { showClouds = $('clouds').checked; updateAreaForces(); reheat(); });
-$('fit').addEventListener('click', fit);
+$('fit').addEventListener('click', () => fit());
 $('close-details').addEventListener('click', () => select(null));
 // Reframe once after startup settles, unless the user has already started exploring.
 document.addEventListener('pointerdown', () => { initialFit = false; }, {once: true});

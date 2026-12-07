@@ -56,6 +56,7 @@ def check(model):
             issue(document, f'Document {document.id}: {MOUNT_REFERENCE_ERROR}')
         if document.revision is not None and document.uri is None:
             issue(document, f'Document {document.id} revision requires uri')
+    declared_relations = {(e.from_id, e.to_id, e.core) for e in model.edges}
     for requirement in model.requirements:
         if requirement.module is not None and requirement.module not in modules:
             issue(requirement, f'Unknown module {requirement.module} for {requirement.id}')
@@ -73,6 +74,26 @@ def check(model):
                 issue(requirement, f'Requirement {requirement.id} realized_by {node} has core {nodes[node].core}; '
                       'only Component or Entrypoint nodes realize requirements', 'warning')
             linked.add(node)
+        touched = set()
+        previous = set()
+        for position, step in enumerate(requirement.flow, 1):
+            prefix = f'Requirement {requirement.id} flow step {position}'
+            endpoints = {step.from_id, step.to_id}
+            touched.update(endpoints)
+            for endpoint in sorted(endpoints):
+                if endpoint not in nodes:
+                    issue(requirement, f'{prefix}: unknown node {endpoint}')
+            if step.kind not in model.profile.relation_kinds:
+                issue(requirement, f'{prefix}: unknown relation kind {step.kind}')
+            elif (step.from_id, step.to_id, step.core) not in declared_relations:
+                issue(requirement, f'{prefix}: no declared relation {step.from_id} -> {step.to_id} ({step.kind})')
+            if previous and not previous.intersection(endpoints):
+                issue(requirement, f'{prefix} shares no node with step {position - 1}', 'warning')
+            previous = endpoints
+        if requirement.flow and not touched.intersection(requirement.realized_by):
+            issue(requirement, f'Requirement {requirement.id} flow touches no realized_by node', 'warning')
+        if len(requirement.flow) > 10:
+            issue(requirement, f'Requirement {requirement.id} flow has {len(requirement.flow)} steps; prefer at most 10', 'warning')
     for node in model.nodes:
         if node.id not in linked:
             issue(node, f'Orphan node {node.id}', 'warning')
@@ -80,6 +101,8 @@ def check(model):
             issue(node, f'Node {node.id} has more than one runs_in', 'warning')
     for item in model.nodes + model.documents + model.requirements:
         paths = item.paths if hasattr(item, 'paths') else ([item.path] if item.path else [])
+        if hasattr(item, 'flow'):
+            paths = paths + [path for step in item.flow for path in step.paths]
         for path in paths:
             target = (model.root / path).resolve()
             if Path(path).is_absolute() or not target.is_relative_to(model.root):

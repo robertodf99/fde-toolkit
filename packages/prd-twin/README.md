@@ -27,7 +27,7 @@ uv tool install --from /path/to/fde-toolkit/packages/prd-twin prd-twin
 Remove it with `uv tool uninstall prd-twin`. The project-local `.venv/` is separate.
 Version 0.2.0 adds requirement source/evidence and optional membership. Pin a reviewed
 0.2.0-or-newer toolkit commit in CI when using these fields; older CLIs reject them.
-The generated SQLite schema is version 3 and is rebuilt, not migrated.
+The generated SQLite schema is version 4 and is rebuilt, not migrated.
 Version 0.3.0 adds optional product areas for HTML clouds. Pin a reviewed
 0.3.0-or-newer toolkit commit when using `areas`/`area`; older CLIs reject them.
 Version 0.4.0 adds optional document/module descriptions and warns when missing.
@@ -42,6 +42,9 @@ Version 0.6.0 removes the `export` command and its flags. Use `prd-twin view`
 for the interactive HTML graph, the only diagram output; update scripts that ran `export`.
 Version 0.7.0 adds optional node `technology`. Pin a reviewed 0.7.0-or-newer
 toolkit commit when using this field; older CLIs reject it.
+Version 0.8.0 adds optional requirement `flow` steps and a requirement Flow tab.
+Pin a reviewed 0.8.0-or-newer toolkit commit when using `flow`; older CLIs reject it.
+Rebuild existing SQLite indexes with 0.8.0 for schema 4 and its flow tables.
 
 ## Without a PRD
 
@@ -154,7 +157,7 @@ Number repo documents by bytewise path first, then external documents by URI.
 External requirements retain `source: document` and ordinary module/ID rules.
 The CLI never fetches URIs. The view's node details show document source/revision,
 linking only HTTP(S) sources; SQLite stores URI/revision as nullable columns in
-schema version 3 (rebuild existing indexes with a compatible toolkit checkout).
+schema version 4 (rebuild existing indexes with a compatible toolkit checkout).
 
 Update refetches only documents whose requirements are affected, or on request.
 A changed revision is reported as **document revised**; re-extraction/revision
@@ -223,12 +226,18 @@ relations and kinds. Filter rows show totals, or “hidden” when disabled; pre
 Non-matches and their edges leave the simulation; matching nodes stay highlighted.
 Adjust labels and arrows under Display.
 Hover highlights neighbours; click opens the docked inspector. Overview shows
-the node identity, description, kind, technology, domain and linked areas where applicable.
-Relations groups visible links by type, including PRD membership and realization,
-with arrows for direction. Click a row to select its node; repeated names include
-node IDs. Relations is disabled when there are no visible links. Lists follow the
-current search and type filters. Drag nodes or pan the background, scroll to zoom,
-use **Fit graph** to reframe, and press Esc to clear selection.
+the node identity, description, kind, technology and domain where applicable.
+A requirement's **Flow** tab opens in **Whole flow** mode: all step
+edges are numbered and highlighted, involved nodes stand out, and the camera fits
+them together. Click a numbered row or **Next** to enter the step player; **Back**
+and **Next** move between steps, and **Whole flow** returns to the complete view.
+In step mode the camera pans without changing zoom. Everything outside the flow
+or active step dims. Steps hidden by filters are muted and their edges are skipped;
+they do not move the step camera. Esc, closing the inspector, selecting
+another node or returning to Overview leaves the player.
+Only requirement nodes with a flow have the **Flow** tab; every other node shows
+Overview only. Drag nodes or pan the background, scroll to zoom, use
+**Fit graph** to reframe, and press Esc to clear selection.
 
 Optional product areas appear as soft, labelled clouds behind their members,
 with a legend and **Show clouds** toggle under Areas. Membership flows from a
@@ -236,9 +245,7 @@ document through its modules and requirements to directly realizing nodes.
 A requirement's own area overrides its document's area, including for inferred
 capabilities. All requirement scopes count. Nodes realized by more than one area
 stay unassigned, as do nodes with no area; shared code sits between clouds.
-Architecture cards show only linked areas, with counts and relative bars for
-requirements realized in each area. Unassigned cards explain that the node floats
-between clouds. PRD cards show their own area membership.
+Area membership is shown by the canvas clouds and sidebar legend.
 Clouds follow visible nodes when filtering and disappear below two visible members.
 Turning clouds off restores ordinary centring forces. Without declared areas the
 view and layout work as before. Areas do not change SQLite output.
@@ -280,9 +287,26 @@ requirements:
     title: Manage items
     description: Accept item creation and update requests through the application router and persist their records.
     realized_by: [app.router, app.service]
+    flow:
+      - from: app.router
+        to: app.service
+        kind: calls
+        label: Passes the item request to the service
+        paths: [src/routes/items.py]
+      - from: app.service
+        to: data.items
+        kind: writes
+        label: Persists the item record
+        paths: [src/items/service.py]
 ```
 
 Document/module `description` is optional, but missing values warn and fail `check --strict`.
+A requirement can have one optional, nonempty ordered `flow` of steps with `from`,
+`to`, profile relation `kind` and nonblank `label`. Each step must match a declared
+component relation by direction and resolved core; derived links do not match.
+Step evidence `paths` are optional in the schema and required by the skills.
+Prefer at most 10 steps. Disconnected adjacent steps, no step touching a
+`realized_by` node, and longer flows warn. See the [flow rules](skills/prd-twin-index/references/requirements.md#flows).
 
 Generic code-only records:
 
@@ -336,8 +360,9 @@ and ambiguous deployments warn.
 
 `build` writes `.prd-twin/build/twin.sqlite` atomically in one transaction.
 Tables include nullable module/document membership, requirement source and
-`requirement_path` evidence. YAML remains authoritative; views do not depend on an
-existing index. Rebuilds are repeatable and do not contain timestamps.
+`requirement_path` evidence. `flow_step` stores ordered steps with 1-based positions;
+`flow_step_path` stores their evidence. YAML remains authoritative; views do not
+depend on an existing index. Rebuilds are repeatable and do not contain timestamps.
 
 HTML embeds escaped data and uses `textContent` for manifest strings. Its pinned
 d3-force 3.0.0 runtime and dependencies are vendored with ISC notices and inlined; opening the view needs

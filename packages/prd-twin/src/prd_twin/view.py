@@ -58,7 +58,9 @@ def graph_payload(model):
                       domain=None, description=m.description)
                  for m in model.modules)
     nodes.extend(dict(id=r.id, name=r.title, kind='Requirement', core='Requirement',
-                      domain=None, description=r.description)
+                      domain=None, description=r.description,
+                      **({'flow': [{'from': s.from_id, 'to': s.to_id, 'kind': s.kind,
+                                  'core': s.core, 'label': s.label} for s in r.flow]} if r.flow else {}))
                  for r in model.requirements)
     membership, area_counts = node_areas(model)
     for node in nodes:

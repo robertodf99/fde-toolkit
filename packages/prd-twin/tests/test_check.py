@@ -2,7 +2,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from helpers import copy_fixture, mutate
+from helpers import copy_fixture, mutate, sample_flow
 from prd_twin.model import load_model, ManifestError
 from prd_twin.check import check
 
@@ -276,3 +276,73 @@ class CheckTests(unittest.TestCase):
                     mutate(self.root, 'requirements.yaml', lambda d: d['requirements'][0].update(scope=scope))
                 issues = [i for i in self.issues() if 'FR-1 has no realization' in i.msg]
                 self.assertEqual([i.level for i in issues], ['warning'] if scope in (None, 'architecture') else [])
+
+    def with_flow(self, flow):
+        mutate(self.root, 'requirements.yaml', lambda d: d['requirements'][0].update(flow=flow))
+        return self.issues()
+
+    def test_flow_and_manifest_without_flow_both_pass_strict_checks(self):
+        mutate(self.root, 'requirements.yaml', lambda d: [r.pop('flow', None) for r in d['requirements']])
+        model = load_model(self.root)
+        self.assertEqual(model.requirements[0].flow, [])
+        self.assertEqual(check(model), [])
+        self.assertEqual(self.with_flow(sample_flow()), [])
+        flow = sample_flow()
+        flow[0]['kind'] = 'http_call'
+        self.assertEqual(self.with_flow(flow), [])
+
+    def test_unknown_flow_endpoints_and_kinds_are_errors(self):
+        for field in ('from', 'to'):
+            with self.subTest(field=field):
+                step = dict(sample_flow()[0], **{field: 'missing'})
+                issues = self.with_flow([step])
+                self.assertIn(('error', 'Requirement FR-1 flow step 1: unknown node missing'),
+                              [(i.level, i.msg) for i in issues])
+        issues = self.with_flow([dict(sample_flow()[0], kind='unknown')])
+        self.assertEqual([(i.level, i.msg) for i in issues], [
+            ('error', 'Requirement FR-1 flow step 1: unknown relation kind unknown')])
+
+    def test_flow_requires_declared_direction_and_core_not_derived_links(self):
+        mutate(self.root, 'profile.yaml', lambda d: d['relation_kinds'].update(
+            realized_by={'core': 'realized_by'}))
+        for step in (dict(sample_flow()[0], **{'from': 'web.handler', 'to': 'web.router'}),
+                     dict(sample_flow()[0], kind='writes'),
+                     dict(sample_flow()[0], **{'from': 'FR-1', 'to': 'web.handler', 'kind': 'realized_by'})):
+            with self.subTest(step=step):
+                issues = self.with_flow([step])
+                self.assertIn(('error', f"Requirement FR-1 flow step 1: no declared relation "
+                               f"{step['from']} -> {step['to']} ({step['kind']})"),
+                              [(i.level, i.msg) for i in issues])
+
+    def test_flow_path_errors_match_existing_evidence_rules(self):
+        (self.root / 'escape').symlink_to(self.root.parent, target_is_directory=True)
+        for path, message in [('missing.py', 'Declared path does not exist: missing.py'),
+                              ('../', 'Path must be relative to root and remain inside it: ../'),
+                              ('escape', 'Path must be relative to root and remain inside it: escape'),
+                              (str(self.root / 'apps/api'), 'Path must be relative to root and remain inside it: ' + str(self.root / 'apps/api'))]:
+            with self.subTest(path=path):
+                issues = self.with_flow([dict(sample_flow()[0], paths=[path])])
+                self.assertEqual([(i.level, i.file, i.msg) for i in issues],
+                                 [('error', '.prd-twin/requirements.yaml', message)])
+        step = sample_flow()[0]
+        step.pop('paths')
+        self.assertEqual(self.with_flow([step]), [])
+
+    def test_disconnected_flow_warns(self):
+        issues = self.with_flow([sample_flow()[0], sample_flow()[3]])
+        self.assertEqual([(i.level, i.msg) for i in issues], [
+            ('warning', 'Requirement FR-1 flow step 2 shares no node with step 1')])
+
+    def test_flow_without_realizing_node_warns_including_gap(self):
+        for gap in (False, True):
+            with self.subTest(gap=gap):
+                if gap:
+                    mutate(self.root, 'requirements.yaml', lambda d: d['requirements'][0].update(scope='gap', realized_by=[]))
+                issues = self.with_flow([sample_flow()[3]])
+                self.assertEqual([(i.level, i.msg) for i in issues], [
+                    ('warning', 'Requirement FR-1 flow touches no realized_by node')])
+
+    def test_long_flow_warns(self):
+        issues = self.with_flow([sample_flow()[0]] * 11)
+        self.assertEqual([(i.level, i.msg) for i in issues], [
+            ('warning', 'Requirement FR-1 flow has 11 steps; prefer at most 10')])
