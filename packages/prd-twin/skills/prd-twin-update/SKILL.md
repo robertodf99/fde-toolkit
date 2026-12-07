@@ -271,10 +271,8 @@ without weakening validation. Inspect `git diff -- .prd-twin` and confirm only
 owning files and scoped nodes/relations or requirements changed; compare unrelated files with their
 pre-edit bytes, including pre-existing changes.
 
-After strict success, run `prd-twin export --mermaid --root <repository-root>
---requirement <ID>` separately for each affected ID still present. Include these
-small Mermaid diagrams or their paths in the suggested PR body; report removed
-IDs rather than exporting them. A no-op needs only the validation summary.
+Report affected and removed IDs in the suggested PR body. A no-op needs only
+the validation summary.
 Suggest the [CI gate](references/ci.md) when one is absent; do not install CI or
 publish a PR without a separate request.
 
@@ -286,4 +284,4 @@ Component counts per affected deployable/shared package or directory; document
 additions with their authorization; area counts and unassigned documents/capabilities;
 requirement counts per affected document and exceptions, scope counts and individual
 gaps; service-area membership and owners above the soft target; unused
-infrastructure, evidence mismatches and coverage limitations; Mermaid and CI suggestions.
+infrastructure, evidence mismatches and coverage limitations; CI suggestions.

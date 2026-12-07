@@ -10,7 +10,6 @@ import unittest
 from helpers import copy_fixture, mutate
 from prd_twin.check import check
 from prd_twin.index import build
-from prd_twin.mermaid import render as mermaid
 from prd_twin.model import load_model
 from prd_twin.view import graph_payload, render
 
@@ -157,14 +156,12 @@ class ViewTests(unittest.TestCase):
                 self.assertNotIn('area', nodes['web.handler'])
                 self.assertEqual(nodes['web.handler']['area_counts'], {'intake': 1, 'billing': 1})
 
-    def test_areas_do_not_change_sqlite_bytes_or_mermaid(self):
+    def test_areas_do_not_change_sqlite_bytes(self):
         model = load_model(self.root)
         before_db = build(model).read_bytes()
-        before_mermaid = mermaid(model)
         self.add_areas()
         model = load_model(self.root)
         self.assertEqual(build(model).read_bytes(), before_db)
-        self.assertEqual(mermaid(model), before_mermaid)
 
     def test_hostile_text_round_trips_as_data_without_creating_script_elements(self):
         text = '</script><script>window.injected=true</script><img src=x onerror=alert(1)>'

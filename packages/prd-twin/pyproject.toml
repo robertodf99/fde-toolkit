@@ -1,6 +1,6 @@
 [project]
 name = "prd-twin"
-version = "0.5.0"
+version = "0.6.0"
 description = "Map PRD requirements to an architecture graph from versioned YAML."
 requires-python = ">=3.9"
 dependencies = ["PyYAML>=6", "jsonschema>=4.17"]

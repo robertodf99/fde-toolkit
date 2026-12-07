@@ -7,7 +7,7 @@ To install or configure packages, follow [INSTALL.md](INSTALL.md).
 
 - [Agent Workflow](packages/agent-workflow/): a shared way of working with agents in Claude Code and Codex through Herdr Core.
 - [Hook Me Up](packages/hook-me-up/): answer Claude Code and Codex CLI from native macOS notifications.
-- [PRD Twin](packages/prd-twin/): a YAML-based PRD and architecture graph with validation, SQLite indexing, an HTML view and Mermaid export.
+- [PRD Twin](packages/prd-twin/): a YAML-based PRD and architecture graph with validation, SQLite indexing and an interactive HTML view.
 
 To work with Agent Workflow, first read
 `packages/agent-workflow/skills/agent-workflow/SKILL.md` and the relevant

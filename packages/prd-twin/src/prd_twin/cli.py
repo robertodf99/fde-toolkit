@@ -6,7 +6,6 @@ import sys
 import sqlite3
 
 from .index import build
-from .mermaid import render as render_mermaid
 from .view import render as render_view
 
 from .check import check
@@ -22,15 +21,6 @@ def main(argv=None):
     build_parser = commands.add_parser('build', help='Rebuild the derived SQLite index')
     build_parser.add_argument('--root', type=Path, default=Path.cwd())
     build_parser.add_argument('--out', type=Path)
-    export_parser = commands.add_parser('export', help='Export a GitHub-compatible Mermaid graph')
-    export_parser.add_argument('--root', type=Path, default=Path.cwd())
-    export_parser.add_argument('--out', type=Path)
-    export_parser.add_argument('--mermaid', action='store_true', required=True)
-    export_parser.add_argument('--overview', action='store_true', help='Lift component connections to infrastructure nodes')
-    export_parser.add_argument('--no-flow', action='store_true', help='Limit slices to explicit realization links')
-    filters = export_parser.add_mutually_exclusive_group()
-    filters.add_argument('--requirement')
-    filters.add_argument('--module')
     view_parser = commands.add_parser('view', help='Write an interactive HTML architecture graph')
     view_parser.add_argument('--root', type=Path, default=Path.cwd())
     view_parser.add_argument('--out', type=Path)
@@ -42,14 +32,7 @@ def main(argv=None):
             print(issue, file=sys.stderr)
         if any(issue.level == 'error' for issue in issues) or (getattr(args, 'strict', False) and issues):
             return 1
-        if args.command == 'export':
-            content = render_mermaid(model, args.requirement, args.module, args.overview, not args.no_flow)
-            if args.out:
-                args.out.parent.mkdir(parents=True, exist_ok=True)
-                args.out.write_text(content, encoding='utf-8')
-            else:
-                print(content, end='')
-        elif args.command == 'view':
+        if args.command == 'view':
             path = args.out if args.out else model.root / '.prd-twin/build/twin.html'
             path.parent.mkdir(parents=True, exist_ok=True)
             if path.parent.resolve() == model.root / '.prd-twin/build':

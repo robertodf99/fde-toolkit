@@ -5,8 +5,6 @@ import tempfile
 import unittest
 
 from helpers import copy_fixture, mutate
-from prd_twin.mermaid import render
-from prd_twin.model import load_model
 
 
 class CliTests(unittest.TestCase):
@@ -65,14 +63,12 @@ class CliTests(unittest.TestCase):
         self.root = self.root / 'absent'
         self.assertEqual(self.run_cli('check').returncode, 2)
 
-    def test_export_file_matches_renderer_and_invalid_build_preserves_index(self):
-        output = self.root / 'diagram.mmd'
-        result = self.run_cli('export', '--mermaid', '--requirement', 'FR-1', '--out', str(output))
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(output.read_text(), render(load_model(self.root), requirement='FR-1'))
-        result = self.run_cli('export', '--mermaid', '--requirement', 'MISSING')
+    def test_export_is_not_a_command(self):
+        result = self.run_cli('export')
         self.assertEqual(result.returncode, 2, result.stderr)
-        self.assertIn('Unknown requirement MISSING', result.stderr)
+        self.assertIn("invalid choice: 'export'", result.stderr)
+
+    def test_invalid_build_preserves_index(self):
         result = self.run_cli('build')
         self.assertEqual(result.returncode, 0, result.stderr)
         index = self.root / '.prd-twin/build/twin.sqlite'

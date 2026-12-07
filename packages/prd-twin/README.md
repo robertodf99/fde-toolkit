@@ -2,7 +2,7 @@
 
 Map selected PRD requirements or code-inferred capabilities to a versioned
 architecture graph. YAML is the source of truth; the CLI validates it and produces
-an HTML explorer, filtered Mermaid diagrams and a disposable SQLite index.
+an interactive HTML graph and a disposable SQLite index.
 The agent skills analyze repository evidence. The CLI is not a code-discovery engine.
 
 ## Run
@@ -13,16 +13,10 @@ Requires Python 3.9+ and [uv](https://docs.astral.sh/uv/). From a toolkit checko
 uv run --project packages/prd-twin --locked prd-twin check --root /path/to/repo --strict
 uv run --project packages/prd-twin --locked prd-twin build --root /path/to/repo
 uv run --project packages/prd-twin --locked prd-twin view --root /path/to/repo
-uv run --project packages/prd-twin --locked prd-twin export --mermaid --root /path/to/repo
-uv run --project packages/prd-twin --locked prd-twin export --mermaid --requirement FR-1 --root /path/to/repo
-uv run --project packages/prd-twin --locked prd-twin export --mermaid --requirement cap.manage-items --root /path/to/repo
 ```
 
 Open the printed HTML path to explore the offline knowledge graph. Filter by
-name, kind, relation or domain and select nodes for their role and context. Paste Mermaid
-into a fenced `mermaid` block.
-Requirement-filtered Mermaid output starts with a frontmatter title marking
-document/inferred source; sanitization preserves Unicode text and title separators.
+name, kind, relation or domain and select nodes for their role and context.
 
 To install the CLI from a stable checkout, after approval:
 
@@ -44,6 +38,8 @@ Version 0.5.0 warns for each `realized_by` target whose core is not Component or
 Entrypoint, including inferred capabilities. Existing twins should link the
 realizing logic and retain resource interactions in component relations;
 `check --strict` fails until invalid links are corrected.
+Version 0.6.0 removes the `export` command and its flags. Use `prd-twin view`
+for the interactive HTML graph, the only diagram output; update scripts that ran `export`.
 
 ## Without a PRD
 
@@ -243,18 +239,7 @@ requirements realized in each area. Unassigned cards explain that the node float
 between clouds. PRD cards show their own area membership.
 Clouds follow visible nodes when filtering and disappear below two visible members.
 Turning clouds off restores ordinary centring forces. Without declared areas the
-view and layout work as before. Areas do not change SQLite or Mermaid output.
-
-Mermaid retains its architecture projections: `--overview` collapses hosted nodes
-into Deployables and aggregates directed connections; Detail preserves deployment
-boundaries. Requirement/module filters start with realizing nodes and follow
-`enqueues`/`consumes` queue hops, including cycles. From the original realizing
-Components/Entrypoints, add one context hop through `calls`/`reads`/`writes` to
-DataStore, Queue, External and Prompt targets, plus directly called Entrypoints.
-These context nodes do not realize the requirement or start further traversal;
-calls to other Components do not expand the slice. Use `--no-flow` for only explicit
-realizations and their deployment context. Deployment parents never start flow.
-These export options do not affect HTML.
+view and layout work as before. Areas do not change SQLite output.
 
 ## Manifest
 
@@ -335,7 +320,7 @@ feature is implemented. No document/requirement records is a valid pure map.
 
 ## Validation and outputs
 
-All commands accept `--root` (default current directory). `build`, `view` and export
+All commands accept `--root` (default current directory). `build` and `view`
 validate before generating. Exit codes: 0 success, 1 manifest errors (or warnings
 under `check --strict`), 2 usage/I/O failures. Unknown profile kinds, duplicate IDs,
 dangling references and missing/escaping evidence paths are errors; uncovered
@@ -366,8 +351,8 @@ make test test-install
 uv run --locked --python 3.9 python -m unittest discover -s tests -v
 ```
 
-The tests exercise loading and validation, CLI exit codes, graph projection and
-queue flow, Mermaid filtering and escaping, safe HTML generation and repeatable,
+The tests exercise loading and validation, CLI exit codes, interactive graph
+behavior, safe HTML generation and repeatable,
 atomic SQLite builds. They use a small fictional repository in
 `tests/fixtures/sample`, copied into temporary directories for mutations.
 Card DOM checks run in headless Chrome/Chromium when installed, otherwise skip.

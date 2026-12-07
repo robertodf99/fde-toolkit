@@ -49,7 +49,7 @@ unassigned. Report area counts and unassigned documents/capabilities.
 HTML membership propagates through requirements to directly realizing nodes,
 counting all scopes including superseded and gap. A node collecting more than one
 area, or none, belongs to no cloud. Modules do not inherit from requirements.
-Areas affect only the HTML view, not SQLite or Mermaid.
+Areas affect only the HTML view, not SQLite.
 
 ## External PRDs
 
