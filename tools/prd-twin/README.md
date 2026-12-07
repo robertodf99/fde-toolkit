@@ -38,6 +38,8 @@ Version 0.3.0 adds optional product areas for HTML clouds. Pin a reviewed
 0.3.0-or-newer toolkit commit when using `areas`/`area`; older CLIs reject them.
 Version 0.4.0 adds optional document/module descriptions and warns when missing.
 Pin a reviewed 0.4.0-or-newer toolkit commit when using these fields; older CLIs reject them.
+For existing twins, backfill document/module descriptions before bumping the pinned
+toolkit to 0.4.0; `check --strict` fails on missing descriptions until backfilled.
 
 ## Without a PRD
 
@@ -251,9 +253,16 @@ version: 1
 areas:
   - {id: intake, name: Item intake}
 documents:
-  - {id: PRD-1, title: Product requirements, path: docs/product.md, area: intake}
+  - id: PRD-1
+    title: Product requirements
+    description: Covers item management in the intake product area. Functional requirements group creating and updating items.
+    path: docs/product.md
+    area: intake
 modules:
-  - {id: M-1, name: Functional requirements, document: PRD-1}
+  - id: M-1
+    name: Functional requirements
+    description: Covers creating and updating items in the intake flow. The application router and service realize item management.
+    document: PRD-1
 requirements:
   - id: FR-1
     module: M-1
@@ -261,6 +270,8 @@ requirements:
     description: Create and update item records.
     realized_by: [app.router, app.service]
 ```
+
+Document/module `description` is optional, but missing values warn and fail `check --strict`.
 
 Generic code-only records:
 

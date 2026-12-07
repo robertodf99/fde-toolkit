@@ -43,7 +43,11 @@ An absent/version-only requirements file is a pure map: make no requirement edit
 
 Run `prd-twin check --root <repository-root> --strict` before edits and record any
 baseline diagnostics. Existing unrelated failures stay reported, not silently
-repaired. A successful baseline is useful evidence for a no-op.
+repaired. Exception: backfill missing document/module descriptions as an allowed
+scoped repair, including otherwise unaffected records, following the shared
+[description rule](../prd-twin-index/references/naming.md#descriptions). Preserve
+all other fields; report missing evidence rather than inventing summaries.
+A successful baseline is useful evidence for a no-op.
 Treat `requirements.yaml` → `documents` as the document source of truth. Never
 add documents by rediscovery during an ordinary feature PR. Add one only when
 the PR clearly adds a PRD/spec or the human explicitly requests it; report
@@ -178,7 +182,8 @@ consolidating unrelated nodes or creating more of them.
 Internal logic, tests, refactors or dependency bumps without an architectural
 trigger normally need no graph edit. Check the affected IDs' `realized_by` before
 declaring no-op: a requirement may now be implemented by an existing node.
-If neither architecture nor realization changed, leave all YAML byte-identical,
+If neither architecture nor realization changed and no description backfill is
+needed, leave all YAML byte-identical,
 run the strict gate, and report a no-op with the inspected diff/IDs.
 
 ## 3. Edit only owning files
@@ -201,7 +206,7 @@ If removal affects requirement IDs outside the affected set, report those IDs
 as a scope decision and stop before editing; do not leave dangling references.
 
 Edit `requirements.yaml` only for affected capabilities, supplied requirement IDs
-and explicit PRD changes;
+and explicit PRD changes, or the missing document/module description repair above;
 preserve other requirements. For new requirements follow the bootstrap skill's
 [ID allocation rules](../prd-twin-index/SKILL.md#2-document-requirements); never renumber.
 Follow the [requirement and capability title and description rule](../prd-twin-index/references/requirements.md#requirement-and-capability-titles-and-descriptions).
