@@ -13,6 +13,10 @@ requirements or capabilities. Read the repo instructions, existing `.prd-twin/`,
 write descriptions for new documents, modules, requirements/capabilities and
 architecture nodes, and refresh affected ones when coverage, roles or key connections
 change. Document/module descriptions require PRD Twin 0.4.0 or a compatible schema.
+Apply the [technology guidance](../prd-twin-index/references/kinds.md#technology)
+to new nodes and to existing nodes the PR touches: set a missing value when evidenced,
+and update or remove it when its evidence changes. Do not backfill untouched nodes.
+Technology requires PRD Twin 0.7.0; with an older pinned CLI, report it instead.
 Keep established IDs, profile aliases, domains, formatting and ordering. Never regenerate the manifest
 or reserialize whole YAML files. Do not modify application code or read secrets.
 
@@ -120,6 +124,7 @@ Inspect newly added paths even when no existing node covers them:
 | New/removed prompt file or prompt consumer | Prompt and caller relations |
 | Renamed/moved evidence path | Paths and references, retaining existing node IDs |
 | Changed architectural calls, queue/data access, deployments | Only the corresponding relations/owners |
+| Changed technology evidence (dependency, image, IaC resource, connection settings) | `technology` of the owning node |
 
 For new nodes apply the bootstrap skill's
 [domain, ID and granularity rules](../prd-twin-index/SKILL.md#4-architecture-domain-by-domain):
