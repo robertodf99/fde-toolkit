@@ -244,6 +244,7 @@ snapshot = {
   active: active?.id,
   relations: [...(active?.querySelectorAll('.relation') || [])].map(row => ({
     id: row.dataset.nodeId, text: row.textContent, label: row.getAttribute('aria-label'),
+    title: row.title, disambiguator: row.querySelector('.relation-id')?.textContent ?? null,
   })),
   injected: !!panel.querySelector('img,script'),
   extra,
@@ -333,7 +334,8 @@ document.querySelector('#panel-relations [data-node-id="web.handler"]').click();
         for node_id, count in [('data.jobs', 2), ('M-1', 2), ('PRD-1', 5), ('FR-1', 4)]:
             with self.subTest(node=node_id):
                 card = self.card_snapshot(node_id, "$('tab-requirements').click();")
-                self.assertEqual(card['tabs'][2]['text'], 'Requirements ' + str(count))
+                label = 'Realized by' if node_id == 'FR-1' else 'Requirements'
+                self.assertEqual(card['tabs'][2]['text'], label + ' ' + str(count))
                 self.assertEqual(len(card['relations']), count)
         card = self.card_snapshot('data.jobs', """
 $('tab-requirements').click();
@@ -413,6 +415,139 @@ extra.detailWidth = $('details').getBoundingClientRect().width;
         self.assertEqual(card['extra']['width'], 600)
         self.assertTrue(card['extra']['sideHidden'])
         self.assertLess(card['extra']['detailWidth'], 600)
+
+    def test_repeated_relation_and_realization_names_show_ids(self):
+        def rename(data):
+            for node in data['nodes']:
+                node['name'] = 'Shared name'
+        mutate(self.root, 'components/web.yaml', rename)
+        for node, tab, expected in [('web.router', 'relations', {'web.api', 'web.handler'}),
+                                    ('FR-1', 'requirements', {'web.router', 'web.handler'})]:
+            with self.subTest(tab=tab):
+                card = self.card_snapshot(node, "$('tab-" + tab + "').click();")
+                duplicates = [row for row in card['relations'] if row['disambiguator']]
+                self.assertEqual({row['id'] for row in duplicates}, expected)
+                for row in duplicates:
+                    self.assertEqual(row['disambiguator'], row['id'])
+                    self.assertEqual(row['title'], row['id'])
+                    self.assertIn(row['id'], row['label'])
+
+    def test_repeated_neighbor_name_disambiguates_both_directions(self):
+        mutate(self.root, 'components/web.yaml', lambda data: data['relations'].append(
+            {'from': 'web.handler', 'to': 'web.router', 'kind': 'calls'}))
+        card = self.card_snapshot('web.router', "$('tab-relations').click();")
+        repeated = [row for row in card['relations'] if row['id'] == 'web.handler']
+        self.assertEqual(len(repeated), 2)
+        self.assertTrue(all(row['disambiguator'] == 'web.handler' for row in repeated))
+
+    def test_area_names_stay_above_full_width_bars_with_aligned_counts(self):
+        self.add_areas()
+        name = 'UC01 · Onboarding and supplier approval across all operating companies'
+        mutate(self.root, 'requirements.yaml', lambda d: d['areas'][0].update(name=name))
+        card = self.card_snapshot('data.jobs', """
+const row = document.querySelector('.area-row'), name = row.querySelector('.area-name');
+const label = row.querySelector('.area-label').getBoundingClientRect();
+const track = row.querySelector('.area-track').getBoundingClientRect();
+const count = row.querySelector('.area-count').getBoundingClientRect();
+extra.title = name.title;
+extra.ellipsized = name.scrollWidth > name.clientWidth && getComputedStyle(name).textOverflow === 'ellipsis';
+extra.barBelow = track.top >= label.bottom;
+extra.fullWidth = Math.abs(track.width - label.width) < 1;
+extra.countAligned = Math.abs(count.right - label.right) < 1;
+""")
+        self.assertEqual(card['extra'], dict(title=name, ellipsized=True, barBelow=True,
+                                             fullWidth=True, countAligned=True))
+        self.assertEqual(card['rows'], [dict(name=name, count='2', width='100%')])
+
+    def test_document_requirements_survive_hidden_modules_but_respect_result_and_edge_filters(self):
+        card = self.card_snapshot('PRD-1', """
+function toggleType(container, name) {
+  [...$(container).querySelectorAll('.toggle')].find(row => row.querySelector('.name').textContent === name).click();
+}
+toggleType('node-types', 'Module');
+$('tab-requirements').click();
+extra.withoutModules = [...$('panel-requirements').querySelectorAll('.relation')].map(row => row.dataset.nodeId).sort();
+toggleType('node-types', 'Requirement'); extra.noRequirements = $('tab-requirements').disabled;
+toggleType('node-types', 'Requirement');
+toggleType('edge-types', 'part_of'); extra.noMembership = $('tab-requirements').disabled;
+""")
+        self.assertEqual(card['extra'], dict(withoutModules=['FR-1', 'FR-2', 'FR-3', 'FR-4', 'FR-5'],
+                                             noRequirements=True, noMembership=True))
+
+    def test_prd_membership_rows_use_honest_headings_without_direction_arrows(self):
+        for node, label, count in [('PRD-1', 'document', 5), ('M-1', 'module', 2)]:
+            with self.subTest(node=node):
+                card = self.card_snapshot(node, """
+$('tab-requirements').click();
+extra.headings = [...$('panel-requirements').querySelectorAll('.relation-heading')].map(e => e.textContent);
+extra.arrows = $('panel-requirements').querySelectorAll('.arrow').length;
+""")
+                self.assertEqual(card['extra'], dict(headings=['In this ' + label + ' ' + str(count)], arrows=0))
+                self.assertTrue(all(row['label'].startswith('Requirement in this ' + label + ':')
+                                    for row in card['relations']))
+
+    def test_search_shortcut_from_checkbox_and_select_preserves_text_entry(self):
+        card = self.card_snapshot('web.router', """
+extra.focuses = [];
+for (const control of [document.querySelector('#node-types input'), $('labels')]) {
+  control.focus();
+  control.dispatchEvent(new KeyboardEvent('keydown', {key: '/', bubbles: true, cancelable: true}));
+  extra.focuses.push(document.activeElement.id);
+}
+$('search').focus();
+const textKey = new KeyboardEvent('keydown', {key: '/', bubbles: true, cancelable: true});
+$('search').dispatchEvent(textKey); extra.textPrevented = textKey.defaultPrevented;
+""")
+        self.assertEqual(card['extra'], dict(focuses=['search', 'search'], textPrevented=False))
+
+    def test_fit_button_remains_horizontal_and_inside_narrow_viewport(self):
+        for width in (600, 900):
+            with self.subTest(width=width):
+                card = self.card_snapshot('web.router', """
+const button = $('fit'), bounds = button.getBoundingClientRect();
+extra.horizontal = getComputedStyle(button).writingMode === 'horizontal-tb' && bounds.width > bounds.height;
+extra.onScreen = bounds.left >= 0 && bounds.right <= innerWidth && bounds.bottom <= innerHeight;
+""", width=width)
+                self.assertEqual(card['extra'], dict(horizontal=True, onScreen=True))
+
+    def test_large_graph_footer_formats_numbers_and_fits_one_line(self):
+        def add_requirements(data):
+            data['requirements'].extend(dict(id='inferred-' + str(i), title='Synthetic capability ' + str(i),
+                                             description='Synthetic test requirement.', source='inferred',
+                                             paths=['apps/api'], realized_by=['web.router'])
+                                         for i in range(1000))
+        mutate(self.root, 'requirements.yaml', add_requirements)
+        card = self.card_snapshot('web.router', """
+const footer = $('counts');
+extra.text = footer.textContent;
+extra.oneLine = getComputedStyle(footer).whiteSpace === 'nowrap' && footer.scrollWidth <= footer.clientWidth;
+""")
+        self.assertEqual(card['extra'], dict(text='1,025/1,025 nodes · 1,046/1,046 edges', oneLine=True))
+
+    def test_muted_inspector_and_sidebar_text_meets_contrast(self):
+        card = self.card_snapshot('web.api', r"""
+function luminance(rgb) {
+  return rgb.match(/\d+/g).slice(0, 3).map(Number).map(c => {
+    c /= 255; return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4;
+  }).reduce((total, c, i) => total + c * [.2126, .7152, .0722][i], 0);
+}
+const background = luminance(getComputedStyle($('details')).backgroundColor);
+extra.contrast = [...document.querySelectorAll('summary, .filter-count, .breadcrumb, .node-id, #details th, .tab-count')]
+  .map(el => (luminance(getComputedStyle(el).color) + .05) / (background + .05));
+""")
+        self.assertTrue(card['extra']['contrast'])
+        self.assertGreaterEqual(min(card['extra']['contrast']), 4.5)
+
+    def test_self_relation_is_marked_and_preserves_current_tab(self):
+        card = self.card_snapshot('data.jobs', """
+$('tab-relations').click();
+const self = $('panel-relations').querySelector('[data-node-id="data.jobs"]');
+extra.self = self.querySelector('.self-label')?.textContent;
+self.click();
+""")
+        self.assertEqual(card['extra'], dict(self=' (self)'))
+        self.assertEqual(card['id'], 'data.jobs')
+        self.assertEqual(card['active'], 'panel-relations')
 
     def test_hostile_card_and_relation_text_is_literal(self):
         self.add_areas()

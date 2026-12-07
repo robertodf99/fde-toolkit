@@ -18,18 +18,18 @@ button:hover { background: #26262b; color: #ededf0; }
 #sidebar { position: fixed; left: 0; top: 0; bottom: 0; width: 232px; display: flex; flex-direction: column; background: #161619; border-right: 1px solid #26262b; }
 #sidebar header { position: relative; padding: 14px 14px 10px; border-bottom: 1px solid #26262b; }
 h1 { font-size: 13px; font-weight: 600; color: #ededf0; margin: 0 24px 0 0; overflow-wrap: anywhere; }
-#collapse { position: absolute; right: 10px; top: 10px; border: 0; padding: 2px 6px; background: transparent; color: #6c6c75; font-size: 18px; }
+#collapse { position: absolute; right: 10px; top: 10px; border: 0; padding: 2px 6px; background: transparent; color: #8b8b94; font-size: 18px; }
 #controls { overflow-y: auto; scrollbar-width: thin; flex: 1; padding: 4px 14px 10px; }
 .search-field { position: relative; margin-top: 10px; }
 #search { width: 100%; padding: 6px 25px 6px 8px; background: #1e1e22; border: 1px solid #2b2b31; border-radius: 5px; }
-#search::placeholder { color: #6c6c75; }
-.search-field kbd { position: absolute; right: 9px; top: 7px; color: #6c6c75; font: 11px ui-monospace, monospace; pointer-events: none; }
-#matches { font-size: 11px; margin-top: 5px; color: #7d7d86; }
+#search::placeholder { color: #8b8b94; }
+.search-field kbd { position: absolute; right: 9px; top: 7px; color: #8b8b94; font: 11px ui-monospace, monospace; pointer-events: none; }
+#matches { font-size: 11px; margin-top: 5px; color: #9a9aa3; }
 #matches:empty { display: none; }
 details { padding: 10px 0 4px; }
-summary { display: flex; align-items: center; gap: 5px; cursor: pointer; font-size: 11.5px; color: #7d7d86; list-style: none; user-select: none; }
+summary { display: flex; align-items: center; gap: 5px; cursor: pointer; font-size: 11.5px; color: #9a9aa3; list-style: none; user-select: none; }
 summary::-webkit-details-marker { display: none; }
-summary::before { content: '›'; color: #6c6c75; }
+summary::before { content: '›'; color: #8b8b94; }
 details[open] > summary::before { transform: rotate(90deg); }
 .section-count { margin-left: auto; font-variant-numeric: tabular-nums; }
 .options { padding-top: 4px; }
@@ -39,60 +39,64 @@ details[open] > summary::before { transform: rotate(90deg); }
 .dot { width: 7px; height: 7px; border-radius: 2px; flex: 0 0 7px; }
 .line-swatch { display: block; width: 14px; height: 4px; flex: 0 0 14px; }
 .line-swatch svg { display: block; width: 14px; }
-.legend-note { color: #6c6c75; font-size: 10px; line-height: 1.4; padding-top: 5px; }
+.legend-note { color: #8b8b94; font-size: 10px; line-height: 1.4; padding-top: 5px; }
 .toggle .name { flex: 1; overflow-wrap: anywhere; }
 .toggle input, .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
-.filter-count { margin-left: auto; color: #6c6c75; font-size: 11.5px; font-variant-numeric: tabular-nums; }
-.toggle.off { color: #6c6c75; }
+.filter-count { margin-left: auto; color: #8b8b94; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.toggle.off { color: #8b8b94; }
 .toggle.off .dot, .toggle.off .line-swatch { opacity: .3; }
 .area-legend { display: flex; align-items: center; gap: 9px; padding: 5px 0; overflow-wrap: anywhere; }
 .setting { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; }
-.setting input { accent-color: #7d7d86; }
+.setting input { accent-color: #9a9aa3; }
 select { padding: 4px; max-width: 125px; }
-footer { padding: 9px 14px; border-top: 1px solid #26262b; font-size: 11.5px; color: #6c6c75; }
+footer { padding: 9px 8px; border-top: 1px solid #26262b; font-size: 10px; color: #8b8b94; white-space: nowrap; }
 #show-sidebar { position: fixed; top: 12px; left: 12px; }
 #tools { position: fixed; right: 16px; bottom: 16px; display: flex; align-items: center; gap: 12px; }
 body.inspecting #tools { right: 346px; }
 #fit { border-radius: 0; background: #161619; border-color: #26262b; }
-#hint { font-size: 11px; color: #7d7d86; }
+#hint { font-size: 11px; color: #9a9aa3; }
 #details { position: fixed; right: 0; top: 0; bottom: 0; width: 330px; background: #161619; border-left: 1px solid #26262b; display: flex; flex-direction: column; }
 #detail-header { padding: 14px 16px 12px; border-bottom: 1px solid #26262b; position: relative; }
-#close-details { position: absolute; right: 10px; top: 9px; padding: 3px 6px; border: 0; background: transparent; color: #6c6c75; }
-.breadcrumb { color: #6c6c75; font-size: 11.5px; padding-right: 20px; overflow-wrap: anywhere; }
+#close-details { position: absolute; right: 10px; top: 9px; padding: 3px 6px; border: 0; background: transparent; color: #8b8b94; }
+.breadcrumb { color: #8b8b94; font-size: 11.5px; padding-right: 20px; overflow-wrap: anywhere; }
 .node-title { display: flex; align-items: baseline; gap: 8px; margin-top: 6px; }
 .node-title .dot { width: 9px; height: 9px; flex-basis: 9px; }
 #details h2 { font-size: 15px; font-weight: 600; color: #f2f2f5; margin: 0; overflow-wrap: anywhere; min-width: 0; }
-.node-id { color: #6c6c75; font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; margin-top: 2px; overflow-wrap: anywhere; }
+.node-id { color: #8b8b94; font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; margin-top: 2px; overflow-wrap: anywhere; }
 #detail-content { display: flex; flex-direction: column; min-height: 0; flex: 1; }
 .tabs { display: flex; gap: 14px; padding: 0 16px; border-bottom: 1px solid #26262b; }
-.tabs button { padding: 9px 0; background: transparent; border: 0; border-bottom: 1px solid transparent; border-radius: 0; font-size: 11.5px; color: #7d7d86; white-space: nowrap; }
+.tabs button { padding: 9px 0; background: transparent; border: 0; border-bottom: 1px solid transparent; border-radius: 0; font-size: 11.5px; color: #9a9aa3; white-space: nowrap; }
 .tabs button[aria-selected=true] { color: #ededf0; border-bottom-color: #ededf0; }
-.tabs button:disabled { color: #6c6c75; opacity: .55; cursor: default; }
-.tabs .tab-count { color: #6c6c75; }
+.tabs button:disabled { color: #8b8b94; cursor: default; }
+.tabs .tab-count { color: #8b8b94; }
 [role=tabpanel] { padding: 14px 16px; overflow-y: auto; scrollbar-width: thin; min-height: 0; }
 #details p { margin: 0 0 14px; color: #c4c4cb; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
-#details table { width: 100%; border-collapse: collapse; }
+#details table { width: 100%; border-collapse: collapse; table-layout: fixed; }
 #details th, #details td { text-align: left; vertical-align: top; border-top: 1px solid #222227; padding: 5px 0; font-weight: 400; overflow-wrap: anywhere; }
-#details th { color: #6c6c75; width: 78px; }
-.area-row { display: flex; align-items: center; gap: 6px; margin: 3px 0; }
-.area-track { width: 40%; flex-shrink: 0; }
+#details th { color: #8b8b94; width: 78px; }
+.area-row { margin: 3px 0 9px; }
+.area-track { display: block; width: 100%; margin-top: 4px; }
 .area-bar { display: block; height: 4px; border-radius: 1px; }
-.area-label { color: #7d7d86; font-size: 11px; min-width: 0; }
-.muted { color: #7d7d86; line-height: 1.55; }
+.area-label { display: flex; gap: 8px; color: #9a9aa3; font-size: 11px; min-width: 0; }
+.area-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.area-count { margin-left: auto; font-variant-numeric: tabular-nums; }
+.muted { color: #9a9aa3; line-height: 1.55; }
 .relation-group + .relation-group { margin-top: 14px; }
-.relation-heading { display: flex; justify-content: space-between; color: #7d7d86; font-size: 11.5px; font-weight: 400; margin: 0 0 3px; }
+.relation-heading { display: flex; justify-content: space-between; color: #9a9aa3; font-size: 11.5px; font-weight: 400; margin: 0 0 3px; }
 .relation { display: flex; align-items: center; gap: 8px; min-height: 24px; width: 100%; padding: 3px 0; text-align: left; border: 0; background: transparent; border-radius: 0; overflow-wrap: anywhere; }
 .relation:hover { background: #1f1f24; }
-.relation .arrow { color: #6c6c75; width: 12px; flex-shrink: 0; }
-.relation .relation-name { min-width: 0; }
-#empty { position: fixed; top: 48%; left: 50%; color: #7d7d86; pointer-events: none; }
+.relation .arrow { color: #8b8b94; width: 12px; flex-shrink: 0; }
+.relation .relation-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.relation-id { color: #8b8b94; font: 10.5px ui-monospace, SFMono-Regular, Menlo, monospace; max-width: 55%; min-width: 35px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.self-label { color: #8b8b94; flex-shrink: 0; font-size: 11px; }
+#empty { position: fixed; top: 48%; left: 50%; color: #9a9aa3; pointer-events: none; }
 @media (max-width: 900px) { #hint { display: none; } }
 @media (max-width: 700px) {
   #sidebar { width: 200px; }
   #details { width: min(330px, calc(100vw - 48px)); }
   body.inspecting #sidebar, body.inspecting #show-sidebar { display: none; }
-  body.inspecting #tools { right: auto; left: 4px; bottom: 8px; }
-  body.inspecting #fit { writing-mode: vertical-rl; padding: 8px; }
+  body.inspecting #tools { right: 12px; bottom: 12px; }
+  body.inspecting [role=tabpanel] { padding-bottom: 56px; }
 }
 </style>
 </head>
@@ -129,9 +133,9 @@ body.inspecting #tools { right: 346px; }
 const data = JSON.parse(document.getElementById('twin-data').textContent);
 const $ = id => document.getElementById(id);
 $('profile').textContent = data.profile;
-$('edge-total').textContent = data.edges.length.toLocaleString();
-$('node-total').textContent = data.nodes.length.toLocaleString();
-$('area-total').textContent = data.areas.length.toLocaleString();
+$('edge-total').textContent = data.edges.length.toLocaleString('en');
+$('node-total').textContent = data.nodes.length.toLocaleString('en');
+$('area-total').textContent = data.areas.length.toLocaleString('en');
 document.title = data.profile + ' · PRD Twin';
 const canvas = $('graph'), ctx = canvas.getContext('2d');
 const byId = new Map(data.nodes.map(n => [n.id, n]));
@@ -253,11 +257,11 @@ function makeToggles(target, values, category, colour, display = value => value,
     input.setAttribute('aria-label', display(value));
     const count = document.createElement('span'); count.className = 'filter-count';
     const total = (category === 'edges' ? data.edges : data.nodes).filter(item => (category === 'edges' ? item.kind : item.core) === value).length;
-    count.textContent = total.toLocaleString();
+    count.textContent = total.toLocaleString('en');
     input.addEventListener('change', () => {
       if (input.checked) hidden[category].delete(value); else hidden[category].add(value);
       label.classList.toggle('off', !input.checked);
-      count.textContent = input.checked ? total.toLocaleString() : 'hidden';
+      count.textContent = input.checked ? total.toLocaleString('en') : 'hidden';
       rebuild();
     });
     label.append(swatch, text, count, input); $(target).append(label);
@@ -287,9 +291,9 @@ function rebuild() {
   if (selected && !visible.has(selected.id)) select(null);
   else if (selected) renderDetails(selected);
   hovered = null;
-  $('counts').textContent = nodes.length + ' / ' + data.nodes.length + ' nodes · ' + edges.length + ' / ' + allEdges.length + ' edges';
+  $('counts').textContent = nodes.length.toLocaleString('en') + '/' + data.nodes.length.toLocaleString('en') + ' nodes · ' + edges.length.toLocaleString('en') + '/' + allEdges.length.toLocaleString('en') + ' edges';
   $('empty').hidden = nodes.length !== 0;
-  $('matches').textContent = query ? nodes.length + ' matching nodes' : '';
+  $('matches').textContent = query ? nodes.length.toLocaleString('en') + ' matching nodes' : '';
   reheat();
 }
 function emphasis(n) {
@@ -437,7 +441,7 @@ function element(tag, text, className) {
 }
 function typeSwatch(node) {
   const swatch = element('span', '', 'dot');
-  swatch.style.backgroundColor = data.colours[node.core] || '#7d7d86';
+  swatch.style.backgroundColor = data.colours[node.core] || '#9a9aa3';
   swatch.setAttribute('aria-hidden', 'true');
   return swatch;
 }
@@ -452,10 +456,10 @@ function requirementRelations(node, relations) {
   if (node.core !== 'Document' && node.core !== 'Module') {
     return relations.filter(row => row.target.core === 'Requirement');
   }
-  // Follow visible membership links down the PRD hierarchy, without revisiting cycles.
-  const children = new Map();
-  for (const edge of edges) {
-    if (edge.core !== 'part_of') continue;
+  // Hidden intermediate nodes do not sever membership; only visible results are listed.
+  const visible = new Set(nodes.map(member => member.id)), children = new Map();
+  for (const edge of allEdges) {
+    if (edge.core !== 'part_of' || hidden.edges.has(edge.kind)) continue;
     if (!children.has(edge.target.id)) children.set(edge.target.id, []);
     children.get(edge.target.id).push(edge);
   }
@@ -464,29 +468,43 @@ function requirementRelations(node, relations) {
     for (const edge of children.get(pending.pop()) || []) {
       if (visited.has(edge.source.id)) continue;
       visited.add(edge.source.id); pending.push(edge.source.id);
-      if (edge.source.core === 'Requirement') result.push({edge, target: edge.source, outgoing: false});
+      if (edge.source.core === 'Requirement' && visible.has(edge.source.id)) result.push({edge, target: edge.source, outgoing: false});
     }
   }
   return result;
 }
-function appendRelations(panel, rows) {
-  const groups = new Map();
+function appendRelations(panel, rows, membershipLabel = null) {
+  const groups = new Map(), names = new Map();
+  for (const {target} of rows) {
+    names.set(target.name, (names.get(target.name) || 0) + 1);
+  }
   for (const row of rows) {
-    if (!groups.has(row.edge.kind)) groups.set(row.edge.kind, []);
-    groups.get(row.edge.kind).push(row);
+    const kind = membershipLabel || row.edge.kind;
+    if (!groups.has(kind)) groups.set(kind, []);
+    groups.get(kind).push(row);
   }
   for (const [kind, members] of [...groups].sort(([a], [b]) => a.localeCompare(b))) {
     const group = element('section', '', 'relation-group');
-    const title = kind.replace(/_/g, ' ');
+    const title = membershipLabel || kind.replace(/_/g, ' ');
     const heading = element('h3', title.charAt(0).toUpperCase() + title.slice(1), 'relation-heading');
-    heading.append(element('span', ' ' + members.length)); group.append(heading);
+    heading.append(element('span', ' ' + members.length.toLocaleString('en'))); group.append(heading);
     for (const {target, outgoing} of members.sort((a, b) => a.target.name.localeCompare(b.target.name))) {
       const button = element('button', '', 'relation'); button.type = 'button';
-      button.dataset.nodeId = target.id;
-      button.setAttribute('aria-label', (outgoing ? 'Outgoing ' : 'Incoming ') + title + ': ' + target.name);
-      const arrow = element('span', outgoing ? '→' : '←', 'arrow'); arrow.setAttribute('aria-hidden', 'true');
-      button.append(arrow, typeSwatch(target), element('span', target.name, 'relation-name'));
-      button.addEventListener('click', () => { select(target); $('tab-overview').focus(); });
+      button.dataset.nodeId = target.id; button.title = target.id;
+      const duplicate = names.get(target.name) > 1, self = target === selected;
+      const relationLabel = membershipLabel ? 'Requirement ' + membershipLabel.toLowerCase() : (outgoing ? 'Outgoing ' : 'Incoming ') + title;
+      button.setAttribute('aria-label', relationLabel + ': ' + target.name + (duplicate ? ' (' + target.id + ')' : '') + (self ? ' (self)' : ''));
+      if (!membershipLabel) {
+        const arrow = element('span', outgoing ? '→' : '←', 'arrow'); arrow.setAttribute('aria-hidden', 'true');
+        button.append(arrow);
+      }
+      button.append(typeSwatch(target), element('span', target.name, 'relation-name'));
+      if (duplicate) button.append(element('span', target.id, 'relation-id'));
+      if (self) button.append(element('span', ' (self)', 'self-label'));
+      button.addEventListener('click', () => {
+        if (self) return;
+        select(target); $('tab-overview').focus();
+      });
       group.append(button);
     }
     panel.append(group);
@@ -513,9 +531,10 @@ function overview(node, panel) {
       const bar = element('i', '', 'area-bar');
       bar.style.width = (100 * counts[area.id] / maximum) + '%'; bar.style.backgroundColor = area.colour;
       bar.setAttribute('aria-hidden', 'true'); track.append(bar);
-      const label = element('span', '', 'area-label');
-      label.append(element('span', area.name, 'area-name'), document.createTextNode(' · '), element('span', counts[area.id], 'area-count'));
-      row.append(track, label); list.append(row);
+      const label = element('span', '', 'area-label'), name = element('span', area.name, 'area-name');
+      name.title = area.name;
+      label.append(name, element('span', counts[area.id].toLocaleString('en'), 'area-count'));
+      row.append(label, track); list.append(row);
     }
     if (!members.length) list.append(element('span', 'This node is not linked to any area and floats between clouds.', 'muted'));
     field('Areas', list);
@@ -539,10 +558,10 @@ function renderDetails(node) {
   const requirements = [...new Map(requirementRelations(node, relations).map(row => [row.target.id, row])).values()];
   const tabs = element('div', '', 'tabs'); tabs.setAttribute('role', 'tablist'); tabs.setAttribute('aria-label', 'Node details');
   panel.append(tabs);
-  for (const [name, label, rows] of [['overview', 'Overview', null], ['relations', 'Relations', relations], ['requirements', 'Requirements', requirements]]) {
+  for (const [name, label, rows] of [['overview', 'Overview', null], ['relations', 'Relations', relations], ['requirements', node.core === 'Requirement' ? 'Realized by' : 'Requirements', requirements]]) {
     const tab = element('button', label); tab.type = 'button'; tab.id = 'tab-' + name;
     tab.setAttribute('role', 'tab'); tab.setAttribute('aria-controls', 'panel-' + name);
-    if (rows) { tab.append(element('span', ' ' + rows.length, 'tab-count')); tab.disabled = !rows.length; }
+    if (rows) { tab.append(element('span', ' ' + rows.length.toLocaleString('en'), 'tab-count')); tab.disabled = !rows.length; }
     tab.addEventListener('click', () => activateTab(name));
     tab.addEventListener('keydown', event => {
       const enabled = [...tabs.children].filter(button => !button.disabled);
@@ -558,7 +577,8 @@ function renderDetails(node) {
     const body = element('div', ''); body.id = 'panel-' + name;
     body.setAttribute('role', 'tabpanel'); body.setAttribute('aria-labelledby', tab.id); body.tabIndex = 0;
     if (!rows) overview(node, body);
-    else appendRelations(body, rows);
+    else appendRelations(body, rows, name === 'requirements' && ['Document', 'Module'].includes(node.core)
+      ? 'In this ' + node.core.toLowerCase() : null);
     panel.append(body);
   }
   if ($('tab-' + activeTab).disabled) activeTab = 'overview';
@@ -633,8 +653,10 @@ $('close-details').addEventListener('click', () => select(null));
 document.addEventListener('pointerdown', () => { initialFit = false; }, {once: true});
 document.addEventListener('keydown', event => {
   initialFit = false;
-  if (event.key === '/' && !event.ctrlKey && !event.metaKey && !event.altKey &&
-      !event.target.closest?.('input, textarea, select, [contenteditable=true]')) {
+  const target = event.target;
+  const textEntry = target.isContentEditable || target instanceof HTMLTextAreaElement ||
+    (target instanceof HTMLInputElement && !['checkbox', 'radio', 'button', 'submit', 'reset', 'range', 'color', 'file', 'image', 'hidden'].includes(target.type));
+  if (event.key === '/' && !event.ctrlKey && !event.metaKey && !event.altKey && !textEntry) {
     event.preventDefault();
     if (matchMedia('(max-width: 700px)').matches) select(null);
     $('sidebar').hidden = false; $('show-sidebar').hidden = true;

@@ -215,11 +215,12 @@ Adjust labels and arrows under Display.
 Hover highlights neighbours; click opens the docked inspector. Overview shows
 the node identity, description, kind, domain and linked areas where applicable.
 Relations groups visible links by type, with arrows for direction; Requirements
-shows linked requirements (including descendants of documents and modules), or
-realizations for a requirement. Click a row to select its node. Empty tabs are
-disabled, and lists follow the current search and type filters. Drag nodes or pan
-the background, scroll to zoom, use **Fit graph** to reframe, and press Esc to clear
-selection.
+shows linked requirements, including descendants of documents and modules. A
+requirement has a **Realized by** tab instead. Click a row to select its node;
+repeated names include node IDs. Empty tabs are disabled. Lists follow visible
+results and enabled edge types; hiding modules keeps document requirements
+available. Drag nodes or pan the background, scroll to zoom, use **Fit graph** to
+reframe, and press Esc to clear selection.
 
 Optional product areas appear as soft, labelled clouds behind their members,
 with a legend and **Show clouds** toggle under Areas. Membership flows from a
