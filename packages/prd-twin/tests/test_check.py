@@ -299,10 +299,12 @@ class CheckTests(unittest.TestCase):
                 self.assertIn(('error', 'Requirement FR-1 flow step 1: unknown node missing'),
                               [(i.level, i.msg) for i in issues])
         issues = self.with_flow([dict(sample_flow()[0], kind='unknown')])
-        self.assertIn(('error', 'Requirement FR-1 flow step 1: unknown relation kind unknown'),
-                      [(i.level, i.msg) for i in issues])
+        self.assertEqual([(i.level, i.msg) for i in issues], [
+            ('error', 'Requirement FR-1 flow step 1: unknown relation kind unknown')])
 
     def test_flow_requires_declared_direction_and_core_not_derived_links(self):
+        mutate(self.root, 'profile.yaml', lambda d: d['relation_kinds'].update(
+            realized_by={'core': 'realized_by'}))
         for step in (dict(sample_flow()[0], **{'from': 'web.handler', 'to': 'web.router'}),
                      dict(sample_flow()[0], kind='writes'),
                      dict(sample_flow()[0], **{'from': 'FR-1', 'to': 'web.handler', 'kind': 'realized_by'})):

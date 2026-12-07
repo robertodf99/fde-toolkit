@@ -85,7 +85,7 @@ def check(model):
                     issue(requirement, f'{prefix}: unknown node {endpoint}')
             if step.kind not in model.profile.relation_kinds:
                 issue(requirement, f'{prefix}: unknown relation kind {step.kind}')
-            if (step.from_id, step.to_id, step.core) not in declared_relations:
+            elif (step.from_id, step.to_id, step.core) not in declared_relations:
                 issue(requirement, f'{prefix}: no declared relation {step.from_id} -> {step.to_id} ({step.kind})')
             if previous and not previous.intersection(endpoints):
                 issue(requirement, f'{prefix} shares no node with step {position - 1}', 'warning')
