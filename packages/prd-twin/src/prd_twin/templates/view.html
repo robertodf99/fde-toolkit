@@ -83,8 +83,9 @@ body.inspecting #tools { right: 346px; }
 .area-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .area-count { margin-left: auto; font-variant-numeric: tabular-nums; }
 .muted { color: #9a9aa3; line-height: 1.55; }
-.flow-controls { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
-.flow-controls span { color: #9a9aa3; font-variant-numeric: tabular-nums; }
+.flow-controls { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+#flow-status { display: block; color: #9a9aa3; font-variant-numeric: tabular-nums; margin-bottom: 12px; }
+#flow-whole[aria-pressed=true] { border-color: #6f9dcc; background: #232b35; }
 .flow-controls button:disabled { opacity: .45; cursor: default; }
 .flow-step, .flow-link { display: block; width: 100%; text-align: left; padding: 10px; margin-bottom: 6px; border: 1px solid #2b2b31; background: transparent; overflow-wrap: anywhere; }
 .flow-step[aria-current=step] { background: #232b35; border-color: #6f9dcc; }
@@ -194,7 +195,7 @@ const hidden = {edges: new Set(), nodes: new Set()};
 let nodes = [], edges = [], neighbours = new Map(), selected = null, hovered = null;
 let query = '', width = 0, height = 0, scale = 1, tx = 0, ty = 0;
 let framePending = false, ticksLeft = 0, dragging = null, pointer = null;
-let initialFit = true, activeTab = 'overview', flowPosition = 0;
+let initialFit = true, activeTab = 'overview', flowPosition = null;
 let sizing = 'degree', labelMode = 'auto', showArrows = false;
 let showClouds = areas.size > 0;
 let degreeMin = 0, degreeMax = 0;
@@ -334,15 +335,19 @@ function rebuild() {
   $('matches').textContent = query ? nodes.length.toLocaleString('en') + ' matching nodes' : '';
   reheat();
 }
+function activeFlow() {
+  return activeTab === 'flow' ? selected?.flow || [] : [];
+}
 function activeFlowStep() {
-  return activeTab === 'flow' ? selected?.flow?.[flowPosition] || null : null;
+  return activeFlow()[flowPosition] || null;
 }
 function flowEdge(step) {
   return edges.find(e => e.source.id === step.from && e.target.id === step.to && e.core === step.core);
 }
 function emphasis(n) {
-  const step = activeFlowStep();
-  if (step) return n.id === step.from || n.id === step.to;
+  const flow = activeFlow();
+  if (flow.length) return flow.some((step, position) =>
+    (flowPosition === null || position === flowPosition) && (n.id === step.from || n.id === step.to));
   const focus = hovered || selected;
   return !focus || neighbours.get(focus.id)?.has(n.id);
 }
@@ -365,8 +370,15 @@ function draw() {
   ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
   ctx.clearRect(0, 0, width, height);
   ctx.translate(tx, ty); ctx.scale(scale, scale);
-  const focus = hovered || selected, step = activeFlowStep();
-  const activeEdge = step ? flowEdge(step) : null;
+  const focus = hovered || selected, flow = activeFlow(), step = activeFlowStep();
+  const activeEdges = new Map();
+  flow.forEach((step, position) => {
+    if (flowPosition !== null && position !== flowPosition) return;
+    const edge = flowEdge(step);
+    if (!edge) return;
+    if (!activeEdges.has(edge)) activeEdges.set(edge, []);
+    activeEdges.get(edge).push(position + 1);
+  });
   const earlierEdges = new Set(step ? selected.flow.slice(0, flowPosition).map(flowEdge) : []);
   const groups = visibleAreas();
   ctx.globalAlpha = focus ? .035 : .10;
@@ -377,8 +389,8 @@ function draw() {
   // Edges and nodes each have one drawing pass; all geometry stays on canvas.
   for (const e of edges) {
     const a = e.source, b = e.target, bright = emphasis(a) && emphasis(b);
-    const active = e === activeEdge, earlier = earlierEdges.has(e);
-    ctx.globalAlpha = step ? (active ? 1 : earlier ? .25 : .035) : bright ? (focus ? .9 : edgeAlpha) : .035;
+    const active = activeEdges.has(e), earlier = earlierEdges.has(e);
+    ctx.globalAlpha = flow.length ? (active ? 1 : earlier ? .25 : .035) : bright ? (focus ? .9 : edgeAlpha) : .035;
     ctx.strokeStyle = ctx.fillStyle = active ? '#ffffff' : data.edgeColours[e.core] || '#888894';
     ctx.lineWidth = (active ? 3.5 : bright && focus ? 1.8 : 1.15) / Math.sqrt(scale);
     const pattern = dashPattern(e.core);
@@ -412,15 +424,17 @@ function draw() {
     }
   }
   drawLabels(drawAreaLabels(groups));
-  if (activeEdge) {
-    const a = activeEdge.source, b = activeEdge.target;
+  for (const [edge, positions] of activeEdges) {
+    const a = edge.source, b = edge.target;
     const x = a === b ? a.x + radius(a) * 2 : (a.x + b.x) / 2;
     const y = a === b ? a.y - radius(a) * 2 : (a.y + b.y) / 2;
-    ctx.globalAlpha = 1; ctx.fillStyle = '#141418';
-    ctx.beginPath(); ctx.arc(x, y, 11 / scale, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const label = positions.join(', ');
     ctx.font = '600 ' + (12 / scale) + 'px -apple-system, BlinkMacSystemFont, sans-serif';
-    ctx.fillText(String(flowPosition + 1), x, y);
+    const badgeRadius = Math.max(11 / scale, ctx.measureText(label).width / 2 + 4 / scale);
+    ctx.globalAlpha = 1; ctx.fillStyle = '#141418';
+    ctx.beginPath(); ctx.arc(x, y, badgeRadius, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(label, x, y);
   }
   ctx.globalAlpha = 1;
 }
@@ -477,18 +491,20 @@ function drawLabels(placed) {
     ctx.fillText(n.label, n.x, n.y + r + 6 / scale);
   }
 }
-function fit() {
-  if (!nodes.length) return;
+function fit(fitNodes = nodes, minimumScale = .08) {
+  if (!fitNodes.length) return;
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-  for (const n of nodes) {
+  for (const n of fitNodes) {
     minX = Math.min(minX, n.x - radius(n)); maxX = Math.max(maxX, n.x + radius(n));
     minY = Math.min(minY, n.y - radius(n)); maxY = Math.max(maxY, n.y + radius(n));
   }
-  const sidebar = $('sidebar').getBoundingClientRect();
-  const left = sidebar.width ? sidebar.right + 30 : 40;
-  const right = $('details').hidden ? width - 40 : $('details').getBoundingClientRect().left - 30;
+  // Measure final dock geometry so opening transitions cannot hide fitted nodes.
+  const sidebar = $('sidebar');
+  const sideWidth = sidebar.hidden || sidebar.classList.contains('dock-closed') ? 0 : sidebar.offsetWidth;
+  const left = sideWidth ? sideWidth + 30 : 40;
+  const right = selected ? width - $('details').offsetWidth - 30 : width - 40;
   const available = Math.max(100, right - left);
-  scale = Math.max(.08, Math.min(2, available / (maxX - minX + 100), (height - 160) / (maxY - minY + 100)));
+  scale = Math.max(minimumScale, Math.min(2, available / (maxX - minX + 100), (height - 160) / (maxY - minY + 100)));
   tx = left + available / 2 - (minX + maxX) / 2 * scale;
   ty = height / 2 - (minY + maxY) / 2 * scale;
   schedule();
@@ -517,7 +533,7 @@ function appendFlows(panel, rows) {
     button.type = 'button'; button.dataset.requirementId = requirement.id;
     button.append(element('span', (positions.length === 1 ? 'Step ' : 'Steps ') + positions.map(p => p + 1).join(', '), 'flow-positions'));
     button.addEventListener('click', () => {
-      select(requirement); flowPosition = positions[0]; activateTab('flow');
+      select(requirement); activateTab('flow', false); jumpToStep(positions[0]);
     });
     panel.append(button);
   }
@@ -534,12 +550,13 @@ function panToStep(step) {
   initialFit = false;
 }
 function updateFlow(pan = false) {
-  const step = activeFlowStep();
-  if (!step) return;
-  const flow = selected.flow;
-  $('flow-back').disabled = flowPosition === 0;
-  $('flow-next').disabled = flowPosition === flow.length - 1;
-  $('flow-status').textContent = 'Step ' + (flowPosition + 1) + ' of ' + flow.length;
+  const flow = activeFlow();
+  if (!flow.length) return;
+  const whole = flowPosition === null;
+  $('flow-back').disabled = whole || flowPosition === 0;
+  $('flow-next').disabled = !whole && flowPosition === flow.length - 1;
+  $('flow-whole').setAttribute('aria-pressed', String(whole));
+  $('flow-status').textContent = whole ? 'Whole flow · ' + flow.length + ' steps' : 'Step ' + (flowPosition + 1) + ' of ' + flow.length;
   for (const row of $('panel-flow').querySelectorAll('.flow-step')) {
     const position = Number(row.dataset.position), visible = !!flowEdge(flow[position]);
     if (position === flowPosition) row.setAttribute('aria-current', 'step');
@@ -547,7 +564,12 @@ function updateFlow(pan = false) {
     row.classList.toggle('flow-hidden', !visible);
     row.title = visible ? '' : 'Hidden by filters';
   }
-  if (pan) panToStep(step);
+  if (pan) {
+    if (whole) {
+      initialFit = false;
+      fit(nodes.filter(n => flow.some(step => step.from === n.id || step.to === n.id)), 0);
+    } else panToStep(flow[flowPosition]);
+  }
   schedule();
 }
 function jumpToStep(position) {
@@ -556,12 +578,15 @@ function jumpToStep(position) {
 }
 function appendFlow(panel, flow) {
   const controls = element('div', '', 'flow-controls');
-  const back = element('button', 'Back'), next = element('button', 'Next'), status = element('span', '');
-  back.type = next.type = 'button'; back.id = 'flow-back'; next.id = 'flow-next'; status.id = 'flow-status';
+  const back = element('button', 'Back'), next = element('button', 'Next'), whole = element('button', 'Whole flow');
+  const status = element('span', '');
+  back.type = next.type = whole.type = 'button';
+  back.id = 'flow-back'; next.id = 'flow-next'; whole.id = 'flow-whole'; status.id = 'flow-status';
   status.setAttribute('role', 'status');
   back.addEventListener('click', () => jumpToStep(flowPosition - 1));
-  next.addEventListener('click', () => jumpToStep(flowPosition + 1));
-  controls.append(back, status, next); panel.append(controls);
+  next.addEventListener('click', () => jumpToStep(flowPosition === null ? 0 : flowPosition + 1));
+  whole.addEventListener('click', () => { flowPosition = null; updateFlow(true); });
+  controls.append(back, whole, next); panel.append(controls, status);
   flow.forEach((step, position) => {
     const button = element('button', String(position + 1), 'flow-step');
     button.type = 'button'; button.dataset.position = position;
@@ -604,6 +629,7 @@ function overview(node, panel) {
   panel.append(table);
 }
 function activateTab(name, pan = true) {
+  if (name === 'flow' && activeTab !== 'flow') flowPosition = null;
   activeTab = name;
   for (const tab of $('detail-content').querySelectorAll('[role=tab]')) {
     const current = tab.id === 'tab-' + name;
@@ -651,7 +677,7 @@ function renderDetails(node) {
   activateTab(activeTab, false);
 }
 function select(node) {
-  selected = node; activeTab = 'overview'; flowPosition = 0;
+  selected = node; activeTab = 'overview'; flowPosition = null;
   setVisible($('details'), !!node);
   document.body.classList.toggle('inspecting', !!node);
   if (node) renderDetails(node);
@@ -713,7 +739,7 @@ $('sizing').addEventListener('change', () => { sizing = $('sizing').value; updat
 $('labels').addEventListener('change', () => { labelMode = $('labels').value; schedule(); });
 $('arrows').addEventListener('change', () => { showArrows = $('arrows').checked; schedule(); });
 $('clouds').addEventListener('change', () => { showClouds = $('clouds').checked; updateAreaForces(); reheat(); });
-$('fit').addEventListener('click', fit);
+$('fit').addEventListener('click', () => fit());
 $('close-details').addEventListener('click', () => select(null));
 // Reframe once after startup settles, unless the user has already started exploring.
 document.addEventListener('pointerdown', () => { initialFit = false; }, {once: true});

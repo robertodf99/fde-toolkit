@@ -227,10 +227,13 @@ Non-matches and their edges leave the simulation; matching nodes stay highlighte
 Adjust labels and arrows under Display.
 Hover highlights neighbours; click opens the docked inspector. Overview shows
 the node identity, description, kind, technology, domain and linked areas where applicable.
-Requirements with a flow have a **Flow** tab with numbered steps, **Back** and
-**Next**; click any step to jump. The active edge and its nodes stand out while the
-rest dim, and the camera pans to that step without changing zoom. Steps hidden by
-filters are muted and do not move the camera. Esc, closing the inspector, selecting
+A requirement's **Flow** tab opens in **Whole flow** mode: all step
+edges are numbered and highlighted, involved nodes stand out, and the camera fits
+them together. Click a numbered row or **Next** to enter the step player; **Back**
+and **Next** move between steps, and **Whole flow** returns to the complete view.
+In step mode the camera pans without changing zoom. Everything outside the flow
+or active step dims. Steps hidden by filters are muted and their edges are skipped;
+they do not move the step camera. Esc, closing the inspector, selecting
 another node or returning to Overview leaves the player.
 Architecture nodes that occur in flows have a **Flows** tab listing requirement
 IDs, titles and the step numbers involving that node. Click a flow to select its

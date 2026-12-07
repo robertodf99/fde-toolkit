@@ -536,6 +536,7 @@ extra.contrast = [...document.querySelectorAll('summary, .filter-count, #details
         self.add_flow()
         card = self.card_snapshot('FR-1', r"""
 $('tab-flow').click();
+document.querySelector('.flow-step[data-position="0"]').click();
 function state() {
   const strokes = [], labels = [];
   const stroke = ctx.stroke.bind(ctx), fillText = ctx.fillText.bind(ctx);
@@ -580,7 +581,8 @@ extra.exits = [];
 for (const exit of [() => $('tab-overview').click(),
                     () => document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape'})),
                     () => $('close-details').click(), () => select(byId.get('web.handler'))]) {
-  select(byId.get('FR-1')); $('tab-flow').click(); exit();
+  select(byId.get('FR-1')); $('tab-flow').click();
+  document.querySelector('.flow-step[data-position="0"]').click(); exit();
   extra.exits.push(activeFlowStep() === null);
 }
 extra.neighbours = nodes.filter(emphasis).map(n => n.id).sort();
@@ -597,7 +599,9 @@ $('tab-flows').click();
 extra.rows = [...$('panel-flows').querySelectorAll('.flow-link')].map(e => e.textContent);
 $('panel-flows').querySelector('[data-requirement-id="FR-1"]').click();
 extra.position = flowPosition;
+extra.current = document.querySelector('.flow-step[aria-current=step]')?.dataset.position;
 """)
+        self.assertEqual(card['extra']['current'], '2')
         self.assertEqual(card['extra']['rows'], ['FR-1 · Upload itemsSteps 3, 4', 'FR-2 · Persist job statusStep 1'])
         self.assertEqual(card['id'], 'FR-1')
         self.assertEqual(card['active'], 'panel-flow')
@@ -651,6 +655,7 @@ extra.checked = row.querySelector('input').checked;
             with self.subTest(width=width):
                 card = self.card_snapshot('FR-1', action + """
 $('tab-flow').click();
+document.querySelector('.flow-step[data-position="0"]').click();
 const step = selected.flow[flowPosition], a = byId.get(step.from), b = byId.get(step.to);
 extra.centered = Math.abs((a.x + b.x) / 2 * scale + tx - (innerWidth - $('details').offsetWidth) / 2) < 1;
 """, width=width)
@@ -701,3 +706,99 @@ extra.visibleSelection = nodes.includes(selected);
         self.assertTrue(card['extra']['visibleSelection'])
         self.assertEqual(card['id'], 'FR-1')
         self.assertEqual(card['active'], 'panel-flow')
+
+    def test_whole_flow_is_default_and_draws_every_step_and_involved_node(self):
+        self.add_flow()
+        card = self.card_snapshot('FR-1', """
+$('tab-flow').click();
+const strokes = [], labels = [];
+const stroke = ctx.stroke.bind(ctx), fillText = ctx.fillText.bind(ctx);
+ctx.stroke = () => { strokes.push({colour: ctx.strokeStyle, alpha: ctx.globalAlpha}); stroke(); };
+ctx.fillText = (...args) => { labels.push(String(args[0])); fillText(...args); };
+draw(); ctx.stroke = stroke; ctx.fillText = fillText;
+extra.edges = strokes.filter(s => s.colour === '#ffffff' && s.alpha === 1).length;
+extra.numbers = labels.filter(label => /^[1-4]$/.test(label));
+extra.bright = nodes.filter(emphasis).map(n => n.id).sort();
+extra.selectedRows = document.querySelectorAll('.flow-step[aria-current=step]').length;
+extra.whole = $('flow-whole').getAttribute('aria-pressed');
+""")
+        self.assertEqual(card['extra'], dict(edges=4, numbers=['1', '2', '3', '4'],
+            bright=['data.blobs', 'data.jobs', 'web.handler', 'web.router', 'worker.worker'],
+            selectedRows=0, whole='true'))
+
+    def test_whole_flow_switches_to_steps_and_back_and_reopens_as_whole(self):
+        self.add_flow()
+        card = self.card_snapshot('FR-1', """
+$('tab-flow').click();
+function mode() {
+  return {current: document.querySelector('.flow-step[aria-current=step]')?.dataset.position ?? null,
+    whole: $('flow-whole').getAttribute('aria-pressed'), status: $('flow-status').textContent};
+}
+extra.start = mode();
+$('flow-next').click(); extra.first = mode();
+$('flow-back').click(); extra.back = mode();
+$('flow-next').click(); extra.second = mode();
+$('flow-whole').click(); extra.all = mode();
+document.querySelector('.flow-step[data-position="3"]').click(); extra.jump = mode();
+$('tab-overview').click(); $('tab-flow').click(); extra.reopened = mode();
+""")
+        whole = dict(current=None, whole='true', status='Whole flow · 4 steps')
+        first = dict(current='0', whole='false', status='Step 1 of 4')
+        self.assertEqual(card['extra'], dict(start=whole, first=first, back=first,
+            second=dict(current='1', whole='false', status='Step 2 of 4'), all=whole,
+            jump=dict(current='3', whole='false', status='Step 4 of 4'), reopened=whole))
+
+    def test_whole_flow_fits_nodes_inside_final_docks_and_restores_fit_from_step(self):
+        self.add_flow()
+        for width, action in [(1280, ''), (1280, "$('collapse').click();"), (600, '')]:
+            with self.subTest(width=width, action=action):
+                card = self.card_snapshot('FR-1', action + """
+// Spread the flow across both axes so centering alone cannot pass this check.
+const involved = ['web.router', 'web.handler', 'data.blobs', 'data.jobs', 'worker.worker'];
+involved.forEach((id, i) => { byId.get(id).x = i * 5000; byId.get(id).y = i % 2 * 12000; });
+$('tab-flow').click();
+function fits() {
+  const side = $('sidebar');
+  const left = side.classList.contains('dock-closed') ? 0 : side.offsetWidth;
+  const right = innerWidth - $('details').offsetWidth;
+  return involved.every(id => {
+    const n = byId.get(id), r = radius(n) * scale, x = n.x * scale + tx, y = n.y * scale + ty;
+    return x - r >= left && x + r <= right && y - r >= 0 && y + r <= innerHeight;
+  });
+}
+extra.initialFit = fits();
+document.querySelector('.flow-step[data-position="0"]').click();
+scale = 4; tx = ty = 0;
+$('flow-whole').click(); extra.returnFit = fits();
+""", width=width)
+                self.assertEqual(card['extra'], dict(initialFit=True, returnFit=True))
+
+    def test_whole_flow_skips_hidden_step_edges_and_numbers(self):
+        self.add_flow()
+        card = self.card_snapshot('FR-1', """
+$('tab-flow').click();
+hidden.nodes.add('Queue'); rebuild();
+const labels = [], strokes = [];
+const stroke = ctx.stroke.bind(ctx), fillText = ctx.fillText.bind(ctx);
+ctx.stroke = () => { strokes.push({colour: ctx.strokeStyle, alpha: ctx.globalAlpha}); stroke(); };
+ctx.fillText = (...args) => { labels.push(String(args[0])); fillText(...args); };
+draw(); ctx.stroke = stroke; ctx.fillText = fillText;
+extra.numbers = labels.filter(label => /^[1-4]$/.test(label));
+extra.edges = strokes.filter(s => s.colour === '#ffffff' && s.alpha === 1).length;
+extra.muted = [...document.querySelectorAll('.flow-step.flow-hidden')].map(row => row.dataset.position);
+extra.selectedRows = document.querySelectorAll('.flow-step[aria-current=step]').length;
+""")
+        self.assertEqual(card['extra'], dict(numbers=['1', '2'], edges=2, muted=['2', '3'], selectedRows=0))
+
+    def test_whole_flow_keeps_each_step_number_when_steps_share_an_edge(self):
+        flow = sample_flow()
+        flow[1] = dict(flow[0], label='Checks the upload')
+        mutate(self.root, 'requirements.yaml', lambda d: d['requirements'][0].update(flow=flow))
+        card = self.card_snapshot('FR-1', """
+$('tab-flow').click();
+const labels = [], fillText = ctx.fillText.bind(ctx);
+ctx.fillText = (...args) => { labels.push(String(args[0])); fillText(...args); };
+draw(); ctx.fillText = fillText;
+extra.numbers = labels.filter(label => /^[1-4](, [1-4])*$/.test(label));
+""")
+        self.assertEqual(card['extra']['numbers'], ['1, 2', '3', '4'])
