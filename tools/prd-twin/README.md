@@ -38,8 +38,8 @@ Version 0.3.0 adds optional product areas for HTML clouds. Pin a reviewed
 0.3.0-or-newer toolkit commit when using `areas`/`area`; older CLIs reject them.
 Version 0.4.0 adds optional document/module descriptions and warns when missing.
 Pin a reviewed 0.4.0-or-newer toolkit commit when using these fields; older CLIs reject them.
-For existing twins, backfill document/module descriptions before bumping the pinned
-toolkit to 0.4.0; `check --strict` fails on missing descriptions until backfilled.
+For existing twins, bump the pinned toolkit to 0.4.0 and backfill document/module
+descriptions in the same change; until backfilled, `check` warns and `--strict` fails.
 
 ## Without a PRD
 

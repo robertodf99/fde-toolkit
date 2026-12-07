@@ -63,8 +63,9 @@ and apply the same selection filter and common PRD structure. If no connector is
 available or authentication is needed, STOP and report; never guess content or
 fetch it outside the connector (no curl or ad-hoc HTTP).
 Do not write fetched content into the repo or `.prd-twin`;
-retain only document metadata (`id`, `title`, `uri`, optional `revision`) and the
-extracted module/requirement records. Use the connector's stable reference/URL and
+retain only document metadata (`id`, `title`, `uri`, optional `revision` and
+`description` as a summary, not copied content) and the extracted module/requirement
+records. Use the connector's stable reference/URL and
 modifiedTime/version ID as revision when available; never invent a revision.
 Candidate discovery stays repo-only unless the caller names an external folder.
 Folder candidates need human confirmation; explicit external document selections
