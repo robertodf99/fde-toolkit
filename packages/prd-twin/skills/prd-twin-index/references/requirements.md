@@ -258,5 +258,5 @@ the story. Branches, parallel steps and standalone flows are unsupported.
 
 The SQLite index stores steps in `flow_step` and evidence in `flow_step_path`;
 positions start at 1. Schema 4 is rebuilt rather than migrated. The HTML payload
-includes ordered steps without evidence paths. Requirement cards play their flow;
-architecture cards list requirement flows that pass through them.
+includes ordered steps without evidence paths. Only requirement cards with a flow
+have a Flow tab; all other cards show Overview only.

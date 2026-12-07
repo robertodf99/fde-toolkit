@@ -80,10 +80,10 @@ body.inspecting #tools { right: 346px; }
 #flow-status { display: block; color: #9a9aa3; font-variant-numeric: tabular-nums; margin-bottom: 12px; }
 #flow-whole[aria-pressed=true] { border-color: #6f9dcc; background: #232b35; }
 .flow-controls button:disabled { opacity: .45; cursor: default; }
-.flow-step, .flow-link { display: block; width: 100%; text-align: left; padding: 10px; margin-bottom: 6px; border: 1px solid #2b2b31; background: transparent; overflow-wrap: anywhere; }
+.flow-step { display: block; width: 100%; text-align: left; padding: 10px; margin-bottom: 6px; border: 1px solid #2b2b31; background: transparent; overflow-wrap: anywhere; }
 .flow-step[aria-current=step] { background: #232b35; border-color: #6f9dcc; }
 .flow-step.flow-hidden { opacity: .5; }
-.flow-step .flow-route, .flow-link .flow-positions { display: block; color: #9a9aa3; font-size: 11px; margin-top: 5px; }
+.flow-step .flow-route { display: block; color: #9a9aa3; font-size: 11px; margin-top: 5px; }
 .flow-step .flow-label { display: block; margin-top: 5px; line-height: 1.5; }
 #empty { position: fixed; top: 48%; left: 50%; color: #9a9aa3; pointer-events: none; }
 @media (max-width: 900px) { #hint { display: none; } }
@@ -515,24 +515,6 @@ function typeSwatch(node) {
   swatch.setAttribute('aria-hidden', 'true');
   return swatch;
 }
-function flowsThrough(node) {
-  if (node.domain === null) return [];
-  return nodes.filter(n => n.flow?.length).map(requirement => ({
-    requirement,
-    positions: requirement.flow.flatMap((step, index) => step.from === node.id || step.to === node.id ? [index] : []),
-  })).filter(row => row.positions.length);
-}
-function appendFlows(panel, rows) {
-  for (const {requirement, positions} of rows) {
-    const button = element('button', requirement.id + ' · ' + requirement.name, 'flow-link');
-    button.type = 'button'; button.dataset.requirementId = requirement.id;
-    button.append(element('span', (positions.length === 1 ? 'Step ' : 'Steps ') + positions.map(p => p + 1).join(', '), 'flow-positions'));
-    button.addEventListener('click', () => {
-      select(requirement); activateTab('flow', false); jumpToStep(positions[0]);
-    });
-    panel.append(button);
-  }
-}
 function panToStep(step) {
   if (!flowEdge(step)) return;
   const a = byId.get(step.from), b = byId.get(step.to);
@@ -622,10 +604,8 @@ function renderDetails(node) {
   const title = element('div', '', 'node-title'); title.append(typeSwatch(node), element('h2', node.name));
   identity.append(title);
   $('details').dataset.nodeId = node.id;
-  const flows = flowsThrough(node);
   const sections = [['overview', 'Overview']];
-  if (node.flow?.length) sections.push(['flow', 'Flow']);
-  else if (flows.length) sections.push(['flows', 'Flows']);
+  if (node.core === 'Requirement' && node.flow?.length) sections.push(['flow', 'Flow']);
   const tabs = element('div', '', 'tabs'); tabs.setAttribute('role', 'tablist'); tabs.setAttribute('aria-label', 'Node details');
   panel.append(tabs);
   for (const [name, label] of sections) {
@@ -646,8 +626,7 @@ function renderDetails(node) {
     const body = element('div', ''); body.id = 'panel-' + name;
     body.setAttribute('role', 'tabpanel'); body.setAttribute('aria-labelledby', tab.id); body.tabIndex = 0;
     if (name === 'overview') overview(node, body);
-    else if (name === 'flow') appendFlow(body, node.flow);
-    else appendFlows(body, flows);
+    else appendFlow(body, node.flow);
     panel.append(body);
   }
   if (!$('tab-' + activeTab)) activeTab = 'overview';

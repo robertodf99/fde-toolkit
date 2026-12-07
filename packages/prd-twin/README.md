@@ -42,7 +42,7 @@ Version 0.6.0 removes the `export` command and its flags. Use `prd-twin view`
 for the interactive HTML graph, the only diagram output; update scripts that ran `export`.
 Version 0.7.0 adds optional node `technology`. Pin a reviewed 0.7.0-or-newer
 toolkit commit when using this field; older CLIs reject it.
-Version 0.8.0 adds optional requirement `flow` steps and Flow/Flows inspector tabs.
+Version 0.8.0 adds optional requirement `flow` steps and a requirement Flow tab.
 Pin a reviewed 0.8.0-or-newer toolkit commit when using `flow`; older CLIs reject it.
 Rebuild existing SQLite indexes with 0.8.0 for schema 4 and its flow tables.
 
@@ -235,10 +235,8 @@ In step mode the camera pans without changing zoom. Everything outside the flow
 or active step dims. Steps hidden by filters are muted and their edges are skipped;
 they do not move the step camera. Esc, closing the inspector, selecting
 another node or returning to Overview leaves the player.
-Architecture nodes that occur in flows have a **Flows** tab listing requirement
-IDs, titles and the step numbers involving that node. Click a flow to select its
-requirement and start at the first step touching the node. Nodes without flows
-show Overview only. Drag nodes or pan the background, scroll to zoom, use
+Only requirement nodes with a flow have the **Flow** tab; every other node shows
+Overview only. Drag nodes or pan the background, scroll to zoom, use
 **Fit graph** to reframe, and press Esc to clear selection.
 
 Optional product areas appear as soft, labelled clouds behind their members,
