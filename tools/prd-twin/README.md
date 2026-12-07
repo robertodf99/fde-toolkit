@@ -208,12 +208,18 @@ reflects the visible degree range, with a uniform option.
 Deployables are ordinary nodes. Labels scale with node size and suppress overlaps,
 including in Always mode.
 
-Use the collapsible sidebar to filter node names or toggle relations and kinds.
+Use the docked, collapsible sidebar to search node names or toggle relations and
+kinds. Filter rows show totals, or “hidden” when disabled; press `/` to focus search.
 Non-matches and their edges leave the simulation; matching nodes stay highlighted.
 Adjust labels and arrows under Display.
-Hover highlights neighbours; click opens the node's identity, domain, areas and
-description where applicable. Drag nodes or pan the background, scroll to zoom,
-use **Fit graph** to reframe, and press Esc to clear selection.
+Hover highlights neighbours; click opens the docked inspector. Overview shows
+the node identity, description, kind, domain and linked areas where applicable.
+Relations groups visible links by type, with arrows for direction; Requirements
+shows linked requirements (including descendants of documents and modules), or
+realizations for a requirement. Click a row to select its node. Empty tabs are
+disabled, and lists follow the current search and type filters. Drag nodes or pan
+the background, scroll to zoom, use **Fit graph** to reframe, and press Esc to clear
+selection.
 
 Optional product areas appear as soft, labelled clouds behind their members,
 with a legend and **Show clouds** toggle under Areas. Membership flows from a
@@ -221,8 +227,9 @@ document through its modules and requirements to directly realizing nodes.
 A requirement's own area overrides its document's area, including for inferred
 capabilities. All requirement scopes count. Nodes realized by more than one area
 stay unassigned, as do nodes with no area; shared code sits between clouds.
-Architecture cards list every area, mark exclusive/shared/unassigned membership,
-and show counts and relative bars for requirements realized in each area.
+Architecture cards show only linked areas, with counts and relative bars for
+requirements realized in each area. Unassigned cards explain that the node floats
+between clouds. PRD cards show their own area membership.
 Clouds follow visible nodes when filtering and disappear below two visible members.
 Turning clouds off restores ordinary centring forces. Without declared areas the
 view and layout work as before. Areas do not change SQLite or Mermaid output.

@@ -5,91 +5,113 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PRD Twin · Graph</title>
 <style>
-:root { color-scheme: dark; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; color: #bdbdc6; background: #19191e; }
+:root { color-scheme: dark; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12.5px; color: #d6d6dc; background: #141418; }
 * { box-sizing: border-box; }
 body { margin: 0; overflow: hidden; }
 button, input, select { font: inherit; color: inherit; }
-button, select { background: #29292f; border: 1px solid #3c3c46; border-radius: 5px; }
+button, select { background: #1e1e22; border: 1px solid #2b2b31; border-radius: 3px; }
 button { cursor: pointer; padding: 6px 9px; }
-button:hover { background: #35353e; color: #ededf4; }
-:focus-visible { outline: 2px solid #a5b4fc; outline-offset: 3px; }
+button:hover { background: #26262b; color: #ededf0; }
+:focus-visible { outline: 2px solid #6f9dcc; outline-offset: 2px; }
 [hidden] { display: none !important; }
 #graph { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
-#sidebar { position: fixed; left: 18px; top: 18px; bottom: 18px; width: 248px; display: flex; flex-direction: column; background: #222227f5; border: 1px solid #36363f; border-radius: 9px; box-shadow: 0 8px 32px #0003; }
-header { padding: 17px 17px 13px; border-bottom: 1px solid #35353d; }
-.brand { font-size: 10px; letter-spacing: .16em; color: #85858f; text-transform: uppercase; margin-bottom: 7px; }
-h1 { font-size: 15px; font-weight: 600; color: #dedee7; margin: 0 24px 0 0; overflow-wrap: anywhere; }
-#collapse { position: absolute; right: 12px; top: 15px; border: 0; padding: 2px 6px; background: transparent; font-size: 18px; }
-#controls { overflow-y: auto; scrollbar-width: thin; flex: 1; padding: 14px 16px; }
-#search-label { display: block; color: #a4a4b0; font-size: 11px; margin-bottom: 7px; }
-#search { width: 100%; padding: 9px 10px; background: #19191f; border: 1px solid #3b3b46; border-radius: 5px; outline-offset: 2px; }
-#search::placeholder { color: #73737f; }
-#matches { min-height: 16px; font-size: 10px; margin: 6px 0 3px; color: #aaa4cf; }
-details { border-top: 1px solid #35353e; padding: 12px 0; }
-summary { cursor: pointer; font-size: 10px; font-weight: 650; letter-spacing: .12em; color: #aeacbc; list-style: none; user-select: none; }
-summary::before { content: '▸'; display: inline-block; width: 16px; color: #777782; }
-details[open] > summary::before { content: '▾'; }
-.options { padding: 8px 0 0 2px; }
-.toggle { display: flex; align-items: center; gap: 9px; min-height: 26px; cursor: pointer; }
-.dot { width: 7px; height: 7px; border-radius: 50%; flex: 0 0 7px; }
-.line-swatch { display: block; align-self: center; width: 16px; height: 4px; flex: 0 0 16px; overflow: visible; }
-.line-swatch svg { display: block; }
-.legend-note { color: #85858f; font-size: 10px; line-height: 1.4; padding: 7px 0 0 2px; }
+#sidebar { position: fixed; left: 0; top: 0; bottom: 0; width: 232px; display: flex; flex-direction: column; background: #161619; border-right: 1px solid #26262b; }
+#sidebar header { position: relative; padding: 14px 14px 10px; border-bottom: 1px solid #26262b; }
+h1 { font-size: 13px; font-weight: 600; color: #ededf0; margin: 0 24px 0 0; overflow-wrap: anywhere; }
+#collapse { position: absolute; right: 10px; top: 10px; border: 0; padding: 2px 6px; background: transparent; color: #6c6c75; font-size: 18px; }
+#controls { overflow-y: auto; scrollbar-width: thin; flex: 1; padding: 4px 14px 10px; }
+.search-field { position: relative; margin-top: 10px; }
+#search { width: 100%; padding: 6px 25px 6px 8px; background: #1e1e22; border: 1px solid #2b2b31; border-radius: 5px; }
+#search::placeholder { color: #6c6c75; }
+.search-field kbd { position: absolute; right: 9px; top: 7px; color: #6c6c75; font: 11px ui-monospace, monospace; pointer-events: none; }
+#matches { font-size: 11px; margin-top: 5px; color: #7d7d86; }
+#matches:empty { display: none; }
+details { padding: 10px 0 4px; }
+summary { display: flex; align-items: center; gap: 5px; cursor: pointer; font-size: 11.5px; color: #7d7d86; list-style: none; user-select: none; }
+summary::-webkit-details-marker { display: none; }
+summary::before { content: '›'; color: #6c6c75; }
+details[open] > summary::before { transform: rotate(90deg); }
+.section-count { margin-left: auto; font-variant-numeric: tabular-nums; }
+.options { padding-top: 4px; }
+.toggle { position: relative; display: flex; align-items: center; gap: 9px; min-height: 24px; cursor: pointer; border-radius: 4px; padding: 0 4px; margin: 0 -4px; }
+.toggle:hover { background: #1f1f24; }
+.toggle:focus-within { outline: 2px solid #6f9dcc; outline-offset: 1px; }
+.dot { width: 7px; height: 7px; border-radius: 2px; flex: 0 0 7px; }
+.line-swatch { display: block; width: 14px; height: 4px; flex: 0 0 14px; }
+.line-swatch svg { display: block; width: 14px; }
+.legend-note { color: #6c6c75; font-size: 10px; line-height: 1.4; padding-top: 5px; }
 .toggle .name { flex: 1; overflow-wrap: anywhere; }
-.toggle input { accent-color: #9c92c3; width: 12px; height: 12px; margin: 0; }
+.toggle input, .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.filter-count { margin-left: auto; color: #6c6c75; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.toggle.off { color: #6c6c75; }
+.toggle.off .dot, .toggle.off .line-swatch { opacity: .3; }
 .area-legend { display: flex; align-items: center; gap: 9px; padding: 5px 0; overflow-wrap: anywhere; }
 .setting { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; }
-select { padding: 5px; max-width: 125px; }
-footer { padding: 12px 16px; border-top: 1px solid #35353e; font-size: 11px; color: #9797a3; }
-#show-sidebar { position: fixed; top: 18px; left: 18px; }
-#tools { position: fixed; right: 22px; bottom: 22px; display: flex; align-items: center; gap: 12px; }
-#hint { font-size: 11px; color: #777782; }
-#details { position: fixed; right: 18px; top: 18px; max-height: calc(100vh - 90px); width: 346px; padding: 21px; overflow-y: auto; background: #24242af7; border: 1px solid #3c3c46; border-radius: 10px; box-shadow: 0 10px 30px #0006; }
-#close-details { float: right; padding: 0 6px; border: 0; background: transparent; font-size: 20px; }
-#details .brand { letter-spacing: .18em; font-size: 11px; color: #a8a4ba; margin: 6px 0 0; }
-#details h2 { font-size: 19px; line-height: 1.4; color: #e0dfe9; margin: 10px 0 14px; overflow-wrap: anywhere; }
-#details section { margin-top: 20px; }
-#details p { line-height: 1.6; margin: 0 0 8px; color: #cfcbe0; white-space: pre-wrap; overflow-wrap: anywhere; }
-#details .section-heading { font-size: 10.5px; letter-spacing: .12em; color: #8f8aa3; display: flex; align-items: center; gap: 8px; margin-bottom: 9px; }
-#details .area-count { letter-spacing: 0; color: #a8a4ba; }
-#details .pill { margin-left: auto; letter-spacing: 0; font-size: 10.5px; padding: 2px 8px; border-radius: 99px; white-space: nowrap; }
-#details .pill.one { background: #5ED9C022; color: #5ED9C0; }
-#details .pill.shared { background: #E4BA8722; color: #E4BA87; }
-#details .pill.none { background: #ffffff12; color: #a8a4ba; }
-#details dl { display: grid; grid-template-columns: 62px 1fr; gap: 6px 10px; margin: 0; }
-#details dt { color: #8f8aa3; }
-#details dd { margin: 0; color: #e0dfe9; overflow-wrap: anywhere; }
-#details .areas { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-#details .areas li { display: grid; grid-template-columns: 10px 1fr 52px 26px; align-items: center; gap: 8px; font-size: 12px; }
-#details .areas .off { color: #6d6980; }
-#details .areas .on { color: #e0dfe9; }
-#details .areas .dot { width: 9px; height: 9px; border: 1.5px solid transparent; }
-#details .area-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#details .off .area-name { grid-column: 2 / 5; }
-#details .bar { height: 4px; background: #ffffff10; border-radius: 2px; overflow: hidden; }
-#details .bar i { display: block; height: 100%; border-radius: 2px; }
-#details .n { text-align: right; color: #a8a4ba; font-variant-numeric: tabular-nums; font-size: 11px; }
-#details .foot { font-size: 10.5px; color: #7d7990; margin: 9px 0 6px; }
-#empty { position: fixed; top: 48%; left: 50%; color: #9995aa; pointer-events: none; }
-@media (max-width: 700px) { #sidebar { width: 215px; left: 10px; top: 10px; bottom: 60px; } #details { width: min(346px, calc(100vw - 30px)); right: 10px; } #hint { display: none; } }
+.setting input { accent-color: #7d7d86; }
+select { padding: 4px; max-width: 125px; }
+footer { padding: 9px 14px; border-top: 1px solid #26262b; font-size: 11.5px; color: #6c6c75; }
+#show-sidebar { position: fixed; top: 12px; left: 12px; }
+#tools { position: fixed; right: 16px; bottom: 16px; display: flex; align-items: center; gap: 12px; }
+body.inspecting #tools { right: 346px; }
+#fit { border-radius: 0; background: #161619; border-color: #26262b; }
+#hint { font-size: 11px; color: #7d7d86; }
+#details { position: fixed; right: 0; top: 0; bottom: 0; width: 330px; background: #161619; border-left: 1px solid #26262b; display: flex; flex-direction: column; }
+#detail-header { padding: 14px 16px 12px; border-bottom: 1px solid #26262b; position: relative; }
+#close-details { position: absolute; right: 10px; top: 9px; padding: 3px 6px; border: 0; background: transparent; color: #6c6c75; }
+.breadcrumb { color: #6c6c75; font-size: 11.5px; padding-right: 20px; overflow-wrap: anywhere; }
+.node-title { display: flex; align-items: baseline; gap: 8px; margin-top: 6px; }
+.node-title .dot { width: 9px; height: 9px; flex-basis: 9px; }
+#details h2 { font-size: 15px; font-weight: 600; color: #f2f2f5; margin: 0; overflow-wrap: anywhere; min-width: 0; }
+.node-id { color: #6c6c75; font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; margin-top: 2px; overflow-wrap: anywhere; }
+#detail-content { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+.tabs { display: flex; gap: 14px; padding: 0 16px; border-bottom: 1px solid #26262b; }
+.tabs button { padding: 9px 0; background: transparent; border: 0; border-bottom: 1px solid transparent; border-radius: 0; font-size: 11.5px; color: #7d7d86; white-space: nowrap; }
+.tabs button[aria-selected=true] { color: #ededf0; border-bottom-color: #ededf0; }
+.tabs button:disabled { color: #6c6c75; opacity: .55; cursor: default; }
+.tabs .tab-count { color: #6c6c75; }
+[role=tabpanel] { padding: 14px 16px; overflow-y: auto; scrollbar-width: thin; min-height: 0; }
+#details p { margin: 0 0 14px; color: #c4c4cb; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+#details table { width: 100%; border-collapse: collapse; }
+#details th, #details td { text-align: left; vertical-align: top; border-top: 1px solid #222227; padding: 5px 0; font-weight: 400; overflow-wrap: anywhere; }
+#details th { color: #6c6c75; width: 78px; }
+.area-row { display: flex; align-items: center; gap: 6px; margin: 3px 0; }
+.area-track { width: 40%; flex-shrink: 0; }
+.area-bar { display: block; height: 4px; border-radius: 1px; }
+.area-label { color: #7d7d86; font-size: 11px; min-width: 0; }
+.muted { color: #7d7d86; line-height: 1.55; }
+.relation-group + .relation-group { margin-top: 14px; }
+.relation-heading { display: flex; justify-content: space-between; color: #7d7d86; font-size: 11.5px; font-weight: 400; margin: 0 0 3px; }
+.relation { display: flex; align-items: center; gap: 8px; min-height: 24px; width: 100%; padding: 3px 0; text-align: left; border: 0; background: transparent; border-radius: 0; overflow-wrap: anywhere; }
+.relation:hover { background: #1f1f24; }
+.relation .arrow { color: #6c6c75; width: 12px; flex-shrink: 0; }
+.relation .relation-name { min-width: 0; }
+#empty { position: fixed; top: 48%; left: 50%; color: #7d7d86; pointer-events: none; }
+@media (max-width: 900px) { #hint { display: none; } }
+@media (max-width: 700px) {
+  #sidebar { width: 200px; }
+  #details { width: min(330px, calc(100vw - 48px)); }
+  body.inspecting #sidebar, body.inspecting #show-sidebar { display: none; }
+  body.inspecting #tools { right: auto; left: 4px; bottom: 8px; }
+  body.inspecting #fit { writing-mode: vertical-rl; padding: 8px; }
+}
 </style>
 </head>
 <body>
 <canvas id="graph" aria-label="Knowledge graph. Drag nodes to move them, drag the background to pan, scroll to zoom, and click a node for details."></canvas>
 <aside id="sidebar" aria-label="Graph controls">
-  <header><div class="brand">PRD Twin / Graph</div><h1 id="profile"></h1><button id="collapse" aria-label="Collapse sidebar">‹</button></header>
-  <div id="controls">
-    <label id="search-label" for="search">Filter by name</label>
-    <input id="search" type="search" placeholder="Find a node…" autocomplete="off">
+  <header><h1 id="profile"></h1><button id="collapse" aria-label="Collapse sidebar">‹</button>
+    <div class="search-field"><label class="visually-hidden" for="search">Search nodes</label><input id="search" type="search" placeholder="Search nodes" autocomplete="off" aria-keyshortcuts="/"><kbd aria-hidden="true">/</kbd></div>
     <div id="matches" role="status"></div>
-    <details id="areas-section" open hidden><summary>AREAS</summary><div class="options">
+  </header>
+  <div id="controls">
+    <details open><summary>Edges<span id="edge-total" class="section-count"></span></summary><div id="edge-types" class="options"></div><div class="legend-note">Dashed/dotted: PRD structure and traceability</div></details>
+    <details open><summary>Nodes<span id="node-total" class="section-count"></span></summary><div id="node-types" class="options"></div></details>
+    <details id="areas-section" open hidden><summary>Areas<span id="area-total" class="section-count"></span></summary><div class="options">
       <label class="setting" for="clouds">Show clouds<input id="clouds" type="checkbox" checked></label>
       <div id="area-legend"></div>
     </div></details>
-    <details open><summary>EDGE TYPES</summary><div class="legend-note">Dashed/dotted: PRD structure and traceability</div><div id="edge-types" class="options"></div></details>
-    <details open><summary>NODES</summary><div id="node-types" class="options"></div></details>
-    <details open><summary>SIZING</summary><div class="options"><label class="setting" for="sizing">Node size<select id="sizing"><option value="degree">Degree</option><option value="uniform">Uniform</option></select></label></div></details>
-    <details open><summary>DISPLAY</summary><div class="options">
+    <details open><summary>Sizing</summary><div class="options"><label class="setting" for="sizing">Node size<select id="sizing"><option value="degree">Degree</option><option value="uniform">Uniform</option></select></label></div></details>
+    <details open><summary>Display</summary><div class="options">
       <label class="setting" for="labels">Labels<select id="labels"><option value="auto">Auto</option><option value="always">Always</option><option value="off">Off</option></select></label>
       <label class="setting" for="arrows">Arrows<input id="arrows" type="checkbox"></label>
     </div></details>
@@ -97,7 +119,7 @@ footer { padding: 12px 16px; border-top: 1px solid #35353e; font-size: 11px; col
   <footer id="counts" role="status"></footer>
 </aside>
 <button id="show-sidebar" aria-label="Expand sidebar" hidden>☰ Graph controls</button>
-<aside id="details" aria-label="Node details" hidden><button id="close-details" aria-label="Close details">×</button><div id="detail-content"></div></aside>
+<aside id="details" aria-label="Node details" hidden><div id="detail-header"><button id="close-details" aria-label="Close details">✕</button><div id="detail-identity"></div></div><div id="detail-content"></div></aside>
 <div id="empty" hidden>No visible nodes</div>
 <div id="tools"><span id="hint">Drag to explore · Scroll to zoom · Esc to clear</span><button id="fit">Fit graph</button></div>
 <script id="twin-data" type="application/json">__TWIN_DATA__</script>
@@ -107,6 +129,9 @@ footer { padding: 12px 16px; border-top: 1px solid #35353e; font-size: 11px; col
 const data = JSON.parse(document.getElementById('twin-data').textContent);
 const $ = id => document.getElementById(id);
 $('profile').textContent = data.profile;
+$('edge-total').textContent = data.edges.length.toLocaleString();
+$('node-total').textContent = data.nodes.length.toLocaleString();
+$('area-total').textContent = data.areas.length.toLocaleString();
 document.title = data.profile + ' · PRD Twin';
 const canvas = $('graph'), ctx = canvas.getContext('2d');
 const byId = new Map(data.nodes.map(n => [n.id, n]));
@@ -127,7 +152,7 @@ const hidden = {edges: new Set(), nodes: new Set()};
 let nodes = [], edges = [], neighbours = new Map(), selected = null, hovered = null;
 let query = '', width = 0, height = 0, scale = 1, tx = 0, ty = 0;
 let framePending = false, ticksLeft = 0, dragging = null, pointer = null;
-let initialFit = true;
+let initialFit = true, activeTab = 'overview';
 let sizing = 'degree', labelMode = 'auto', showArrows = false;
 let showClouds = areas.size > 0;
 let degreeMin = 0, degreeMax = 0;
@@ -226,11 +251,16 @@ function makeToggles(target, values, category, colour, display = value => value,
     const text = document.createElement('span'); text.className = 'name'; text.textContent = display(value);
     const input = document.createElement('input'); input.type = 'checkbox'; input.checked = true;
     input.setAttribute('aria-label', display(value));
+    const count = document.createElement('span'); count.className = 'filter-count';
+    const total = (category === 'edges' ? data.edges : data.nodes).filter(item => (category === 'edges' ? item.kind : item.core) === value).length;
+    count.textContent = total.toLocaleString();
     input.addEventListener('change', () => {
       if (input.checked) hidden[category].delete(value); else hidden[category].add(value);
+      label.classList.toggle('off', !input.checked);
+      count.textContent = input.checked ? total.toLocaleString() : 'hidden';
       rebuild();
     });
-    label.append(swatch, text, input); $(target).append(label);
+    label.append(swatch, text, count, input); $(target).append(label);
   }
 }
 const relationCore = new Map(data.edges.map(e => [e.kind, e.core]));
@@ -255,6 +285,7 @@ function rebuild() {
   simulation.force('link').links(edges);
   simulation.force('collide').radius(collisionRadius);
   if (selected && !visible.has(selected.id)) select(null);
+  else if (selected) renderDetails(selected);
   hovered = null;
   $('counts').textContent = nodes.length + ' / ' + data.nodes.length + ' nodes · ' + edges.length + ' / ' + allEdges.length + ' edges';
   $('empty').hidden = nodes.length !== 0;
@@ -323,7 +354,7 @@ function draw() {
     ctx.fillStyle = data.colours[n.core] || '#a3a3b0';
     ctx.beginPath(); ctx.arc(n.x, n.y, r, 0, Math.PI * 2); ctx.fill();
     if (n === selected || n === hovered) {
-      ctx.strokeStyle = n === selected ? '#f0eafa' : '#c6b6eb'; ctx.lineWidth = 1.5 / scale;
+      ctx.strokeStyle = n === selected ? '#ededf0' : '#9a9aa3'; ctx.lineWidth = 1.5 / scale;
       ctx.beginPath(); ctx.arc(n.x, n.y, r + 4 / scale, 0, Math.PI * 2); ctx.stroke();
     }
   }
@@ -390,7 +421,8 @@ function fit() {
     minX = Math.min(minX, n.x - radius(n)); maxX = Math.max(maxX, n.x + radius(n));
     minY = Math.min(minY, n.y - radius(n)); maxY = Math.max(maxY, n.y + radius(n));
   }
-  const left = $('sidebar').hidden ? 40 : $('sidebar').getBoundingClientRect().right + 30;
+  const sidebar = $('sidebar').getBoundingClientRect();
+  const left = sidebar.width ? sidebar.right + 30 : 40;
   const right = $('details').hidden ? width - 40 : $('details').getBoundingClientRect().left - 30;
   const available = Math.max(100, right - left);
   scale = Math.max(.08, Math.min(2, available / (maxX - minX + 100), (height - 160) / (maxY - minY + 100)));
@@ -403,56 +435,141 @@ function element(tag, text, className) {
   if (className) el.className = className;
   return el;
 }
-function select(node) {
-  selected = node;
-  const panel = $('detail-content'); panel.replaceChildren();
-  $('details').hidden = !node;
-  if (!node) { schedule(); return; }
-  panel.append(element('div', node.core, 'brand'), element('h2', node.name));
-  if (node.domain !== null) {
-    const domain = element('section', '');
-    const fields = element('dl', '');
-    fields.append(element('dt', 'Domain'), element('dd', node.domain));
-    domain.append(fields); panel.append(domain);
-    if (data.areas.length) {
-      const counts = node.area_counts || {};
-      const members = data.areas.filter(area => counts[area.id] > 0).length;
-      const maximum = Math.max(0, ...Object.values(counts));
-      const section = element('section', '');
-      const heading = element('div', 'AREAS', 'section-heading');
-      const label = members === 1 ? 'Exclusive' : members > 1 ? 'Shared · ' + members + ' areas' : 'Unassigned';
-      const state = members === 1 ? 'one' : members > 1 ? 'shared' : 'none';
-      heading.append(element('span', members + ' of ' + data.areas.length, 'area-count'),
-        element('span', label, 'pill ' + state));
-      const list = element('ul', '', 'areas');
-      for (const area of data.areas) {
-        const count = counts[area.id] || 0;
-        const row = element('li', '', count > 0 ? 'on' : 'off');
-        const dot = element('span', '', 'dot');
-        if (count > 0) dot.style.backgroundColor = area.colour;
-        else dot.style.borderColor = area.colour + '55';
-        const name = element('span', area.name, 'area-name'); name.title = area.name;
-        row.append(dot, name);
-        if (count > 0) {
-          const bar = element('span', '', 'bar');
-          const fill = element('i', '');
-          fill.style.width = (100 * count / maximum) + '%';
-          fill.style.backgroundColor = area.colour;
-          bar.append(fill); row.append(bar, element('span', count, 'n'));
-        }
-        list.append(row);
-      }
-      section.append(heading, list, element('div', members
-        ? 'Bars: requirements in each area realized by this node'
-        : 'No requirement links it to an area, so it floats between clouds.', 'foot'));
-      panel.append(section);
+function typeSwatch(node) {
+  const swatch = element('span', '', 'dot');
+  swatch.style.backgroundColor = data.colours[node.core] || '#7d7d86';
+  swatch.setAttribute('aria-hidden', 'true');
+  return swatch;
+}
+function nodeRelations(node) {
+  return edges.filter(edge => edge.source === node || edge.target === node).map(edge => ({
+    edge, target: edge.source === node ? edge.target : edge.source,
+    outgoing: edge.source === node,
+  }));
+}
+function requirementRelations(node, relations) {
+  if (node.core === 'Requirement') return relations.filter(row => row.edge.core === 'realized_by');
+  if (node.core !== 'Document' && node.core !== 'Module') {
+    return relations.filter(row => row.target.core === 'Requirement');
+  }
+  // Follow visible membership links down the PRD hierarchy, without revisiting cycles.
+  const children = new Map();
+  for (const edge of edges) {
+    if (edge.core !== 'part_of') continue;
+    if (!children.has(edge.target.id)) children.set(edge.target.id, []);
+    children.get(edge.target.id).push(edge);
+  }
+  const result = [], visited = new Set([node.id]), pending = [node.id];
+  while (pending.length) {
+    for (const edge of children.get(pending.pop()) || []) {
+      if (visited.has(edge.source.id)) continue;
+      visited.add(edge.source.id); pending.push(edge.source.id);
+      if (edge.source.core === 'Requirement') result.push({edge, target: edge.source, outgoing: false});
     }
   }
-  if (node.description) {
-    const description = element('section', '');
-    description.append(element('div', 'DESCRIPTION', 'section-heading'), element('p', node.description));
-    panel.append(description);
+  return result;
+}
+function appendRelations(panel, rows) {
+  const groups = new Map();
+  for (const row of rows) {
+    if (!groups.has(row.edge.kind)) groups.set(row.edge.kind, []);
+    groups.get(row.edge.kind).push(row);
   }
+  for (const [kind, members] of [...groups].sort(([a], [b]) => a.localeCompare(b))) {
+    const group = element('section', '', 'relation-group');
+    const title = kind.replace(/_/g, ' ');
+    const heading = element('h3', title.charAt(0).toUpperCase() + title.slice(1), 'relation-heading');
+    heading.append(element('span', ' ' + members.length)); group.append(heading);
+    for (const {target, outgoing} of members.sort((a, b) => a.target.name.localeCompare(b.target.name))) {
+      const button = element('button', '', 'relation'); button.type = 'button';
+      button.dataset.nodeId = target.id;
+      button.setAttribute('aria-label', (outgoing ? 'Outgoing ' : 'Incoming ') + title + ': ' + target.name);
+      const arrow = element('span', outgoing ? '→' : '←', 'arrow'); arrow.setAttribute('aria-hidden', 'true');
+      button.append(arrow, typeSwatch(target), element('span', target.name, 'relation-name'));
+      button.addEventListener('click', () => { select(target); $('tab-overview').focus(); });
+      group.append(button);
+    }
+    panel.append(group);
+  }
+}
+function overview(node, panel) {
+  if (node.description) panel.append(element('p', node.description, 'description'));
+  const table = element('table', '');
+  function field(name, value) {
+    const row = element('tr', ''), heading = element('th', name), cell = element('td', '');
+    heading.scope = 'row';
+    if (typeof value === 'string') cell.textContent = value; else cell.append(value);
+    row.append(heading, cell); table.append(row);
+  }
+  field('Kind', node.core);
+  if (node.domain !== null) field('Domain', node.domain);
+  if (areas.size) {
+    const counts = node.area_counts || (node.area ? {[node.area]: 1} : {});
+    const members = data.areas.filter(area => counts[area.id] > 0);
+    const list = element('div', '');
+    const maximum = Math.max(1, ...members.map(area => counts[area.id]));
+    for (const area of members) {
+      const row = element('div', '', 'area-row'), track = element('span', '', 'area-track');
+      const bar = element('i', '', 'area-bar');
+      bar.style.width = (100 * counts[area.id] / maximum) + '%'; bar.style.backgroundColor = area.colour;
+      bar.setAttribute('aria-hidden', 'true'); track.append(bar);
+      const label = element('span', '', 'area-label');
+      label.append(element('span', area.name, 'area-name'), document.createTextNode(' · '), element('span', counts[area.id], 'area-count'));
+      row.append(track, label); list.append(row);
+    }
+    if (!members.length) list.append(element('span', 'This node is not linked to any area and floats between clouds.', 'muted'));
+    field('Areas', list);
+  }
+  panel.append(table);
+}
+function activateTab(name) {
+  activeTab = name;
+  for (const tab of $('detail-content').querySelectorAll('[role=tab]')) {
+    const current = tab.id === 'tab-' + name;
+    tab.setAttribute('aria-selected', String(current)); tab.tabIndex = current ? 0 : -1;
+    $(tab.getAttribute('aria-controls')).hidden = !current;
+  }
+}
+function renderDetails(node) {
+  const panel = $('detail-content'); panel.replaceChildren();
+  const identity = $('detail-identity'); identity.replaceChildren();
+  const title = element('div', '', 'node-title'); title.append(typeSwatch(node), element('h2', node.name));
+  identity.append(element('div', node.core + (node.domain !== null ? ' / ' + node.domain : ''), 'breadcrumb'), title, element('div', node.id, 'node-id'));
+  const relations = nodeRelations(node);
+  const requirements = [...new Map(requirementRelations(node, relations).map(row => [row.target.id, row])).values()];
+  const tabs = element('div', '', 'tabs'); tabs.setAttribute('role', 'tablist'); tabs.setAttribute('aria-label', 'Node details');
+  panel.append(tabs);
+  for (const [name, label, rows] of [['overview', 'Overview', null], ['relations', 'Relations', relations], ['requirements', 'Requirements', requirements]]) {
+    const tab = element('button', label); tab.type = 'button'; tab.id = 'tab-' + name;
+    tab.setAttribute('role', 'tab'); tab.setAttribute('aria-controls', 'panel-' + name);
+    if (rows) { tab.append(element('span', ' ' + rows.length, 'tab-count')); tab.disabled = !rows.length; }
+    tab.addEventListener('click', () => activateTab(name));
+    tab.addEventListener('keydown', event => {
+      const enabled = [...tabs.children].filter(button => !button.disabled);
+      let index = enabled.indexOf(tab);
+      if (event.key === 'ArrowRight') index = (index + 1) % enabled.length;
+      else if (event.key === 'ArrowLeft') index = (index + enabled.length - 1) % enabled.length;
+      else if (event.key === 'Home') index = 0;
+      else if (event.key === 'End') index = enabled.length - 1;
+      else return;
+      event.preventDefault(); enabled[index].click(); enabled[index].focus();
+    });
+    tabs.append(tab);
+    const body = element('div', ''); body.id = 'panel-' + name;
+    body.setAttribute('role', 'tabpanel'); body.setAttribute('aria-labelledby', tab.id); body.tabIndex = 0;
+    if (!rows) overview(node, body);
+    else appendRelations(body, rows);
+    panel.append(body);
+  }
+  if ($('tab-' + activeTab).disabled) activeTab = 'overview';
+  activateTab(activeTab);
+}
+function select(node) {
+  selected = node; activeTab = 'overview';
+  $('details').hidden = !node;
+  document.body.classList.toggle('inspecting', !!node);
+  if (node) renderDetails(node);
+  else { $('detail-content').replaceChildren(); $('detail-identity').replaceChildren(); }
   schedule();
 }
 function point(event) { return {x: (event.clientX - tx) / scale, y: (event.clientY - ty) / scale}; }
@@ -514,7 +631,17 @@ $('fit').addEventListener('click', fit);
 $('close-details').addEventListener('click', () => select(null));
 // Reframe once after startup settles, unless the user has already started exploring.
 document.addEventListener('pointerdown', () => { initialFit = false; }, {once: true});
-document.addEventListener('keydown', event => { initialFit = false; if (event.key === 'Escape') { select(null); hovered = null; schedule(); } });
+document.addEventListener('keydown', event => {
+  initialFit = false;
+  if (event.key === '/' && !event.ctrlKey && !event.metaKey && !event.altKey &&
+      !event.target.closest?.('input, textarea, select, [contenteditable=true]')) {
+    event.preventDefault();
+    if (matchMedia('(max-width: 700px)').matches) select(null);
+    $('sidebar').hidden = false; $('show-sidebar').hidden = true;
+    $('search').focus();
+  }
+  if (event.key === 'Escape') { select(null); hovered = null; schedule(); }
+});
 $('collapse').addEventListener('click', () => { $('sidebar').hidden = true; $('show-sidebar').hidden = false; });
 $('show-sidebar').addEventListener('click', () => { $('sidebar').hidden = false; $('show-sidebar').hidden = true; });
 function resize() {

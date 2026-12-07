@@ -209,7 +209,7 @@ class ViewTests(unittest.TestCase):
         self.assertIsNone(nodes['M-1']['domain'])
         self.assertIsNone(nodes['FR-1']['domain'])
 
-    def card_snapshot(self, node_id):
+    def card_snapshot(self, node_id, action='', width=1280):
         chrome = (shutil.which('google-chrome') or shutil.which('chromium')
                   or shutil.which('chromium-browser'))
         mac_chrome = Path('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
@@ -218,36 +218,47 @@ class ViewTests(unittest.TestCase):
         if not chrome:
             self.skipTest('Headless Chrome/Chromium is not installed')
         script = r"""
+let snapshot;
+try {
 select(byId.get(__NODE_ID__));
-const panel = $('detail-content');
-const snapshot = {
+let extra = {};
+__ACTION__
+const panel = $('details');
+const tabs = [...panel.querySelectorAll('[role=tab]')];
+const active = panel.querySelector('[role=tabpanel]:not([hidden])');
+snapshot = {
   text: panel.textContent,
-  brand: panel.querySelector('.brand')?.textContent,
+  breadcrumb: panel.querySelector('.breadcrumb')?.textContent,
   name: panel.querySelector('h2')?.textContent,
-  domain: panel.querySelector('dd')?.textContent ?? null,
-  headings: [...panel.querySelectorAll('.section-heading')].map(e => e.firstChild.textContent),
-  membership: panel.querySelector('.area-count')?.textContent ?? null,
-  pill: panel.querySelector('.pill')?.textContent ?? null,
-  rows: [...panel.querySelectorAll('.areas li')].map(row => ({
+  id: panel.querySelector('.node-id')?.textContent,
+  fields: Object.fromEntries([...panel.querySelectorAll('tr')].map(row =>
+    [row.querySelector('th').textContent, row.querySelector('td').textContent])),
+  rows: [...panel.querySelectorAll('.area-row')].map(row => ({
     name: row.querySelector('.area-name').textContent,
-    state: row.className,
-    count: row.querySelector('.n')?.textContent ?? null,
-    width: row.querySelector('.bar i')?.style.width ?? null,
+    count: row.querySelector('.area-count').textContent,
+    width: row.querySelector('.area-bar').style.width,
   })),
-  description: panel.querySelector('p')?.textContent ?? null,
-  footnote: panel.querySelector('.foot')?.textContent ?? null,
+  description: panel.querySelector('p.description')?.textContent ?? null,
+  tabs: tabs.map(tab => ({text: tab.textContent, selected: tab.getAttribute('aria-selected'),
+    disabled: tab.disabled, linked: !!panel.querySelector('#' + tab.getAttribute('aria-controls'))})),
+  active: active?.id,
+  relations: [...(active?.querySelectorAll('.relation') || [])].map(row => ({
+    id: row.dataset.nodeId, text: row.textContent, label: row.getAttribute('aria-label'),
+  })),
   injected: !!panel.querySelector('img,script'),
+  extra,
 };
+} catch (error) { snapshot = {error: error.message}; }
 const report = document.createElement('script');
 report.id = 'card-result'; report.type = 'application/json';
 report.textContent = JSON.stringify(snapshot).replace(/</g, '\\u003c');
 document.body.append(report);
-""".replace('__NODE_ID__', json.dumps(node_id))
+""".replace('__NODE_ID__', json.dumps(node_id)).replace('__ACTION__', action)
         path = self.root / 'card.html'
         path.write_text(render(load_model(self.root)).replace(
             '</body>', '<script>' + script + '</script></body>'))
         result = subprocess.run([chrome, '--headless', '--disable-gpu', '--no-first-run',
-                                 '--disable-background-networking',
+                                 '--disable-background-networking', '--window-size=' + str(width) + ',900',
                                  '--user-data-dir=' + str(self.root / 'chrome-profile'),
                                  '--dump-dom', path.as_uri()],
                                 capture_output=True, text=True, timeout=30)
@@ -255,67 +266,169 @@ document.body.append(report);
         parser = PayloadParser('card-result')
         parser.feed(result.stdout)
         self.assertTrue(parser.payload, 'Browser did not return a card snapshot')
-        return json.loads(parser.payload)
+        snapshot = json.loads(parser.payload)
+        self.assertNotIn('error', snapshot, snapshot)
+        return snapshot
 
-    def test_details_card_contains_identity_domain_areas_and_description(self):
+    def test_inspector_identity_and_only_member_areas(self):
         self.add_areas()
         card = self.card_snapshot('data.jobs')
-        self.assertEqual(card['brand'], 'Queue')
+        self.assertEqual(card['breadcrumb'], 'Queue / data')
         self.assertEqual(card['name'], 'extraction_jobs')
-        self.assertEqual(card['domain'], 'data')
+        self.assertEqual(card['id'], 'data.jobs')
+        self.assertEqual(card['fields']['Kind'], 'Queue')
+        self.assertEqual(card['fields']['Domain'], 'data')
         self.assertEqual(card['description'], 'Database table used as a durable job queue.')
-        for omitted in ('table_queue', 'data.jobs', 'Architecture'):
-            self.assertNotIn(omitted, card['text'])
-        self.assertEqual(card['headings'], ['AREAS', 'DESCRIPTION'])
-        self.assertEqual(card['membership'], '1 of 2')
-        self.assertEqual(card['pill'], 'Exclusive')
-        self.assertEqual(card['rows'], [
-            dict(name='Item intake', state='on', count='2', width='100%'),
-            dict(name='Billing', state='off', count=None, width=None)])
-        self.assertEqual(card['footnote'], 'Bars: requirements in each area realized by this node')
+        self.assertEqual(card['rows'], [dict(name='Item intake', count='2', width='100%')])
 
-    def test_shared_and_unassigned_cards_list_all_areas_and_relative_counts(self):
+    def test_shared_and_unassigned_area_rows(self):
         self.add_areas()
         def change(data):
             data['requirements'][1]['area'] = 'billing'
             data['requirements'][2]['realized_by'].append('data.jobs')
         mutate(self.root, 'requirements.yaml', change)
         card = self.card_snapshot('data.jobs')
-        self.assertEqual(card['pill'], 'Shared · 2 areas')
-        self.assertEqual(card['membership'], '2 of 2')
         self.assertEqual(card['rows'], [
-            dict(name='Item intake', state='on', count='2', width='100%'),
-            dict(name='Billing', state='on', count='1', width='50%')])
+            dict(name='Item intake', count='2', width='100%'),
+            dict(name='Billing', count='1', width='50%')])
         card = self.card_snapshot('web.api')
-        self.assertEqual(card['pill'], 'Unassigned')
-        self.assertEqual(card['membership'], '0 of 2')
-        self.assertTrue(all(row['state'] == 'off' and row['count'] is None for row in card['rows']))
-        self.assertEqual(card['footnote'], 'No requirement links it to an area, so it floats between clouds.')
-
-    def test_prd_cards_and_views_without_areas_omit_area_sections(self):
-        card = self.card_snapshot('web.api')
-        self.assertEqual(card['domain'], 'web')
-        self.assertIsNone(card['membership'])
         self.assertEqual(card['rows'], [])
-        self.add_areas()
-        card = self.card_snapshot('PRD-1')
-        self.assertIsNone(card['domain'])
-        self.assertIsNone(card['membership'])
-        self.assertEqual(card['headings'], ['DESCRIPTION'])
-        self.assertTrue(card['description'])
+        self.assertIn('not linked to any area', card['fields']['Areas'])
+        self.assertIn('floats between clouds', card['fields']['Areas'])
 
-    def test_hostile_card_text_is_literal_and_empty_descriptions_have_no_section(self):
+    def test_all_node_kinds_and_no_declared_areas(self):
+        card = self.card_snapshot('web.api')
+        self.assertEqual(card['fields']['Domain'], 'web')
+        self.assertNotIn('Areas', card['fields'])
+        self.add_areas()
+        for node_id, core in [('PRD-1', 'Document'), ('M-1', 'Module'), ('FR-1', 'Requirement')]:
+            with self.subTest(core=core):
+                card = self.card_snapshot(node_id)
+                self.assertEqual(card['breadcrumb'], core)
+                self.assertNotIn('Domain', card['fields'])
+                self.assertEqual(card['rows'], [dict(name='Item intake', count='1', width='100%')])
+                self.assertTrue(card['description'])
+
+    def test_tabs_relations_direction_and_click_select(self):
+        card = self.card_snapshot('web.router', """
+$('tab-relations').click();
+extra.groups = [...document.querySelectorAll('#panel-relations .relation-heading')].map(e => e.textContent);
+""")
+        self.assertEqual([tab['text'] for tab in card['tabs']], ['Overview', 'Relations 3', 'Requirements 1'])
+        self.assertTrue(all(tab['linked'] for tab in card['tabs']))
+        self.assertEqual(card['active'], 'panel-relations')
+        self.assertEqual(card['tabs'][1]['selected'], 'true')
+        self.assertEqual(card['extra']['groups'], ['Calls 1', 'Realized by 1', 'Runs in 1'])
+        self.assertEqual({row['id'] for row in card['relations']}, {'web.handler', 'web.api', 'FR-1'})
+        self.assertTrue(any(row['text'].startswith('←') and row['id'] == 'FR-1' for row in card['relations']))
+        card = self.card_snapshot('web.router', """
+$('tab-relations').click();
+document.querySelector('#panel-relations [data-node-id="web.handler"]').click();
+""")
+        self.assertEqual(card['id'], 'web.handler')
+        self.assertEqual(card['name'], 'DocumentService')
+        self.assertEqual(card['active'], 'panel-overview')
+
+    def test_requirements_navigation_for_architecture_and_prd(self):
+        for node_id, count in [('data.jobs', 2), ('M-1', 2), ('PRD-1', 5), ('FR-1', 4)]:
+            with self.subTest(node=node_id):
+                card = self.card_snapshot(node_id, "$('tab-requirements').click();")
+                self.assertEqual(card['tabs'][2]['text'], 'Requirements ' + str(count))
+                self.assertEqual(len(card['relations']), count)
+        card = self.card_snapshot('data.jobs', """
+$('tab-requirements').click();
+document.querySelector('#panel-requirements [data-node-id="FR-1"]').click();
+""")
+        self.assertEqual(card['id'], 'FR-1')
+        card = self.card_snapshot('FR-1', """
+$('tab-requirements').click();
+document.querySelector('#panel-requirements [data-node-id="web.router"]').click();
+""")
+        self.assertEqual(card['id'], 'web.router')
+
+    def test_filters_update_navigation_counts_and_disabled_tabs(self):
+        card = self.card_snapshot('web.router', """
+$('tab-requirements').click();
+const row = [...document.querySelectorAll('#edge-types .toggle')].find(e => e.querySelector('.name').textContent === 'realized_by');
+extra.before = row.querySelector('.filter-count').textContent;
+row.click();
+extra.after = row.querySelector('.filter-count').textContent;
+extra.checked = row.querySelector('input').checked;
+""")
+        self.assertEqual(card['extra'], dict(before='17', after='hidden', checked=False))
+        self.assertEqual(card['tabs'][1]['text'], 'Relations 2')
+        self.assertTrue(card['tabs'][2]['disabled'])
+        self.assertEqual(card['active'], 'panel-overview')
+        card = self.card_snapshot('web.router', """
+const row = [...document.querySelectorAll('#node-types .toggle')].find(e => e.querySelector('.name').textContent === 'Requirement');
+row.click();
+$('tab-relations').click();
+""")
+        self.assertEqual({row['id'] for row in card['relations']}, {'web.api', 'web.handler'})
+        card = self.card_snapshot('web.router', """
+$('search').value = 'web.'; $('search').dispatchEvent(new Event('input'));
+$('tab-relations').click();
+""")
+        self.assertEqual(len(card['relations']), 2)
+
+    def test_tab_keyboard_search_shortcut_and_close(self):
+        card = self.card_snapshot('web.router', """
+$('tab-overview').focus();
+$('tab-overview').dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowRight', bubbles: true}));
+extra.focus = document.activeElement.id;
+document.dispatchEvent(new KeyboardEvent('keydown', {key: '/', bubbles: true, cancelable: true}));
+extra.search = document.activeElement.id;
+$('close-details').click(); extra.closed = $('details').hidden;
+select(byId.get('web.router'));
+""")
+        self.assertEqual(card['extra'], dict(focus='tab-relations', search='search', closed=True))
+
+    def test_search_shortcut_reopens_collapsed_controls(self):
+        card = self.card_snapshot('web.router', """
+$('collapse').click();
+document.dispatchEvent(new KeyboardEvent('keydown', {key: '/', bubbles: true, cancelable: true}));
+extra.focus = document.activeElement.id;
+extra.visible = !$('sidebar').hidden && getComputedStyle($('sidebar')).display !== 'none';
+""")
+        self.assertEqual(card['extra'], dict(focus='search', visible=True))
+
+    def test_docked_panels_fit_and_narrow_layout(self):
+        action = """
+fit();
+const side = $('sidebar').getBoundingClientRect(), detail = $('details').getBoundingClientRect();
+extra.viewport = {width: innerWidth, height: innerHeight};
+extra.dock = {left: side.left, top: side.top, height: side.height, right: detail.right, detailTop: detail.top, detailHeight: detail.height};
+extra.flat = [$('sidebar'), $('details')].every(e => getComputedStyle(e).borderRadius === '0px' && getComputedStyle(e).boxShadow === 'none');
+extra.fits = nodes.every(n => n.x * scale + tx >= side.right && n.x * scale + tx <= detail.left);
+"""
+        card = self.card_snapshot('web.router', action)
+        self.assertEqual(card['extra']['dock'], dict(left=0, top=0, height=card['extra']['viewport']['height'], right=1280, detailTop=0, detailHeight=card['extra']['viewport']['height']))
+        self.assertTrue(card['extra']['flat'])
+        self.assertTrue(card['extra']['fits'])
+        card = self.card_snapshot('web.router', """
+extra.width = document.documentElement.scrollWidth;
+extra.sideHidden = getComputedStyle($('sidebar')).display === 'none';
+extra.detailWidth = $('details').getBoundingClientRect().width;
+""", width=600)
+        self.assertEqual(card['extra']['width'], 600)
+        self.assertTrue(card['extra']['sideHidden'])
+        self.assertLess(card['extra']['detailWidth'], 600)
+
+    def test_hostile_card_and_relation_text_is_literal(self):
         self.add_areas()
         text = '</script><img src=x onerror=alert(1)>'
         mutate(self.root, 'requirements.yaml', lambda d: d['areas'][0].update(name=text))
-        mutate(self.root, 'components/web.yaml', lambda d: d['nodes'][0].update(name=text, description=text))
-        card = self.card_snapshot('web.api')
+        mutate(self.root, 'components/web.yaml', lambda d: d['nodes'][1].update(name=text, description=text))
+        card = self.card_snapshot('web.router')
         self.assertEqual(card['name'], text)
         self.assertEqual(card['description'], text)
         self.assertEqual(card['rows'][0]['name'], text)
         self.assertFalse(card['injected'])
-        mutate(self.root, 'components/web.yaml', lambda d: d['nodes'][0].update(description=''))
-        self.assertEqual(self.card_snapshot('web.api')['headings'], ['AREAS'])
+        card = self.card_snapshot('FR-1', "$('tab-requirements').click();")
+        self.assertTrue(any(text in row['text'] for row in card['relations']))
+        self.assertFalse(card['injected'])
+        mutate(self.root, 'components/web.yaml', lambda d: d['nodes'][1].update(description=''))
+        self.assertIsNone(self.card_snapshot('web.router')['description'])
 
     def test_payload_omits_unused_card_evidence_and_relationship_metadata(self):
         self.add_areas()
