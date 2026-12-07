@@ -44,7 +44,7 @@ else:
 skill = home / '.codex/skills/agent-workflow'
 target = skill.resolve()
 checkout = target.parents[3] if len(target.parents) > 3 else target
-package = checkout / 'methodology/agent-workflow'
+package = checkout / 'packages/agent-workflow'
 links = [(home / ('.' + runtime) / 'skills/agent-workflow', package / 'skills/agent-workflow') for runtime in ('claude', 'codex')]
 for destination, source, files in (
     ('.claude/agents', 'agents', [r + '.md' for r in roles]),

@@ -1,18 +1,18 @@
-# Toolkit entry point. Tool-specific build settings live with each tool.
+# Toolkit entry point. Package-specific build settings live with each package.
 .DEFAULT_GOAL := build
 HOOK_ME_UP_TARGETS := build test app vsix dist signing-check selftest format lint logo install-dry-run install uninstall test-install editor-extension-check clean
 .PHONY: $(HOOK_ME_UP_TARGETS) guides
 RECORDINGS ?= $(HOME)/Desktop
 
 $(HOOK_ME_UP_TARGETS):
-	$(MAKE) -C tools/hook-me-up $@
+	$(MAKE) -C packages/hook-me-up $@
 
-# Guide videos for every module with docs/guides/*.json (recordings are never committed).
+# Guide videos for every package with docs/guides/*.json (recordings are never committed).
 guides:
-	python3 scripts/guide-video/render.py --recordings "$(RECORDINGS)" $(wildcard tools/*/docs/guides/*.json methodology/*/docs/guides/*.json)
+	python3 scripts/guide-video/render.py --recordings "$(RECORDINGS)" $(wildcard packages/*/docs/guides/*.json)
 
 .PHONY: prd-twin-test prd-twin-test-install
 prd-twin-test:
-	$(MAKE) -C tools/prd-twin test
+	$(MAKE) -C packages/prd-twin test
 prd-twin-test-install:
-	$(MAKE) -C tools/prd-twin test-install
+	$(MAKE) -C packages/prd-twin test-install

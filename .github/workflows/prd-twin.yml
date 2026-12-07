@@ -4,12 +4,12 @@ on:
   push:
     branches: [main]
     paths:
-      - 'tools/prd-twin/**'
+      - 'packages/prd-twin/**'
       - '.github/workflows/prd-twin.yml'
       - 'Makefile'
   pull_request:
     paths:
-      - 'tools/prd-twin/**'
+      - 'packages/prd-twin/**'
       - '.github/workflows/prd-twin.yml'
       - 'Makefile'
 
@@ -29,7 +29,7 @@ jobs:
         python: ['3.9', '3.14']
     defaults:
       run:
-        working-directory: tools/prd-twin
+        working-directory: packages/prd-twin
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

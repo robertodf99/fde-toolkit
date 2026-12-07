@@ -1,4 +1,4 @@
-name: Release
+name: Hook Me Up Release
 
 # Pushing a tag such as hook-me-up-v1.0.0 builds the universal app, checks it and publishes a
 # GitHub release with hook-me-up-<version>-macos.zip and its .sha256, which install.sh
@@ -19,7 +19,7 @@ jobs:
     timeout-minutes: 45
     defaults:
       run:
-        working-directory: tools/hook-me-up
+        working-directory: packages/hook-me-up
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -60,8 +60,8 @@ jobs:
         with:
           name: package
           path: |
-            tools/hook-me-up/.build/dist/*.zip
-            tools/hook-me-up/.build/dist/*.zip.sha256
+            packages/hook-me-up/.build/dist/*.zip
+            packages/hook-me-up/.build/dist/*.zip.sha256
           if-no-files-found: error
 
   publish:
