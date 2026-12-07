@@ -367,6 +367,75 @@ private func response(_ id: UUID, _ outcome: ResponseOutcome) -> WireMessage {
         #expect(core.questionProgress(for: r.id)?.hint == nil)
     }
 
+    @Test(arguments: [1, 2]) func openingPartwayHandsRecordedAnswersBackToClaude(answered: Int) throws {
+        var core = AgentCore()
+        let input = try HookInput.parse(
+            Data(
+                #"""
+                {"session_id":"s1","cwd":"/tmp/example","hook_event_name":"PermissionRequest","tool_name":"AskUserQuestion",
+                 "tool_input":{"questions":[{"question":"Which colour?"},{"question":"Which do you like?"},{"question":"Why?"}]}}
+                """#.utf8))
+        let r = questionRequest(input: try #require(input.toolInput))
+        _ = core.receive(.request(r), from: 1, now: t0)
+        #expect(core.answerQuestion(id: r.id, step: 0, labels: ["Orange"], now: t0) == [])
+        if answered == 2 {
+            #expect(core.answerQuestion(id: r.id, step: 1, labels: ["Blue", "Green"], now: t0) == [])
+        }
+
+        let effects = core.resolve(id: r.id, .openInTerminal, now: later)
+        #expect(effects.count == 3)
+        #expect(effects.suffix(2) == [.close(1), .openSession(SessionPlace(terminal: r.terminal, folder: nil))])
+        guard case .send(1, let message) = effects.first else {
+            Issue.record("Expected the hook's response before opening the session")
+            return
+        }
+        var frame = try Framing.encode(message)
+        guard case .response(let envelope) = try Framing.decode(&frame),
+            case .decided(let decision) = envelope.outcome
+        else {
+            Issue.record("Expected a decision to survive the wire round trip")
+            return
+        }
+        #expect(envelope.id == r.id)
+        #expect(
+            decision
+                == .partialAnswers(
+                    answered == 1
+                        ? ["Which colour?": ["Orange"]]
+                        : ["Which colour?": ["Orange"], "Which do you like?": ["Blue", "Green"]]))
+        let data = try #require(DecisionEncoder.output(for: decision, input: input))
+        let json = try JSONDecoder().decode(JSONValue.self, from: data)
+        #expect(json["hookSpecificOutput"]?["hookEventName"] == "PermissionRequest")
+        #expect(json["hookSpecificOutput"]?["decision"]?["behavior"] == "deny")
+        let messageText = try #require(json["hookSpecificOutput"]?["decision"]?["message"]?.stringValue)
+        #expect(messageText.contains("Which colour? -> Orange"))
+        if answered == 2 { #expect(messageText.contains("Which do you like? -> Blue, Green")) }
+        #expect(messageText.contains("Why?"))
+        #expect(messageText.contains("only the remaining questions"))
+        #expect(messageText.contains("terminal"))
+        let remaining = try #require(
+            messageText.components(separatedBy: "Ask only the remaining questions again in the terminal:\n").last)
+        #expect(!remaining.contains("Which colour?"))
+        #expect(remaining.contains("Which do you like?") == (answered == 1))
+        #expect(remaining.contains("Why?"))
+        #expect(core.store.entries.isEmpty)
+        #expect(core.questionProgress(for: r.id) == nil)
+        #expect(core.resolve(id: r.id, .openInTerminal, now: later) == [])
+        #expect(core.answerQuestion(id: r.id, step: answered, labels: ["late"], now: later) == [])
+    }
+
+    @Test func openingQuestionsWithoutAnswersKeepsTheTerminalDialog() {
+        var core = AgentCore()
+        let r = questionRequest()
+        _ = core.receive(.request(r), from: 1, now: t0)
+        #expect(
+            core.resolve(id: r.id, .openInTerminal, now: later) == [
+                .send(1, response(r.id, .decided(.openInTerminal))), .close(1),
+                .openSession(SessionPlace(terminal: r.terminal, folder: nil)),
+            ])
+        #expect(core.store.entries.isEmpty)
+    }
+
     @Test func connectionCloseMidwayDropsPartialAnswers() {
         var core = AgentCore()
         let r = questionRequest()

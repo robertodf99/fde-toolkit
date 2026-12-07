@@ -18,6 +18,23 @@ promotion after an answer, close or timeout, mixed permissions/questions/plans,
 independent sessions, unaffected heads-ups, and release of the whole queue on
 Clear or Finished without posting the pending notifications.
 
+`NativeNotificationSpecTests` and `UserNotificationPresenterTests` cover the fixed
+sound mapping: permission, question and plan use Glass; Finished and Waiting use
+Tink; timed-out entries stay silent; the installer test keeps the default sound.
+`NotificationLedgerTests` check that each sound plays only on the first post, with
+next questions and hints silent. `NotificationSoundsTests` use temporary source and
+destination folders to check missing-file copies, preservation of existing files,
+and the default-sound fallback after missing sources or copy failures. Presenter
+tests use temporary sound files, never the real `~/Library/Sounds`.
+
+After `make app`, check that no Apple sound files are in the bundle. At runtime,
+launching the app prepares `~/Library/Sounds/HookMeUp-Glass.aiff` and
+`HookMeUp-Tink.aiff` from the local system sounds if absent. Existing copies stay
+untouched. Audible verification of named playback still needs the manual checks
+below with notification sounds enabled and Focus off; file presence alone does not
+prove playback. The installer tests check that uninstall previews preserve both
+copies, and approved uninstall removes only those copies, keeping other sounds.
+
 `HookMeUpTests` write title markers to a real pseudo-terminal (`openpty`) and read them
 back from its other end, and check that `/dev/null`, a regular file, a symlink to the
 terminal and another terminal are refused; read a process's controlling terminal (one
@@ -165,14 +182,15 @@ said otherwise, so that permission prompts actually appear.
 
 | # | Check | Expected |
 |---|---|---|
-| 1 | A command needs permission | Alert "project · Needs permission", body = plain-language title and description, warnings as text (e.g. "⚠︎ Leaves your machine"), the Hook Me Up icon, the default sound. Actions in this order: Approve (shown as the button), then Deny and, when offered, Approve for session (under "Options" on hover). No Open session action. |
+| 1 | A command needs permission | Alert "project · Needs permission", body = plain-language title and description, warnings as text (e.g. "⚠︎ Leaves your machine"), the Hook Me Up icon, the Glass sound. Actions in this order: Approve (shown as the button), then Deny and, when offered, Approve for session (under "Options" on hover). No Open session action. |
 | 2 | Approve; another time Deny | Approve runs it. Deny → Claude says "User denied this via a notification. Don't retry the same action; ask or try another approach." and does not retry the same thing. The notification goes away. |
 | 3 | A request with a session suggestion → "Approve for session: Bash(…)" | Runs it; the same command is not asked again in this session; no settings file changes (check `ls -la .claude/` and the `~/.claude/settings.json` mtime). |
-| 4 | Click the notification body (any kind: request, question, plan, finished, timed out) | The session's terminal comes forward (Terminal / iTerm2: the exact tab), the notification goes, the terminal dialog is there to answer. |
+| 4 | Click the notification body (any kind: request, question, plan, finished, timed out) | The session's terminal comes forward (Terminal / iTerm2: the exact tab), the notification goes, the terminal dialog is there to answer. Partially answered questions use the hand-back flow in 6b. |
 | 4b | Lock the screen (⌃⌘Q) while a request notification shows, then use Approve, Deny or Reply… from the lock screen | macOS asks you to unlock first; nothing reaches Claude until you do. |
-| 5 | Question with one choice (AskUserQuestion) | "project · Question", one button per option (up to 4) plus Reply… for your own answer (a reply of "1" is sent as "1", not as the first option). More than 4 options: numbered in the body, Reply… is the only action and shows as the button (number, label or your own text). |
+| 5 | Question with one choice (AskUserQuestion) | "project · Question" with Glass on the first question, one button per option (up to 4) plus Reply… for your own answer (a reply of "1" is sent as "1", not as the first option). More than 4 options: numbered in the body, Reply… is the only action and shows as the button (number, label or your own text). |
 | 6 | Two questions, the second multi-select | "Question 1 of 2" → answer → "Question 2 of 2" appears (no second sound) with numbered options → Reply… "1, 3" → Claude reports both answers (multi-select joined with ", "). Reply "9" first → the question comes back with "⚠︎ Reply with option numbers, e.g. 1, 3" and nothing is sent. |
-| 7 | Plan mode (`ExitPlanMode`): Approve plan; another time Request changes… with text; once with empty text | "project · Plan to approve", body = plan title and first lines. Approve → Claude leaves plan mode and proceeds. Request changes → Claude stays in plan mode and revises with your text. Empty text → the notification comes back, nothing sent. |
+| 6b | Three questions: answer the first two (including a multi-select), then click the third notification; repeat with no answers | After two answers, the terminal comes forward and Claude receives a deny message listing those answers and asking only the third question again in the terminal. With no answers, the hook prints nothing and the original terminal dialog appears. |
+| 7 | Plan mode (`ExitPlanMode`): Approve plan; another time Request changes… with text; once with empty text | "project · Plan to approve" with Glass on the first post, body = plan title and first lines. Approve → Claude leaves plan mode and proceeds. Request changes → Claude stays in plan mode and revises with your text. Empty text → the notification comes back, nothing sent. |
 | 8 | Answer in the terminal while the notification shows | The notification disappears when the session finishes its turn (or with the next prompt); it does not become "Timed out" (when the turn ends within ~590 s of the request; a longer turn shows "Timed out" until the turn ends or, while paused, until the next prompt); no second decision. The log says `released 1 waiting request`. Claude Code leaves the answered hook waiting: queued notifications wait for its ~590 s timeout while the terminal shows the next dialogs; turn completion or a new prompt releases the whole queue. Known limitation: a background subagent's request shares its parent's session id, so it is withdrawn the same way if the main turn ends or a new prompt is sent before it is answered; it is then answered in the terminal (nothing is decided). |
 | 9 | Clear the notification (Notification Center → Clear) without answering | Nothing is decided; the terminal dialog still works. |
 | 10 | Wait 10 minutes on a request nobody answers | At ~590 s it becomes "project · Timed out" (silent, "Answer in the terminal: …"); the terminal dialog still works; it goes away with the session's next prompt. |
@@ -184,8 +202,8 @@ Each queued hook's timeout runs from arrival; a request timing out while queued 
 
 | # | Check | Expected |
 |---|---|---|
-| 11 | A session finishes a turn (`Stop`) | "project · Finished" with a one-line gist, default sound, no buttons; clicking it opens the session; replaced by that session's next entry; removed when you type a new prompt or the session ends. Headless runs (`claude -p`) send nothing. |
-| 12 | MCP form (`elicitation_dialog`) | "project · Waiting for your reply"; removed by the next prompt. |
+| 11 | A session finishes a turn (`Stop`) | "project · Finished" with a one-line gist, Tink sound, no buttons; clicking it opens the session; replaced by that session's next entry; removed when you type a new prompt or the session ends. Headless runs (`claude -p`) send nothing. |
+| 12 | MCP form (`elicitation_dialog`) | "project · Waiting for your reply" with the Tink sound; removed by the next prompt. |
 | 13 | Several projects at once, including two repositories with the same folder name and a worktree of one of them | Notifications grouped per repository (one stack each in Notification Center); the worktree joins its repository's stack; same-named repositories are not mixed. |
 
 ## 3. Fail-open
@@ -215,7 +233,7 @@ Each queued hook's timeout runs from arrival; a request timing out while queued 
 
 | # | Check | Expected |
 |---|---|---|
-| 21 | The uninstall one-liner (or `make uninstall`) | Shows the diff (only our five hook entries removed), asks, backs up, writes; LaunchAgent removed, the app and `~/Library/Application Support/hook-me-up` removed, backups kept; "Removed the Hook Me Up extension from VS Code." (and each other editor that had it), and `code --list-extensions` no longer lists it. Other hooks and keys untouched. |
+| 21 | The uninstall one-liner (or `make uninstall`) | Shows the diff (only our five hook entries removed), asks, backs up, writes; LaunchAgent removed, the app and `~/Library/Application Support/hook-me-up` removed, `HookMeUp-Glass.aiff` and `HookMeUp-Tink.aiff` removed from `~/Library/Sounds` (other sounds kept), backups kept; "Removed the Hook Me Up extension from VS Code." (and each other editor that had it), and `code --list-extensions` no longer lists it. Other hooks and keys untouched. |
 | 22 | Reinstall, reboot | The agent starts at login (the hook icon in the menu bar); notifications work without opening anything. |
 
 

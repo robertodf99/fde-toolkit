@@ -5,9 +5,10 @@
 #
 # Removes Hook Me Up's hooks from ~/.claude/settings.json (after showing the diff and
 # asking). Only then does it stop the agent and remove the app, its LaunchAgent, its
-# support folder and the editor extension (from VS Code, VS Code Insiders, Cursor and
-# Windsurf, with each command-line tool found); if the hooks stay, everything else stays
-# too. Settings backups (settings.json.bak-*) and the log are left where they are.
+# support folder, its two sound copies and the editor extension (from VS Code,
+# VS Code Insiders, Cursor and Windsurf, with each command-line tool found); if the
+# hooks stay, everything else stays too. Settings backups (settings.json.bak-*) and
+# the log are left where they are.
 #
 # Environment:
 #   HOOK_ME_UP_YES=1         change ~/.claude/settings.json without asking
@@ -236,7 +237,9 @@ main() {
   rm -f "$HOME/Library/LaunchAgents/$LABEL.plist"
   rm -rf "$HOME/Applications/Hook Me Up.app"
   rm -rf "$HOME/Library/Application Support/hook-me-up"
+  rm -f "$HOME/Library/Sounds/HookMeUp-Glass.aiff" "$HOME/Library/Sounds/HookMeUp-Tink.aiff"
   say "Stopped the agent and removed $app, its LaunchAgent and $support."
+  say "Removed Hook Me Up's sound copies from ~/Library/Sounds."
   local editor cli
   local limit="${HOOK_ME_UP_TEST_EDITOR_TIMEOUT:-120}"
   case "$limit" in "" | *[!0-9]*) limit=120 ;; esac

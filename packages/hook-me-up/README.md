@@ -38,7 +38,8 @@ curl -fsSL https://raw.githubusercontent.com/robertodf99/fde-toolkit/main/packag
 ```
 
 It stops the agent, removes Hook Me Up's hooks from your settings (again after showing
-the diff and asking), and removes the app, its support folder and the editor extension
+the diff and asking), and removes the app, its support folder, its two sound copies in
+`~/Library/Sounds` and the editor extension
 (with each editor's command-line tool it finds). Your settings backups stay where they
 are.
 
@@ -156,9 +157,10 @@ stays outside quiet mode and delivers the final summary once the whole task is d
   terminal if it has it). The editor keeps its list of windows up to date with a delay,
   so right after you close windows a click may just bring the editor to the front. Zed and
   other apps come to the front.
-  The click hands the request to Claude Code's terminal dialog: nothing is
-  approved or answered from it. In a multi-question flow, the answers given so far are
-  dropped and the terminal asks all the questions again.
+  The click hands the request to Claude Code's terminal dialog when no answers have
+  been recorded. Partway through several questions, it instead ends the tool call with
+  a deny message giving Claude the answers so far and asking it to re-ask only the
+  remaining questions in the terminal.
 - macOS shows the **first action as a button** and the others under **Options** when
   you hover the notification, so the most likely answer comes first.
 - Several questions arrive one at a time; Claude gets all the answers after the last.
@@ -170,10 +172,14 @@ stays outside quiet mode and delivers the final summary once the whole task is d
   shows the next dialogs. Each queued hook's timeout runs from its arrival, so requests
   that arrived with it usually time out too and only show as a silent "Timed out".
 - Answering needs an unlocked Mac, so nothing can be approved from the lock screen.
-- Notifications are grouped per repository, play the default sound once, and
+- Notifications are grouped per repository, play Glass when input is needed or
+  Tink for Finished and Waiting for your reply (once per entry), and
   disappear when the request is answered here, cancelled, or the session moves on. A
   request you answer in the terminal goes away when the session finishes its turn or
   you send the next prompt, not at once.
+- At launch, the app copies macOS's Glass and Tink into `~/Library/Sounds` as
+  `HookMeUp-Glass.aiff` and `HookMeUp-Tink.aiff`, leaving existing files alone.
+  If a copy is unavailable, the notification uses the default sound instead.
 
 The hook-shaped menu-bar item shows how many requests are waiting and offers
 **Pause for 30 minutes**, **Resume** and **Quit**.

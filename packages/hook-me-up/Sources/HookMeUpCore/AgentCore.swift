@@ -134,9 +134,13 @@ public struct AgentCore: Sendable {
         switch decision {
         case .openInTerminal:
             var effects: [Effect] = []
+            // takeRequest clears question progress, so keep the selections before taking it.
+            let answers = questionAnswers[id] ?? [:]
+            let terminalDecision: UserDecision =
+                entry.kind == .question && !answers.isEmpty ? .partialAnswers(answers) : .openInTerminal
             if let request = takeRequest(id) {
                 effects = [
-                    .send(request.connection, .response(ResponseEnvelope(id: id, outcome: .decided(.openInTerminal)))),
+                    .send(request.connection, .response(ResponseEnvelope(id: id, outcome: .decided(terminalDecision)))),
                     .close(request.connection),
                 ]
             }
@@ -147,7 +151,7 @@ public struct AgentCore: Sendable {
                 folder: entry.sessionFolder ?? entry.project.gitRoot ?? entry.project.folder)
             return effects + [.openSession(place)]
 
-        case .approve, .approveForSession, .deny, .answer, .approvePlan, .requestChanges:
+        case .approve, .approveForSession, .deny, .answer, .partialAnswers, .approvePlan, .requestChanges:
             // Only a still-pending entry with a live hook can be decided, once.
             guard entry.state == .pending, let request = takeRequest(id) else { return [] }
             store.remove(id: id)

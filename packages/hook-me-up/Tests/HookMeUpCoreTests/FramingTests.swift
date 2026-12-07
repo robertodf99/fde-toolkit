@@ -57,6 +57,7 @@ private func header(_ length: UInt32) -> Data {
         let decisions: [UserDecision] = [
             .approve, .approveForSession, .deny, .answer(["Q?": "A, B"]), .approvePlan,
             .requestChanges("Add tests\nplease"), .openInTerminal,
+            .partialAnswers(["Q?": ["A", "Other: \"B\"\nC"]]),
         ]
         return [
             .request(request),

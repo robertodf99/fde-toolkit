@@ -5,7 +5,7 @@ import Foundation
 /// Returns nil ("print nothing": Claude Code shows its terminal dialog) whenever the
 /// decision does not clearly apply: other hook events, no tool name, a decision meant
 /// for a different kind of tool, answers that do not match the hook's own questions,
-/// empty feedback, and Open in terminal.
+/// empty feedback, and Open in terminal without recorded answers.
 public enum DecisionEncoder {
     /// The message Claude receives when the user denies.
     static let denyMessage =
@@ -62,9 +62,40 @@ public enum DecisionEncoder {
 
         case .openInTerminal:
             return nil
+
+        case .partialAnswers(let selections):
+            guard toolName == askUserQuestion,
+                let message = partialAnswerMessage(input.toolInput, selections: selections)
+            else { return nil }
+            decisionBody = Decision(behavior: "deny", message: message)
         }
 
         return try? decisionBody.outputJSON()
+    }
+
+    /// Hand back only answers matching the hook's own questions, in question order.
+    private static func partialAnswerMessage(_ toolInput: JSONValue?, selections: [String: [String]]) -> String? {
+        guard let form = QuestionForm(toolInput: toolInput) else { return nil }
+        var answered: [String] = []
+        var remaining: [String] = []
+        for question in form.questions {
+            let answer = (selections[question.text] ?? [])
+                .filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+                .joined(separator: ", ")
+            if answer.isEmpty {
+                remaining.append("- \(question.text)")
+            } else {
+                answered.append("- \(question.text) -> \(answer)")
+            }
+        }
+        guard !answered.isEmpty, !remaining.isEmpty else { return nil }
+        return """
+            The user opened this question flow in the terminal. Keep these answers already given via notifications:
+            \(answered.joined(separator: "\n"))
+
+            Ask only the remaining questions again in the terminal:
+            \(remaining.joined(separator: "\n"))
+            """
     }
 
     /// The hook's own tool_input with `answers` set, only when the answers cover exactly
