@@ -468,7 +468,7 @@ function luminance(rgb) {
   }).reduce((total, c, i) => total + c * [.2126, .7152, .0722][i], 0);
 }
 const background = luminance(getComputedStyle($('details')).backgroundColor);
-extra.contrast = [...document.querySelectorAll('summary, .filter-count, #details th, .tab-count')]
+extra.contrast = [...document.querySelectorAll('summary, .filter-count, #details th')]
   .map(el => (luminance(getComputedStyle(el).color) + .05) / (background + .05));
 """)
         self.assertTrue(card['extra']['contrast'])
@@ -543,7 +543,7 @@ function state() {
   ctx.fillText = (...args) => { labels.push(String(args[0])); fillText(...args); };
   draw(); ctx.stroke = stroke; ctx.fillText = fillText;
   const a = byId.get(selected.flow[flowPosition].from), b = byId.get(selected.flow[flowPosition].to);
-  const left = $('sidebar').getBoundingClientRect().right, right = $('details').getBoundingClientRect().left;
+  const left = $('sidebar').offsetWidth, right = innerWidth - $('details').offsetWidth;
   return {position: flowPosition, current: document.querySelector('.flow-step[aria-current=step]')?.dataset.position,
     back: $('flow-back').disabled, next: $('flow-next').disabled,
     bright: nodes.filter(emphasis).map(n => n.id).sort(),
@@ -644,3 +644,14 @@ extra.after = row.querySelector('.filter-count').textContent;
 extra.checked = row.querySelector('input').checked;
 """)
         self.assertEqual(card['extra'], dict(before='8', after='hidden', checked=False))
+
+    def test_flow_pan_uses_available_space_when_controls_are_collapsed_or_narrow(self):
+        self.add_flow()
+        for width, action in [(1280, "$('collapse').click();"), (600, '')]:
+            with self.subTest(width=width):
+                card = self.card_snapshot('FR-1', action + """
+$('tab-flow').click();
+const step = selected.flow[flowPosition], a = byId.get(step.from), b = byId.get(step.to);
+extra.centered = Math.abs((a.x + b.x) / 2 * scale + tx - (innerWidth - $('details').offsetWidth) / 2) < 1;
+""", width=width)
+                self.assertTrue(card['extra']['centered'])

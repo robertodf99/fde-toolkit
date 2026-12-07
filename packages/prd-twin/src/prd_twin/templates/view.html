@@ -525,9 +525,10 @@ function appendFlows(panel, rows) {
 function panToStep(step) {
   if (!flowEdge(step)) return;
   const a = byId.get(step.from), b = byId.get(step.to);
-  const sidebar = $('sidebar').getBoundingClientRect();
-  const left = sidebar.width ? sidebar.right : 0;
-  const right = $('details').getBoundingClientRect().left;
+  // Use the final dock positions, even while the inspector is sliding open.
+  const sidebar = $('sidebar');
+  const left = sidebar.hidden || sidebar.classList.contains('dock-closed') ? 0 : sidebar.offsetWidth;
+  const right = width - $('details').offsetWidth;
   tx = (left + right) / 2 - (a.x + b.x) / 2 * scale;
   ty = height / 2 - (a.y + b.y) / 2 * scale;
   initialFit = false;
