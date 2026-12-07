@@ -26,6 +26,29 @@ class LoaderTests(unittest.TestCase):
         self.assertEqual((model.edges[0].kind, model.edges[0].core), ('http_call', 'calls'))
         self.assertEqual(model.nodes[0].source_file, '.prd-twin/components/app.yaml')
 
+    def test_document_and_module_descriptions_are_loaded_or_default_to_empty(self):
+        for description in (None, 'Covers item intake. Connects upload and extraction.'):
+            with self.subTest(description=description):
+                document = {'id': 'PRD-1', 'title': 'Items', 'path': 'docs/prd.md'}
+                module = {'id': 'M-1', 'name': 'Intake', 'document': 'PRD-1'}
+                if description is not None:
+                    document['description'] = module['description'] = description
+                self.write('requirements.yaml', {'version': 1, 'documents': [document], 'modules': [module]})
+                model = load_model(self.root)
+                self.assertEqual(model.documents[0].description, description or '')
+                self.assertEqual(model.modules[0].description, description or '')
+
+    def test_document_and_module_descriptions_reject_empty_or_non_string_values(self):
+        for collection in ('documents', 'modules'):
+            for description in ('', None, 42):
+                with self.subTest(collection=collection, description=description):
+                    record = ({'id': 'PRD-1', 'title': 'Items', 'path': 'docs/prd.md'}
+                              if collection == 'documents' else {'id': 'M-1', 'name': 'Intake'})
+                    record['description'] = description
+                    self.write('requirements.yaml', {'version': 1, collection: [record]})
+                    with self.assertRaises(ManifestError):
+                        load_model(self.root)
+
     def test_reports_yaml_and_schema_errors_with_source_files(self):
         (self.manifest / 'profile.yaml').write_text('name: [')
         self.write('requirements.yaml', {'version': 7})

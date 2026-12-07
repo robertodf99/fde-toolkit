@@ -9,9 +9,11 @@ Make the smallest evidenced YAML diff for the code change and applicable
 requirements or capabilities. Read the repo instructions, existing `.prd-twin/`, the
 [manifest reference](../../README.md#manifest), and the bootstrap skill's
 [kind catalog](../prd-twin-index/references/kinds.md). Apply the shared
-[description rule](../prd-twin-index/references/naming.md#descriptions) to new nodes
-and refresh affected descriptions when roles or key collaborators change. Keep established IDs,
-profile aliases, domains, formatting and ordering. Never regenerate the manifest
+[title/name and description rule](../prd-twin-index/references/naming.md#descriptions):
+write descriptions for new documents, modules, requirements/capabilities and
+architecture nodes, and refresh affected ones when coverage, roles or key connections
+change. Document/module descriptions require PRD Twin 0.4.0 or a compatible schema.
+Keep established IDs, profile aliases, domains, formatting and ordering. Never regenerate the manifest
 or reserialize whole YAML files. Do not modify application code or read secrets.
 
 ## 1. Establish the change

@@ -1,14 +1,31 @@
-# Architecture names and descriptions
+# Element names and descriptions
 
 ## Descriptions
 
-Every architecture node description is 2–3 short sentences in the project's
-language: what it does; which flow, use case or requirement area needs it and why;
-and its 2–3 most important collaborators, named in prose. Ground every statement
-in code evidence; omit file paths, IDs and exhaustive relation lists. For example:
+For every document, module, requirement/capability and architecture node, the
+title/name is a short label in the source language summarizing what its body
+describes, never a truncated copy of the description. Document titles keep the source document's own title.
+Module names label what the section covers in the source language, without section
+numbering (e.g. a `13.` prefix); keep feature codes only when meaningful. Requirement
+and capability titles name the behaviour in at most about 8 words. Keep IDs stable
+when names change.
+
+Every description is 2–3 short sentences in the source language, in prose only:
+what it covers or does, the flow/use case it belongs to, and its most important
+connections to other elements. Omit IDs, paths and exhaustive relation lists.
+Include the relevant context for each type:
+
+- Documents: the product area and main modules.
+- Modules: key requirements and the building blocks that realize them.
+- Requirements/capabilities: the flow or condition and main realizing components.
+- Architecture nodes: what they do, which flow/use case or requirement area needs
+  them and why, and their 2–3 most important collaborators, named in prose.
+
+Ground statements in source content and code evidence; use the project's language
+for code-derived elements. For example, an architecture description:
 "Generates invoices for the billing flow. Called by the invoicing service;
-stores results in the documents bucket." Refresh the description when the node's
-role or key collaborators change.
+stores results in the documents bucket." Refresh affected titles and descriptions
+when coverage, roles or key connections change.
 
 ## Compact, stable names
 

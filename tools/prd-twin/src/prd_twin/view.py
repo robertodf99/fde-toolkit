@@ -52,9 +52,9 @@ def graph_payload(model):
     nodes = [dict(id=n.id, name=n.name, kind=n.kind, core=n.core,
                   domain=n.domain, description=n.description) for n in model.nodes]
     nodes.extend(dict(id=d.id, name=d.title, kind='Document', core='Document',
-                      domain=None, description='') for d in model.documents)
+                      domain=None, description=d.description) for d in model.documents)
     nodes.extend(dict(id=m.id, name=m.name, kind='Module', core='Module',
-                      domain=None, description='')
+                      domain=None, description=m.description)
                  for m in model.modules)
     nodes.extend(dict(id=r.id, name=r.title, kind='Requirement', core='Requirement',
                       domain=None, description=r.description)

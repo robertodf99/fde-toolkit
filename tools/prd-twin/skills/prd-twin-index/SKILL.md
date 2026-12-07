@@ -10,7 +10,9 @@ across domains and languages. The CLI validates YAML; the agent discovers and
 analyzes evidence. Read [evidence.md](references/evidence.md),
 [kinds.md](references/kinds.md), and the [profile template](references/profile.yaml)
 before writing; apply [naming.md](references/naming.md) to names and collisions
-and its [description rule](references/naming.md#descriptions) to every architecture node.
+and its [title/name and description rule](references/naming.md#descriptions) to every
+document, module, requirement/capability and architecture node. Document/module
+descriptions require PRD Twin 0.4.0 or a compatible schema; keep `version: 1`.
 The [manifest reference](../../README.md#manifest) defines fields. Apply the
 per-package eligibility, service areas and soft count target in
 [kinds.md](references/kinds.md#component-service-areas), then report counts and
@@ -133,9 +135,9 @@ Aim for roughly one capability per Entrypoint group, tens per repository at most
 Recheck excess granularity and report counts and justified exceptions.
 
 For each capability write: `id: cap.<kebab-slug>` from a stable verb-object/resource
-title (for example `cap.manage-items`, `cap.transfer-items`), one factual description
-sentence from code, `source: inferred`, nonempty interface evidence `paths` sorted
-bytewise, and evidenced `realized_by`. Use `scope: architecture` by default, or `ui`
+title (for example `cap.manage-items`, `cap.transfer-items`), a description following
+the [shared rule](references/naming.md#descriptions), `source: inferred`, nonempty
+interface evidence `paths` sorted bytewise, and evidenced `realized_by`. Use `scope: architecture` by default, or `ui`
 only for a pure-presentation frontend feature; never `gap` or `superseded` for an
 inference. Omit `module`; inferred capabilities have no PRD modules. Reserve the
 `cap` domain, keep established slugs and report collisions rather than suffixing
@@ -218,8 +220,8 @@ Trace through excluded plumbing to retain the meaningful call/read/write relatio
 Do not recursively turn every imported or called module into a Component.
 
 Use `version: 1`, `domain`, `nodes`, `relations` in each file. Every node has a
-short name, one-sentence description and the narrowest existing repo-relative
-`paths` that support its architectural role. Sort each node's `paths` bytewise
+short name, a description following the [shared rule](references/naming.md#descriptions),
+and the narrowest existing repo-relative `paths` that support its architectural role. Sort each node's `paths` bytewise
 (`LC_ALL=C` order) during bootstrap. Connect observed interactions only;
 `runs_in` goes from owned Entrypoint/Component to its Deployable; shared-package/directory
 nodes have none. Store each relation in

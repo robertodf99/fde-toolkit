@@ -162,12 +162,8 @@ coverage limitation. Never invent missing content or treat unread content as gap
 
 ## Requirement and capability titles and descriptions
 
-Requirement and capability titles are a short label of at most about 8 words
-naming the behaviour (e.g. "Duplicate unlinked invoices become duplicated"),
-never a truncated copy of the description. The description is a fuller summary
-of 2–4 short sentences: what the requirement asks for, the situation or flow it
-applies to, and the key condition or acceptance criterion. Write both in the
-source document's language; no paths or node IDs.
+Apply the shared [title/name and description rule](naming.md#descriptions) to
+documents, modules and requirements/capabilities, as well as architecture nodes.
 
 ## Modes without documents
 

@@ -19,6 +19,22 @@ class CheckTests(unittest.TestCase):
         except ManifestError as error:
             return error.issues
 
+    def test_each_document_and_module_without_description_warns(self):
+        def change(data):
+            data['documents'].append({'id': 'PRD-2', 'title': 'More items', 'path': 'docs/prd.md'})
+            for item in data['documents'] + data['modules']:
+                item.pop('description', None)
+        mutate(self.root, 'requirements.yaml', change)
+        issues = self.issues()
+        self.assertEqual({issue.msg for issue in issues}, {
+            'Document PRD-1 has no description', 'Document PRD-2 has no description',
+            'Module M-1 has no description', 'Module M-2 has no description',
+            'Module M-3 has no description',
+        })
+        self.assertEqual(len(issues), 5)
+        self.assertTrue(all(issue.level == 'warning' and issue.file == '.prd-twin/requirements.yaml'
+                            for issue in issues))
+
     def test_areas_accept_document_and_requirement_membership_in_their_own_namespace(self):
         def change(data):
             data['areas'] = [{'id': 'PRD-1', 'name': 'Item intake'}]
@@ -123,7 +139,7 @@ class CheckTests(unittest.TestCase):
         self.assertFalse(any(i.level == 'error' for i in issues))
 
     def test_document_requires_exactly_one_local_path_or_external_uri(self):
-        base = {'id': 'PRD-1', 'title': 'Requirements'}
+        base = {'id': 'PRD-1', 'title': 'Requirements', 'description': 'Covers item requirements.'}
         for fields, valid in [({'path': 'docs/prd.md'}, True),
                               ({'uri': 'https://example.com/prd'}, True),
                               ({}, False),
@@ -147,7 +163,7 @@ class CheckTests(unittest.TestCase):
     def test_local_document_uri_is_rejected_without_echoing_the_path(self):
         def document(uri):
             mutate(self.root, 'requirements.yaml', lambda d: d.update(documents=[
-                {'id': 'PRD-1', 'title': 'Requirements', 'uri': uri}]))
+                {'id': 'PRD-1', 'title': 'Requirements', 'description': 'Covers item requirements.', 'uri': uri}]))
         for uri in ('file:///fictional/prd.md', r'gdrive:docs\prd.md',
                     'local:docs/../prd.md', '~/prd.md', 'C:/fictional/prd.md',
                     'local:/fictional/prd.md', 'gdrive:~/prd.md',

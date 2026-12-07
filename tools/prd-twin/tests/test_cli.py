@@ -30,6 +30,18 @@ class CliTests(unittest.TestCase):
         self.assertIn(': warning:', result.stderr)
         self.assertEqual(self.run_cli('check', '--strict').returncode, 1)
 
+    def test_missing_document_or_module_description_is_nonfatal_unless_strict(self):
+        for collection, diagnostic in (('documents', 'Document PRD-1'), ('modules', 'Module M-1')):
+            with self.subTest(collection=collection):
+                path = self.root / '.prd-twin/requirements.yaml'
+                original = path.read_text()
+                mutate(self.root, 'requirements.yaml', lambda d: d[collection][0].pop('description', None))
+                result = self.run_cli('check')
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn(f': warning: {diagnostic} has no description', result.stderr)
+                self.assertEqual(self.run_cli('check', '--strict').returncode, 1)
+                path.write_text(original)
+
     def test_manifest_errors_exit_one_with_file_error_diagnostic(self):
         mutate(self.root, 'requirements.yaml', lambda d: d['requirements'][0].update(module='missing'))
         result = self.run_cli('check')

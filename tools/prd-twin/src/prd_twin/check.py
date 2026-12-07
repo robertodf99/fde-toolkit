@@ -45,9 +45,13 @@ def check(model):
             if edge.to_id in nodes and nodes[edge.to_id].core != 'Deployable':
                 issue(edge, f'runs_in target {edge.to_id} is not a Deployable', 'warning')
     for module in model.modules:
+        if not module.description:
+            issue(module, f'Module {module.id} has no description', 'warning')
         if module.document is not None and module.document not in documents:
             issue(module, f'Unknown document {module.document} for {module.id}')
     for document in model.documents:
+        if not document.description:
+            issue(document, f'Document {document.id} has no description', 'warning')
         if document.uri is not None and is_local_document_uri(document.uri):
             issue(document, f'Document {document.id}: {MOUNT_REFERENCE_ERROR}')
         if document.revision is not None and document.uri is None:

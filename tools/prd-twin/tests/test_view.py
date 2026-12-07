@@ -51,6 +51,27 @@ class ViewTests(unittest.TestCase):
             data['documents'][0]['area'] = 'intake'
         mutate(self.root, 'requirements.yaml', change)
 
+    def test_document_and_module_descriptions_reach_embedded_payload(self):
+        model = load_model(self.root)
+        model.documents[0].description = 'Covers item intake. Introduces ingestion and extraction.'
+        model.modules[0].description = 'Accepts uploads. The intake handler queues extraction jobs.'
+        parser = PayloadParser()
+        parser.feed(render(model))
+        nodes = {node['id']: node for node in json.loads(parser.payload)['nodes']}
+        self.assertEqual(nodes['PRD-1']['description'],
+                         'Covers item intake. Introduces ingestion and extraction.')
+        self.assertEqual(nodes['M-1']['description'],
+                         'Accepts uploads. The intake handler queues extraction jobs.')
+
+    def test_missing_document_and_module_descriptions_render_as_empty(self):
+        def change(data):
+            for item in data['documents'] + data['modules']:
+                item.pop('description', None)
+        mutate(self.root, 'requirements.yaml', change)
+        nodes = {node['id']: node for node in graph_payload(load_model(self.root))['nodes']}
+        for id in ('PRD-1', 'M-1', 'M-2', 'M-3'):
+            self.assertEqual(nodes[id]['description'], '')
+
     def test_no_areas_preserves_unassigned_payload_and_strict_validation(self):
         model = load_model(self.root)
         self.assertEqual(check(model), [])

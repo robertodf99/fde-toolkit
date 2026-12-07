@@ -71,6 +71,7 @@ class Document:
     uri: Optional[str] = None
     revision: Optional[str] = None
     area: Optional[str] = None
+    description: str = ""
 
 
 @dataclass
@@ -79,6 +80,7 @@ class Module:
     name: str
     document: Optional[str]
     source_file: str
+    description: str = ""
 
 
 @dataclass

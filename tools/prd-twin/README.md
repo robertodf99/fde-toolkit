@@ -36,6 +36,8 @@ Version 0.2.0 adds requirement source/evidence and optional membership. Pin a re
 The generated SQLite schema is version 2 and is rebuilt, not migrated.
 Version 0.3.0 adds optional product areas for HTML clouds. Pin a reviewed
 0.3.0-or-newer toolkit commit when using `areas`/`area`; older CLIs reject them.
+Version 0.4.0 adds optional document/module descriptions and warns when missing.
+Pin a reviewed 0.4.0-or-newer toolkit commit when using these fields; older CLIs reject them.
 
 ## Without a PRD
 
@@ -58,7 +60,7 @@ and SDK exports into cohesive capabilities. It merges CRUD and
 excludes operational/development plumbing. It targets roughly one capability per
 entry group, tens per repo at most, with counts and exceptions reported.
 
-Node cards show type, name, kind/domain and description; architecture prose follows the shared [description rule](skills/prd-twin-index/references/naming.md#descriptions).
+Node cards show type, name, kind/domain and descriptions for documents, modules, requirements/capabilities and architecture nodes; titles and prose follow the shared [writing rule](skills/prd-twin-index/references/naming.md#descriptions).
 A gap is a separate document-requirement classification, not an inferred capability.
 
 ## Mapping granularity
@@ -301,7 +303,8 @@ All commands accept `--root` (default current directory). `build`, `view` and ex
 validate before generating. Exit codes: 0 success, 1 manifest errors (or warnings
 under `check --strict`), 2 usage/I/O failures. Unknown profile kinds, duplicate IDs,
 dangling references and missing/escaping evidence paths are errors; uncovered
-architecture requirements, orphan nodes and ambiguous deployments warn.
+architecture requirements, documents/modules without descriptions, orphan nodes
+and ambiguous deployments warn.
 
 `build` writes `.prd-twin/build/twin.sqlite` atomically in one transaction.
 Tables include nullable module/document membership, requirement source and
