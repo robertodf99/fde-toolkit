@@ -23,40 +23,31 @@ requirements:
   title: Upload items
   description: Accept an item and queue its extraction.
   realized_by:
-  - web.router
   - web.handler
-  - data.jobs
-  - data.blobs
+  - web.router
 - id: FR-2
   module: M-1
   title: Persist job status
   description: Store job state and track processing transitions.
   realized_by:
-  - data.jobs
-  - data.store
+  - web.handler
+  - worker.processing
 - id: FR-3
   module: M-2
   title: Read item text
   description: Extract text through the Conversion HTTP service.
   realized_by:
-  - worker.worker
   - worker.processing
-  - worker.converter
-  - worker.converter-api
 - id: FR-4
   module: M-2
   title: Structure item fields
   description: Use a prompt and LLM to produce structured item fields.
   realized_by:
   - worker.processing
-  - worker.prompt
-  - worker.model
 - id: FR-5
   module: M-3
   title: Sync items to External
   description: Run a scheduled synchronization against the External API.
   realized_by:
-  - sync.job
   - sync.command
   - sync.service
-  - sync.external-api

@@ -185,17 +185,22 @@ Use only these optional requirement `scope` values:
 
 | Scope | Classification | Realization and report |
 | --- | --- | --- |
-| `architecture` | Current requirement with evidenced architectural behavior; default when `scope` is omitted | Link the directly realizing nodes using the skill's realization rules. |
+| `architecture` | Current requirement with evidenced architectural behavior; default when `scope` is omitted | Link only directly realizing Component or qualifying Entrypoint nodes using the skill's realization rules. |
 | `ui` | Pure UI appearance, wording or copy with no architectural behavior | Keep `realized_by: []`; do not invent Components for presentation text. |
 | `superseded` | Historical rule explicitly replaced by another requirement or decision | Keep `realized_by: []`; report the replacement/evidence, keeping the old stable ID. |
-| `gap` | Architectural requirement with no code-supported building block after the linkage search below | Keep `realized_by: []`; report the searched evidence and missing building block, never a fake link. |
+| `gap` | Architectural requirement with no code-supported Component or qualifying Entrypoint after the linkage search below | Keep `realized_by: []`; report the searched evidence and missing logic, never a fake link. |
 
 A UI flow that submits a job or changes persisted state has architectural behavior;
 it is not pure `ui`. A historical date alone does not establish `superseded`.
 Use `gap` for missing evidence rather than relabeling missing architecture as UI.
 Before assigning gap, search existing Entrypoint/route/job/Component names and
-their evidence for each architecture requirement. Link plausible existing building
-blocks supported by code; exact acceptance-policy correctness is a separate
+their evidence for each architecture requirement. Link only Component nodes and
+Entrypoints describing the required trigger/intake, supported by code. DataStore,
+Queue, External, Prompt and Deployable nodes never realize requirements. If only
+a store, queue or external is evidenced, find the component that writes,
+enqueues/consumes or calls it; link that component or mark gap if no realizing logic
+is evidenced. Preserve resource interactions as component relations.
+Exact acceptance-policy correctness is a separate
 question, not a reason to omit an evidenced architectural link. Every `realized_by`
 pair must cite a repo-relative code path and relevant entrypoint/route/job/component
 symbol in the bootstrap report; a name or prose alone is not evidence. Omit links

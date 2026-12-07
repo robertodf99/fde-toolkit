@@ -85,21 +85,24 @@ class ViewTests(unittest.TestCase):
     def test_area_counts_include_each_requirement_in_its_inherited_area(self):
         self.add_areas()
         nodes = {n['id']: n for n in graph_payload(load_model(self.root))['nodes']}
-        self.assertEqual(nodes['data.jobs'].get('area_counts'), {'intake': 2})
-        self.assertEqual(nodes['worker.processing'].get('area_counts'), {'intake': 2})
+        self.assertEqual(nodes['web.handler'].get('area_counts'), {'intake': 2})
+        self.assertEqual(nodes['worker.processing'].get('area_counts'), {'intake': 3})
         self.assertEqual(nodes['web.router'].get('area_counts'), {'intake': 1})
+        for id in ('data.jobs', 'data.store', 'data.blobs', 'worker.prompt', 'worker.model', 'sync.job'):
+            self.assertEqual(nodes[id].get('area_counts'), {})
+            self.assertNotIn('area', nodes[id])
         self.assertNotIn('area_counts', nodes['FR-1'])
 
     def test_area_counts_keep_shared_node_counts_without_assigning_a_cloud(self):
         self.add_areas()
         def change(data):
             data['requirements'][1]['area'] = 'billing'
-            data['requirements'][2]['realized_by'].append('data.jobs')
+            data['requirements'][2]['realized_by'].append('web.handler')
         mutate(self.root, 'requirements.yaml', change)
         nodes = {n['id']: n for n in graph_payload(load_model(self.root))['nodes']}
-        self.assertEqual(nodes['data.jobs'].get('area_counts'), {'intake': 2, 'billing': 1})
-        self.assertNotIn('area', nodes['data.jobs'])
-        self.assertEqual(nodes['data.store'].get('area_counts'), {'billing': 1})
+        self.assertEqual(nodes['web.handler'].get('area_counts'), {'intake': 2, 'billing': 1})
+        self.assertNotIn('area', nodes['web.handler'])
+        self.assertEqual(nodes['worker.processing'].get('area_counts'), {'intake': 2, 'billing': 1})
 
     def test_area_counts_are_empty_for_nodes_without_area_requirements(self):
         self.add_areas()
@@ -124,8 +127,8 @@ class ViewTests(unittest.TestCase):
         nodes = {n['id']: n for n in graph_payload(load_model(self.root))['nodes']}
         self.assertEqual(nodes['M-1']['area'], 'intake')
         self.assertEqual(nodes['FR-2']['area'], 'billing')
-        self.assertEqual(nodes['data.store']['area'], 'billing')
-        self.assertNotIn('area', nodes['data.jobs'])
+        self.assertNotIn('area', nodes['worker.processing'])
+        self.assertNotIn('area', nodes['web.handler'])
 
     def test_inferred_capability_and_unassigned_realizations(self):
         self.add_areas()
@@ -150,9 +153,9 @@ class ViewTests(unittest.TestCase):
             with self.subTest(scope=scope):
                 mutate(self.root, 'requirements.yaml', lambda d: d['requirements'][1].update(area='billing', scope=scope))
                 nodes = {n['id']: n for n in graph_payload(load_model(self.root))['nodes']}
-                self.assertEqual(nodes['data.store']['area'], 'billing')
-                self.assertNotIn('area', nodes['data.jobs'])
-                self.assertEqual(nodes['data.jobs']['area_counts'], {'intake': 1, 'billing': 1})
+                self.assertNotIn('area', nodes['worker.processing'])
+                self.assertNotIn('area', nodes['web.handler'])
+                self.assertEqual(nodes['web.handler']['area_counts'], {'intake': 1, 'billing': 1})
 
     def test_areas_do_not_change_sqlite_bytes_or_mermaid(self):
         model = load_model(self.root)
@@ -282,15 +285,17 @@ document.body.append(report);
         self.assertEqual(card['fields']['Kind'], 'Queue')
         self.assertEqual(card['fields']['Domain'], 'data')
         self.assertEqual(card['description'], 'Database table used as a durable job queue.')
+        self.assertEqual(card['rows'], [])
+        card = self.card_snapshot('web.handler')
         self.assertEqual(card['rows'], [dict(name='Item intake', count='2', width='100%')])
 
     def test_shared_and_unassigned_area_rows(self):
         self.add_areas()
         def change(data):
             data['requirements'][1]['area'] = 'billing'
-            data['requirements'][2]['realized_by'].append('data.jobs')
+            data['requirements'][2]['realized_by'].append('web.handler')
         mutate(self.root, 'requirements.yaml', change)
-        card = self.card_snapshot('data.jobs')
+        card = self.card_snapshot('web.handler')
         self.assertEqual(card['rows'], [
             dict(name='Item intake', count='2', width='100%'),
             dict(name='Billing', count='1', width='50%')])
@@ -334,7 +339,7 @@ document.querySelector('#panel-relations [data-node-id="web.handler"]').click();
         self.assertEqual(card['active'], 'panel-overview')
 
     def test_two_tabs_for_every_node_kind(self):
-        for node, count in [('web.router', 3), ('PRD-1', 3), ('M-1', 3), ('FR-1', 5)]:
+        for node, count in [('web.router', 3), ('PRD-1', 3), ('M-1', 3), ('FR-1', 3)]:
             with self.subTest(node=node):
                 card = self.card_snapshot(node, """
 $('tab-relations').click();
@@ -346,7 +351,7 @@ extra.panels = $('detail-content').querySelectorAll('[role=tabpanel]').length;
                 self.assertEqual(len(card['relations']), count)
 
     def test_relations_navigate_between_requirements_and_architecture(self):
-        for source, target in [('data.jobs', 'FR-1'), ('FR-1', 'web.router')]:
+        for source, target in [('web.handler', 'FR-1'), ('FR-1', 'web.router')]:
             with self.subTest(source=source):
                 card = self.card_snapshot(source, """
 $('tab-relations').click();
@@ -364,7 +369,7 @@ row.click();
 extra.after = row.querySelector('.filter-count').textContent;
 extra.checked = row.querySelector('input').checked;
 """)
-        self.assertEqual(card['extra'], dict(before='17', after='hidden', checked=False))
+        self.assertEqual(card['extra'], dict(before='8', after='hidden', checked=False))
         self.assertEqual(card['tabs'][1]['text'], 'Relations 2')
         self.assertFalse(card['tabs'][1]['disabled'])
         self.assertEqual(card['active'], 'panel-relations')
@@ -472,7 +477,7 @@ extra.detailWidth = $('details').getBoundingClientRect().width;
         self.add_areas()
         name = 'UC01 · Onboarding and supplier approval across all operating companies'
         mutate(self.root, 'requirements.yaml', lambda d: d['areas'][0].update(name=name))
-        card = self.card_snapshot('data.jobs', """
+        card = self.card_snapshot('web.handler', """
 const row = document.querySelector('.area-row'), name = row.querySelector('.area-name');
 const label = row.querySelector('.area-label').getBoundingClientRect();
 const track = row.querySelector('.area-track').getBoundingClientRect();
@@ -523,7 +528,7 @@ const footer = $('counts');
 extra.text = footer.textContent;
 extra.oneLine = getComputedStyle(footer).whiteSpace === 'nowrap' && footer.scrollWidth <= footer.clientWidth;
 """)
-        self.assertEqual(card['extra'], dict(text='1,025/1,025 nodes · 1,046/1,046 edges', oneLine=True))
+        self.assertEqual(card['extra'], dict(text='1,025/1,025 nodes · 1,037/1,037 edges', oneLine=True))
 
     def test_muted_inspector_and_sidebar_text_meets_contrast(self):
         card = self.card_snapshot('web.api', r"""

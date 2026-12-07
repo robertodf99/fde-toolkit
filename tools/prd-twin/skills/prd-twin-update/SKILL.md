@@ -239,10 +239,13 @@ dropping tags or editing the schema. Do not silently reclassify unrelated record
 Inferred records allow architecture/ui only, with source and evidence preserved
 according to the [code-only procedure](../prd-twin-index/SKILL.md#2b-capabilities-from-code).
 Apply the bootstrap skill's [realization rules](../prd-twin-index/SKILL.md#5-realization):
-link directly realizing Entrypoint/Component/Prompt/External nodes. Also link
-Queue/DataStore nodes named by the requirement or written directly by its realizing Components through
-excluded plumbing only, never by traversing other Components' writes; never link
-Deployable nodes. For document-sourced requirements, include an Entrypoint only
+link only directly realizing nodes whose core is Component or Entrypoint, for
+document requirements and inferred capabilities alike. Never link DataStore,
+Queue, External, Prompt or Deployable nodes; keep their role in the realizing
+component's `calls`, `reads`, `writes`, `enqueues`, `consumes` or `runs_in` relations.
+If the only evidence is a store, queue or external, link the component that writes,
+enqueues/consumes or calls it, or report a document gap if no realizing logic is evidenced.
+For document-sourced requirements, include an Entrypoint only
 when the requirement describes that trigger/intake, not just because it reaches
 the implementing service.
 Add/remove `realized_by` links based on evidence; leave missing implementation as

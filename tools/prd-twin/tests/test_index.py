@@ -27,7 +27,12 @@ class IndexTests(unittest.TestCase):
                 self.assertEqual(db.execute("SELECT core FROM node WHERE id='data.jobs'").fetchone()[0], 'Queue')
                 self.assertEqual(db.execute("SELECT to_id FROM edge WHERE from_id='FR-1' AND core='part_of'").fetchone()[0], 'M-1')
                 self.assertEqual(db.execute("SELECT to_id FROM edge WHERE from_id='M-1' AND core='part_of'").fetchone()[0], 'PRD-1')
-                self.assertEqual(db.execute("SELECT count(*) FROM edge WHERE core='realized_by'").fetchone()[0], 17)
+                self.assertEqual(db.execute("SELECT count(*) FROM edge WHERE core='realized_by'").fetchone()[0], 8)
+                self.assertEqual(db.execute("SELECT count(*) FROM edge e JOIN node n ON n.id=e.to_id "
+                                            "WHERE e.core='realized_by' AND n.core NOT IN ('Component', 'Entrypoint')")
+                                 .fetchone()[0], 0)
+                self.assertEqual(db.execute("SELECT core FROM edge WHERE from_id='web.handler' AND to_id='data.store'")
+                                 .fetchone()[0], 'writes')
                 return list(db.iterdump())
         before = contents()
         build(model)

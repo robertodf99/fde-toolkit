@@ -19,6 +19,43 @@ class CheckTests(unittest.TestCase):
         except ManifestError as error:
             return error.issues
 
+    def test_each_non_logic_realization_warns_for_documents_and_inferred_capabilities(self):
+        targets = [('data.store', 'DataStore'), ('data.blobs', 'DataStore'),
+                   ('data.jobs', 'Queue'), ('sync.external-api', 'External'),
+                   ('worker.prompt', 'Prompt'), ('web.api', 'Deployable')]
+        for source in ('document', 'inferred'):
+            with self.subTest(source=source):
+                model = load_model(self.root)
+                requirement = model.requirements[0]
+                model.requirements = [requirement]
+                requirement.source = source
+                if source == 'inferred':
+                    requirement.id = 'cap.manage-items'
+                    requirement.module = None
+                    requirement.paths = ['apps/api']
+                requirement.realized_by = [id for id, _ in targets]
+                issues = check(model)
+                self.assertEqual(len(issues), len(targets))
+                self.assertEqual({i.msg for i in issues}, {
+                    f'Requirement {requirement.id} realized_by {id} is a {core}; '
+                    'only Component or Entrypoint nodes realize requirements'
+                    for id, core in targets})
+                self.assertTrue(all(i.level == 'warning' and i.file == '.prd-twin/requirements.yaml'
+                                    for i in issues))
+
+    def test_component_and_entrypoint_realizations_pass_for_both_sources(self):
+        for source in ('document', 'inferred'):
+            with self.subTest(source=source):
+                model = load_model(self.root)
+                requirement = model.requirements[0]
+                model.requirements = [requirement]
+                requirement.source = source
+                if source == 'inferred':
+                    requirement.module = None
+                    requirement.paths = ['apps/api']
+                requirement.realized_by = ['web.handler', 'web.router']
+                self.assertEqual(check(model), [])
+
     def test_each_document_and_module_without_description_warns(self):
         def change(data):
             data['documents'].append({'id': 'PRD-2', 'title': 'More items', 'path': 'docs/prd.md'})
