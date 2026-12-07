@@ -451,53 +451,29 @@ function nodeRelations(node) {
     outgoing: edge.source === node,
   }));
 }
-function requirementRelations(node, relations) {
-  if (node.core === 'Requirement') return relations.filter(row => row.edge.core === 'realized_by');
-  if (node.core !== 'Document' && node.core !== 'Module') {
-    return relations.filter(row => row.target.core === 'Requirement');
-  }
-  // Hidden intermediate nodes do not sever membership; only visible results are listed.
-  const visible = new Set(nodes.map(member => member.id)), children = new Map();
-  for (const edge of allEdges) {
-    if (edge.core !== 'part_of' || hidden.edges.has(edge.kind)) continue;
-    if (!children.has(edge.target.id)) children.set(edge.target.id, []);
-    children.get(edge.target.id).push(edge);
-  }
-  const result = [], visited = new Set([node.id]), pending = [node.id];
-  while (pending.length) {
-    for (const edge of children.get(pending.pop()) || []) {
-      if (visited.has(edge.source.id)) continue;
-      visited.add(edge.source.id); pending.push(edge.source.id);
-      if (edge.source.core === 'Requirement' && visible.has(edge.source.id)) result.push({edge, target: edge.source, outgoing: false});
-    }
-  }
-  return result;
-}
-function appendRelations(panel, rows, membershipLabel = null) {
+function appendRelations(panel, rows) {
   const groups = new Map(), names = new Map();
   for (const {target} of rows) {
     names.set(target.name, (names.get(target.name) || 0) + 1);
   }
   for (const row of rows) {
-    const kind = membershipLabel || row.edge.kind;
+    const kind = row.edge.kind;
     if (!groups.has(kind)) groups.set(kind, []);
     groups.get(kind).push(row);
   }
   for (const [kind, members] of [...groups].sort(([a], [b]) => a.localeCompare(b))) {
     const group = element('section', '', 'relation-group');
-    const title = membershipLabel || kind.replace(/_/g, ' ');
+    const title = kind.replace(/_/g, ' ');
     const heading = element('h3', title.charAt(0).toUpperCase() + title.slice(1), 'relation-heading');
     heading.append(element('span', ' ' + members.length.toLocaleString('en'))); group.append(heading);
     for (const {target, outgoing} of members.sort((a, b) => a.target.name.localeCompare(b.target.name))) {
       const button = element('button', '', 'relation'); button.type = 'button';
       button.dataset.nodeId = target.id; button.title = target.id;
       const duplicate = names.get(target.name) > 1, self = target === selected;
-      const relationLabel = membershipLabel ? 'Requirement ' + membershipLabel.toLowerCase() : (outgoing ? 'Outgoing ' : 'Incoming ') + title;
+      const relationLabel = (outgoing ? 'Outgoing ' : 'Incoming ') + title;
       button.setAttribute('aria-label', relationLabel + ': ' + target.name + (duplicate ? ' (' + target.id + ')' : '') + (self ? ' (self)' : ''));
-      if (!membershipLabel) {
-        const arrow = element('span', outgoing ? '→' : '←', 'arrow'); arrow.setAttribute('aria-hidden', 'true');
-        button.append(arrow);
-      }
+      const arrow = element('span', outgoing ? '→' : '←', 'arrow'); arrow.setAttribute('aria-hidden', 'true');
+      button.append(arrow);
       button.append(typeSwatch(target), element('span', target.name, 'relation-name'));
       if (duplicate) button.append(element('span', target.id, 'relation-id'));
       if (self) button.append(element('span', ' (self)', 'self-label'));
@@ -555,10 +531,9 @@ function renderDetails(node) {
   const title = element('div', '', 'node-title'); title.append(typeSwatch(node), element('h2', node.name));
   identity.append(element('div', node.core + (node.domain !== null ? ' / ' + node.domain : ''), 'breadcrumb'), title, element('div', node.id, 'node-id'));
   const relations = nodeRelations(node);
-  const requirements = [...new Map(requirementRelations(node, relations).map(row => [row.target.id, row])).values()];
   const tabs = element('div', '', 'tabs'); tabs.setAttribute('role', 'tablist'); tabs.setAttribute('aria-label', 'Node details');
   panel.append(tabs);
-  for (const [name, label, rows] of [['overview', 'Overview', null], ['relations', 'Relations', relations], ['requirements', node.core === 'Requirement' ? 'Realized by' : 'Requirements', requirements]]) {
+  for (const [name, label, rows] of [['overview', 'Overview', null], ['relations', 'Relations', relations]]) {
     const tab = element('button', label); tab.type = 'button'; tab.id = 'tab-' + name;
     tab.setAttribute('role', 'tab'); tab.setAttribute('aria-controls', 'panel-' + name);
     if (rows) { tab.append(element('span', ' ' + rows.length.toLocaleString('en'), 'tab-count')); tab.disabled = !rows.length; }
@@ -577,8 +552,7 @@ function renderDetails(node) {
     const body = element('div', ''); body.id = 'panel-' + name;
     body.setAttribute('role', 'tabpanel'); body.setAttribute('aria-labelledby', tab.id); body.tabIndex = 0;
     if (!rows) overview(node, body);
-    else appendRelations(body, rows, name === 'requirements' && ['Document', 'Module'].includes(node.core)
-      ? 'In this ' + node.core.toLowerCase() : null);
+    else appendRelations(body, rows);
     panel.append(body);
   }
   if ($('tab-' + activeTab).disabled) activeTab = 'overview';

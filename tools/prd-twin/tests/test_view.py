@@ -315,7 +315,7 @@ document.body.append(report);
 $('tab-relations').click();
 extra.groups = [...document.querySelectorAll('#panel-relations .relation-heading')].map(e => e.textContent);
 """)
-        self.assertEqual([tab['text'] for tab in card['tabs']], ['Overview', 'Relations 3', 'Requirements 1'])
+        self.assertEqual([tab['text'] for tab in card['tabs']], ['Overview', 'Relations 3'])
         self.assertTrue(all(tab['linked'] for tab in card['tabs']))
         self.assertEqual(card['active'], 'panel-relations')
         self.assertEqual(card['tabs'][1]['selected'], 'true')
@@ -330,27 +330,31 @@ document.querySelector('#panel-relations [data-node-id="web.handler"]').click();
         self.assertEqual(card['name'], 'DocumentService')
         self.assertEqual(card['active'], 'panel-overview')
 
-    def test_requirements_navigation_for_architecture_and_prd(self):
-        for node_id, count in [('data.jobs', 2), ('M-1', 2), ('PRD-1', 5), ('FR-1', 4)]:
-            with self.subTest(node=node_id):
-                card = self.card_snapshot(node_id, "$('tab-requirements').click();")
-                label = 'Realized by' if node_id == 'FR-1' else 'Requirements'
-                self.assertEqual(card['tabs'][2]['text'], label + ' ' + str(count))
+    def test_two_tabs_for_every_node_kind(self):
+        for node, count in [('web.router', 3), ('PRD-1', 3), ('M-1', 3), ('FR-1', 5)]:
+            with self.subTest(node=node):
+                card = self.card_snapshot(node, """
+$('tab-relations').click();
+extra.panels = $('detail-content').querySelectorAll('[role=tabpanel]').length;
+""")
+                self.assertEqual([tab['text'] for tab in card['tabs']], ['Overview', 'Relations ' + str(count)])
+                self.assertTrue(all(tab['linked'] for tab in card['tabs']))
+                self.assertEqual(card['extra']['panels'], 2)
                 self.assertEqual(len(card['relations']), count)
-        card = self.card_snapshot('data.jobs', """
-$('tab-requirements').click();
-document.querySelector('#panel-requirements [data-node-id="FR-1"]').click();
-""")
-        self.assertEqual(card['id'], 'FR-1')
-        card = self.card_snapshot('FR-1', """
-$('tab-requirements').click();
-document.querySelector('#panel-requirements [data-node-id="web.router"]').click();
-""")
-        self.assertEqual(card['id'], 'web.router')
+
+    def test_relations_navigate_between_requirements_and_architecture(self):
+        for source, target in [('data.jobs', 'FR-1'), ('FR-1', 'web.router')]:
+            with self.subTest(source=source):
+                card = self.card_snapshot(source, """
+$('tab-relations').click();
+$('panel-relations').querySelector('[data-node-id="__TARGET__"]').click();
+""".replace('__TARGET__', target))
+                self.assertEqual(card['id'], target)
+                self.assertEqual(card['active'], 'panel-overview')
 
     def test_filters_update_navigation_counts_and_disabled_tabs(self):
         card = self.card_snapshot('web.router', """
-$('tab-requirements').click();
+$('tab-relations').click();
 const row = [...document.querySelectorAll('#edge-types .toggle')].find(e => e.querySelector('.name').textContent === 'realized_by');
 extra.before = row.querySelector('.filter-count').textContent;
 row.click();
@@ -359,8 +363,8 @@ extra.checked = row.querySelector('input').checked;
 """)
         self.assertEqual(card['extra'], dict(before='17', after='hidden', checked=False))
         self.assertEqual(card['tabs'][1]['text'], 'Relations 2')
-        self.assertTrue(card['tabs'][2]['disabled'])
-        self.assertEqual(card['active'], 'panel-overview')
+        self.assertFalse(card['tabs'][1]['disabled'])
+        self.assertEqual(card['active'], 'panel-relations')
         card = self.card_snapshot('web.router', """
 const row = [...document.querySelectorAll('#node-types .toggle')].find(e => e.querySelector('.name').textContent === 'Requirement');
 row.click();
@@ -372,6 +376,27 @@ $('search').value = 'web.'; $('search').dispatchEvent(new Event('input'));
 $('tab-relations').click();
 """)
         self.assertEqual(len(card['relations']), 2)
+
+    def test_two_tab_keyboard_navigation_wraps_and_supports_home_end(self):
+        card = self.card_snapshot('web.router', """
+$('tab-overview').focus(); extra.focuses = [];
+for (const key of ['ArrowRight', 'ArrowRight', 'ArrowLeft', 'Home', 'End', 'ArrowLeft']) {
+  document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {key, bubbles: true}));
+  extra.focuses.push(document.activeElement.id);
+}
+""")
+        self.assertEqual(card['extra']['focuses'], ['tab-relations', 'tab-overview', 'tab-relations',
+                                                    'tab-overview', 'tab-relations', 'tab-overview'])
+        self.assertEqual(card['active'], 'panel-overview')
+
+    def test_hiding_all_edges_disables_relations_and_returns_to_overview(self):
+        card = self.card_snapshot('web.router', """
+$('tab-relations').click();
+for (const checkbox of $('edge-types').querySelectorAll('input')) checkbox.click();
+""")
+        self.assertEqual([tab['text'] for tab in card['tabs']], ['Overview', 'Relations 0'])
+        self.assertTrue(card['tabs'][1]['disabled'])
+        self.assertEqual(card['active'], 'panel-overview')
 
     def test_tab_keyboard_search_shortcut_and_close(self):
         card = self.card_snapshot('web.router', """
@@ -422,7 +447,7 @@ extra.detailWidth = $('details').getBoundingClientRect().width;
                 node['name'] = 'Shared name'
         mutate(self.root, 'components/web.yaml', rename)
         for node, tab, expected in [('web.router', 'relations', {'web.api', 'web.handler'}),
-                                    ('FR-1', 'requirements', {'web.router', 'web.handler'})]:
+                                    ('FR-1', 'relations', {'web.router', 'web.handler'})]:
             with self.subTest(tab=tab):
                 card = self.card_snapshot(node, "$('tab-" + tab + "').click();")
                 duplicates = [row for row in card['relations'] if row['disambiguator']]
@@ -458,33 +483,6 @@ extra.countAligned = Math.abs(count.right - label.right) < 1;
         self.assertEqual(card['extra'], dict(title=name, ellipsized=True, barBelow=True,
                                              fullWidth=True, countAligned=True))
         self.assertEqual(card['rows'], [dict(name=name, count='2', width='100%')])
-
-    def test_document_requirements_survive_hidden_modules_but_respect_result_and_edge_filters(self):
-        card = self.card_snapshot('PRD-1', """
-function toggleType(container, name) {
-  [...$(container).querySelectorAll('.toggle')].find(row => row.querySelector('.name').textContent === name).click();
-}
-toggleType('node-types', 'Module');
-$('tab-requirements').click();
-extra.withoutModules = [...$('panel-requirements').querySelectorAll('.relation')].map(row => row.dataset.nodeId).sort();
-toggleType('node-types', 'Requirement'); extra.noRequirements = $('tab-requirements').disabled;
-toggleType('node-types', 'Requirement');
-toggleType('edge-types', 'part_of'); extra.noMembership = $('tab-requirements').disabled;
-""")
-        self.assertEqual(card['extra'], dict(withoutModules=['FR-1', 'FR-2', 'FR-3', 'FR-4', 'FR-5'],
-                                             noRequirements=True, noMembership=True))
-
-    def test_prd_membership_rows_use_honest_headings_without_direction_arrows(self):
-        for node, label, count in [('PRD-1', 'document', 5), ('M-1', 'module', 2)]:
-            with self.subTest(node=node):
-                card = self.card_snapshot(node, """
-$('tab-requirements').click();
-extra.headings = [...$('panel-requirements').querySelectorAll('.relation-heading')].map(e => e.textContent);
-extra.arrows = $('panel-requirements').querySelectorAll('.arrow').length;
-""")
-                self.assertEqual(card['extra'], dict(headings=['In this ' + label + ' ' + str(count)], arrows=0))
-                self.assertTrue(all(row['label'].startswith('Requirement in this ' + label + ':')
-                                    for row in card['relations']))
 
     def test_search_shortcut_from_checkbox_and_select_preserves_text_entry(self):
         card = self.card_snapshot('web.router', """
@@ -559,7 +557,7 @@ self.click();
         self.assertEqual(card['description'], text)
         self.assertEqual(card['rows'][0]['name'], text)
         self.assertFalse(card['injected'])
-        card = self.card_snapshot('FR-1', "$('tab-requirements').click();")
+        card = self.card_snapshot('FR-1', "$('tab-relations').click();")
         self.assertTrue(any(text in row['text'] for row in card['relations']))
         self.assertFalse(card['injected'])
         mutate(self.root, 'components/web.yaml', lambda d: d['nodes'][1].update(description=''))
