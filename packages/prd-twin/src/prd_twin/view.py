@@ -51,7 +51,7 @@ def node_areas(model):
 def graph_payload(model):
     """Keep every architecture and PRD node, including deployment/derived links."""
     nodes = [dict(id=n.id, name=n.name, kind=n.kind, core=n.core,
-                  domain=n.domain, description=n.description) for n in model.nodes]
+                  domain=n.domain, description=n.description, technology=n.technology) for n in model.nodes]
     nodes.extend(dict(id=d.id, name=d.title, kind='Document', core='Document',
                       domain=None, description=d.description) for d in model.documents)
     nodes.extend(dict(id=m.id, name=m.name, kind='Module', core='Module',

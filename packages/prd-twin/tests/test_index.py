@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from helpers import copy_fixture
+from helpers import copy_fixture, mutate
 from prd_twin.model import load_model
 from prd_twin.index import build
 
@@ -15,6 +15,22 @@ class IndexTests(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = copy_fixture(Path(temp.name) / 'repo')
+
+    def test_rebuild_stores_optional_technology_with_schema_version_three(self):
+        path = build(load_model(self.root))
+        # A previous disposable index is replaced, never altered in place.
+        with closing(sqlite3.connect(path)) as db, db:
+            db.execute("UPDATE meta SET value='2' WHERE key='schema_version'")
+            db.execute('CREATE TABLE obsolete (id TEXT)')
+        mutate(self.root, 'components/data.yaml',
+               lambda d: d['nodes'][1].update(technology="PostgreSQL's test instance"))
+        build(load_model(self.root))
+        with closing(sqlite3.connect(path)) as db:
+            self.assertEqual(db.execute("SELECT value FROM meta WHERE key='schema_version'").fetchone(), ('3',))
+            self.assertEqual(db.execute("SELECT technology FROM node WHERE id='data.store'").fetchone(),
+                             ("PostgreSQL's test instance",))
+            self.assertEqual(db.execute("SELECT technology FROM node WHERE id='data.jobs'").fetchone(), (None,))
+            self.assertIsNone(db.execute("SELECT name FROM sqlite_master WHERE name='obsolete'").fetchone())
 
     def test_build_is_repeatable_with_derived_edges(self):
         model = load_model(self.root)

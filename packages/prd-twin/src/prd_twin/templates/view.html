@@ -313,7 +313,7 @@ makeToggles('node-types', new Set(data.nodes.map(n => n.core)), 'nodes', core =>
 
 function rebuild() {
   query = $('search').value.trim().toLocaleLowerCase();
-  nodes = data.nodes.filter(n => !hidden.nodes.has(n.core) && (n.name + ' ' + n.id).toLocaleLowerCase().includes(query));
+  nodes = data.nodes.filter(n => !hidden.nodes.has(n.core) && (n.name + ' ' + n.id + ' ' + (n.technology || '')).toLocaleLowerCase().includes(query));
   const visible = new Set(nodes.map(n => n.id));
   edges = allEdges.filter(e => !hidden.edges.has(e.kind) && visible.has(e.source.id) && visible.has(e.target.id));
   neighbours = new Map(nodes.map(n => [n.id, new Set([n.id])]));
@@ -536,6 +536,7 @@ function overview(node, panel) {
     row.append(heading, cell); table.append(row);
   }
   field('Kind', node.core);
+  if (node.technology) field('Technology', node.technology);
   if (node.domain !== null) field('Domain', node.domain);
   if (areas.size) {
     const counts = node.area_counts || (node.area ? {[node.area]: 1} : {});
