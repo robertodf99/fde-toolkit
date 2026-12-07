@@ -228,7 +228,7 @@ const tabs = [...panel.querySelectorAll('[role=tab]')];
 const active = panel.querySelector('[role=tabpanel]:not([hidden])');
 snapshot = {
   text: panel.textContent,
-  breadcrumb: panel.querySelector('.breadcrumb')?.textContent,
+  breadcrumb: panel.querySelector('.breadcrumb') !== null,
   name: panel.querySelector('h2')?.textContent,
   id: panel.dataset.nodeId,
   idLine: panel.querySelector('.node-id') !== null,
@@ -275,7 +275,7 @@ document.body.append(report);
     def test_inspector_identity_and_only_member_areas(self):
         self.add_areas()
         card = self.card_snapshot('data.jobs')
-        self.assertEqual(card['breadcrumb'], 'Queue / data')
+        self.assertFalse(card['breadcrumb'])
         self.assertEqual(card['name'], 'extraction_jobs')
         self.assertEqual(card['id'], 'data.jobs')
         self.assertFalse(card['idLine'])
@@ -307,7 +307,8 @@ document.body.append(report);
         for node_id, core in [('PRD-1', 'Document'), ('M-1', 'Module'), ('FR-1', 'Requirement')]:
             with self.subTest(core=core):
                 card = self.card_snapshot(node_id)
-                self.assertEqual(card['breadcrumb'], core)
+                self.assertFalse(card['breadcrumb'])
+                self.assertEqual(card['fields']['Kind'], core)
                 self.assertNotIn('Domain', card['fields'])
                 self.assertEqual(card['rows'], [dict(name='Item intake', count='1', width='100%')])
                 self.assertTrue(card['description'])
@@ -532,7 +533,7 @@ function luminance(rgb) {
   }).reduce((total, c, i) => total + c * [.2126, .7152, .0722][i], 0);
 }
 const background = luminance(getComputedStyle($('details')).backgroundColor);
-extra.contrast = [...document.querySelectorAll('summary, .filter-count, .breadcrumb, #details th, .tab-count')]
+extra.contrast = [...document.querySelectorAll('summary, .filter-count, #details th, .tab-count')]
   .map(el => (luminance(getComputedStyle(el).color) + .05) / (background + .05));
 """)
         self.assertTrue(card['extra']['contrast'])
