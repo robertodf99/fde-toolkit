@@ -15,3 +15,16 @@ def mutate(root, filename, change):
     data = yaml.safe_load(path.read_text())
     change(data)
     path.write_text(yaml.safe_dump(data, sort_keys=False))
+
+
+def sample_flow():
+    return [
+        {'from': 'web.router', 'to': 'web.handler', 'kind': 'calls',
+         'label': 'Router passes the upload to DocumentService', 'paths': ['apps/api']},
+        {'from': 'web.handler', 'to': 'data.blobs', 'kind': 'writes',
+         'label': 'Stores the original file', 'paths': ['apps/api']},
+        {'from': 'web.handler', 'to': 'data.jobs', 'kind': 'enqueues',
+         'label': 'Queues an extraction job', 'paths': ['apps/api']},
+        {'from': 'worker.worker', 'to': 'data.jobs', 'kind': 'consumes',
+         'label': 'Worker picks up the job', 'paths': ['apps/worker']},
+    ]

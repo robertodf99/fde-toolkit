@@ -41,10 +41,22 @@
           }
         },
         "oneOf": [
-          {"required": ["path"]},
-          {"required": ["uri"]}
+          {
+            "required": [
+              "path"
+            ]
+          },
+          {
+            "required": [
+              "uri"
+            ]
+          }
         ],
-        "dependentRequired": {"revision": ["uri"]},
+        "dependentRequired": {
+          "revision": [
+            "uri"
+          ]
+        },
         "required": [
           "id",
           "title"
@@ -138,6 +150,46 @@
           "area": {
             "type": "string",
             "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
+          },
+          "flow": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "from",
+                "to",
+                "kind",
+                "label"
+              ],
+              "properties": {
+                "from": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
+                },
+                "to": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
+                },
+                "kind": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "label": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "paths": {
+                  "type": "array",
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            }
           }
         },
         "required": [

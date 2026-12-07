@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from helpers import copy_fixture, mutate
+from helpers import copy_fixture, mutate, sample_flow
 from prd_twin.model import load_model
 from prd_twin.index import build
 
@@ -63,3 +63,28 @@ class IndexTests(unittest.TestCase):
                 build(model)
         self.assertEqual(path.read_bytes(), previous)
         self.assertEqual(sorted(p.name for p in path.parent.iterdir()), ['.gitignore', 'twin.sqlite'])
+
+    def test_flow_rows_preserve_order_alias_evidence_and_repeatable_bytes(self):
+        flow = sample_flow()
+        flow[0]['kind'] = 'http_call'
+        flow[0]['label'] = "Router's upload"
+        flow[0]['paths'].append('docs/prd.md')
+        flow[1].pop('paths')
+        mutate(self.root, 'requirements.yaml', lambda d: d['requirements'][0].update(flow=flow))
+        model = load_model(self.root)
+        path = build(model)
+        with closing(sqlite3.connect(path)) as db:
+            self.assertEqual(db.execute("SELECT value FROM meta WHERE key='schema_version'").fetchone(), ('3',))
+            self.assertEqual(db.execute('SELECT * FROM flow_step ORDER BY requirement_id, position').fetchall(), [
+                ('FR-1', i, step['from'], step['to'], step['kind'],
+                 'calls' if i == 1 else step['kind'], step['label']) for i, step in enumerate(flow, 1)])
+            self.assertEqual(db.execute('SELECT * FROM flow_step_path ORDER BY position, path').fetchall(), [
+                ('FR-1', i, evidence) for i, step in enumerate(flow, 1) for evidence in sorted(step.get('paths', []))])
+        before = path.read_bytes()
+        build(model)
+        self.assertEqual(path.read_bytes(), before)
+        mutate(self.root, 'requirements.yaml', lambda d: d['requirements'][0].pop('flow'))
+        build(load_model(self.root))
+        with closing(sqlite3.connect(path)) as db:
+            self.assertEqual(db.execute('SELECT count(*) FROM flow_step').fetchone(), (0,))
+            self.assertEqual(db.execute('SELECT count(*) FROM flow_step_path').fetchone(), (0,))

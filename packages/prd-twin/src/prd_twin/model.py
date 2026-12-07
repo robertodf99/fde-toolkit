@@ -84,6 +84,16 @@ class Module:
 
 
 @dataclass
+class FlowStep:
+    from_id: str
+    to_id: str
+    kind: str
+    core: str
+    label: str
+    paths: List[str] = field(default_factory=list)
+
+
+@dataclass
 class Requirement:
     id: str
     module: Optional[str]
@@ -95,6 +105,7 @@ class Requirement:
     source: str = "document"
     paths: List[str] = field(default_factory=list)
     area: Optional[str] = None
+    flow: List[FlowStep] = field(default_factory=list)
 
 
 @dataclass
@@ -200,7 +211,13 @@ def load_model(root):
     areas = [Area(source_file=source, **data) for data in requirements.get('areas', [])]
     documents = [Document(source_file=source, **data) for data in requirements.get('documents', [])]
     modules = [Module(source_file=source, **{'document': None, **data}) for data in requirements.get('modules', [])]
-    required = [Requirement(source_file=source, **{'module': None, **data}) for data in requirements.get('requirements', [])]
+    required = []
+    for data in requirements.get('requirements', []):
+        fields = {key: value for key, value in data.items() if key != 'flow'}
+        flow = [FlowStep(step['from'], step['to'], step['kind'],
+                         profile.relation_kinds.get(step['kind'], {}).get('core', ''),
+                         step['label'], step.get('paths', [])) for step in data.get('flow', [])]
+        required.append(Requirement(source_file=source, flow=flow, **{'module': None, **fields}))
     nodes, edges = [], []
     for path, data in components:
         source = path.relative_to(root).as_posix()
