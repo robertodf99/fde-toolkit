@@ -61,6 +61,23 @@ class MermaidTests(unittest.TestCase):
             self.assertEqual(after[name], id, name)
         self.assertEqual(len(set(after.values())), 20)
 
+    def test_requirement_and_module_slices_keep_direct_context_without_expanding_it(self):
+        model = load_model(self.root)
+        for requirement, labels in (
+                ('FR-3', ['Conversion HTTP endpoint', 'Item extraction prompt', 'LLM provider', 'Item blobs']),
+                ('FR-4', ['Item extraction prompt', 'LLM provider']),
+                ('FR-5', ['External API', 'documents'])):
+            with self.subTest(requirement=requirement):
+                result = render(model, requirement=requirement)
+                explicit = render(model, requirement=requirement, flow=False)
+                for label in labels:
+                    self.assertIn('"' + label + '"', result)
+                    self.assertNotIn('"' + label + '"', explicit)
+        module = render(model, module='M-3')
+        self.assertIn('External API', module)
+        self.assertIn('http_call', module)
+        self.assertNotIn('DocumentService', module)
+
     def test_label_encoding_and_id_sanitizing_prevent_mermaid_injection(self):
         mutate(self.root, 'components/web.yaml', lambda d: d['nodes'][0].update(name='" ]\nend\nclick x "javascript:alert(1)" <script>'))
         result = render(load_model(self.root))

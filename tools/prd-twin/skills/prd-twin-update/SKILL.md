@@ -47,6 +47,15 @@ repaired. Exception: backfill missing document/module descriptions as an allowed
 scoped repair, including otherwise unaffected records, following the shared
 [description rule](../prd-twin-index/references/naming.md#descriptions). Preserve
 all other fields; report missing evidence rather than inventing summaries.
+Also repair non-logic `realized_by` targets in any record, including otherwise
+unaffected document requirements and inferred capabilities, using the
+[realization rules](../prd-twin-index/SKILL.md#5-realization). Replace them with
+an evidenced Component or qualifying Entrypoint; if no realizing logic is evidenced,
+mark a document record `scope: gap` with `realized_by: []`. For inferred records,
+report missing evidence as unresolved; never invent links or assign gap scope.
+Preserve resource relations and all other fields, and report each replacement,
+gap classification or unresolved record. This 0.5.0 repair is allowed when the
+only source change is a toolkit version bump.
 A successful baseline is useful evidence for a no-op.
 Treat `requirements.yaml` → `documents` as the document source of truth. Never
 add documents by rediscovery during an ordinary feature PR. Add one only when
@@ -182,8 +191,8 @@ consolidating unrelated nodes or creating more of them.
 Internal logic, tests, refactors or dependency bumps without an architectural
 trigger normally need no graph edit. Check the affected IDs' `realized_by` before
 declaring no-op: a requirement may now be implemented by an existing node.
-If neither architecture nor realization changed and no description backfill is
-needed, leave all YAML byte-identical,
+If neither architecture nor realization changed and neither description backfill
+nor non-logic realization repair is needed, leave all YAML byte-identical,
 run the strict gate, and report a no-op with the inspected diff/IDs.
 
 ## 3. Edit only owning files
@@ -206,7 +215,7 @@ If removal affects requirement IDs outside the affected set, report those IDs
 as a scope decision and stop before editing; do not leave dangling references.
 
 Edit `requirements.yaml` only for affected capabilities, supplied requirement IDs
-and explicit PRD changes, or the missing document/module description repair above;
+and explicit PRD changes, or the description/non-logic realization repairs above;
 preserve other requirements. For new requirements follow the bootstrap skill's
 [ID allocation rules](../prd-twin-index/SKILL.md#2-document-requirements); never renumber.
 Follow the [requirement and capability title and description rule](../prd-twin-index/references/requirements.md#requirement-and-capability-titles-and-descriptions).
@@ -225,11 +234,12 @@ unassigned. Never infer membership from a title prefix alone or invent an area.
 Preserve unrelated assignments. Never create, rename or remove areas unless
 asked; report proposed changes as candidates. These fields require PRD Twin
 0.3.0 or a compatible schema; report a missing prerequisite rather than dropping them.
-For document-sourced requirements, reclassify affected records only, using
+For document-sourced requirements, reclassify affected records only, except for
+the allowed non-logic realization repair above, using
 `scope: architecture` (or omit it for the default), `ui`, `superseded` or `gap`. Pure UI/copy is `ui`; explicitly
 replaced history is `superseded`. Before gap, search existing architecture names
 and evidence using the [linkage rule](../prd-twin-index/references/requirements.md#document-requirement-scopes);
-assign gap when no code-supported building block exists. Cite code paths for each
+assign gap when no code-supported Component or qualifying Entrypoint exists. Cite code paths for each
 affected realization link in the report. Report inaccessible documents separately
 from omitted readable sections as limitations, never invented content.
 Keep unimplemented gaps and pure UI/superseded requirements unlinked.
@@ -255,7 +265,8 @@ a reported gap for document requirements. Do not introduce fake links to pass st
 ## 4. Verify and report
 
 Run `prd-twin check --root <repository-root> --strict`; fix only caused or scoped
-diagnostics, at most five repair rounds. Stop and report remaining failures
+diagnostics or the allowed description/non-logic realization repairs, at most five
+repair rounds. Stop and report remaining failures
 without weakening validation. Inspect `git diff -- .prd-twin` and confirm only
 owning files and scoped nodes/relations or requirements changed; compare unrelated files with their
 pre-edit bytes, including pre-existing changes.

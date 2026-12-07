@@ -112,7 +112,8 @@ inaccessible documents separately from omitted readable sections as limitations.
 Use only scopes `architecture` (default), `ui`, `superseded` and `gap` according to
 [requirements.md](references/requirements.md). Pure UI/copy is `ui`; explicitly
 replaced history is `superseded`. Before gap, search existing architecture names
-and evidence as required by the reference; assign gap when no code-supported building block exists.
+and evidence as required by the reference; assign gap when no code-supported
+Component or qualifying Entrypoint exists.
 Never fabricate links to satisfy coverage. These fields require
 PRD Twin 0.2.0 or a compatible schema; do not extend the CLI/schema or drop metadata.
 

@@ -77,7 +77,7 @@ For Entrypoint grouping, including frontend/mobile routes, see the
 Document records preserve explicit IDs; without IDs, one lowest feature section
 becomes one record summarizing its bullets, must/shall sentences and acceptance
 criteria. Target tens per document and report counts/exceptions. Before marking
-gap, search existing architecture names/evidence for plausible building blocks;
+gap, search existing names/evidence for a Component or qualifying Entrypoint;
 a link describes architecture, not proof of every acceptance condition. Every
 realization link may target only a Component or Entrypoint core and needs a
 code-path citation in the bootstrap report. Include an Entrypoint only for the
@@ -246,9 +246,13 @@ view and layout work as before. Areas do not change SQLite or Mermaid output.
 Mermaid retains its architecture projections: `--overview` collapses hosted nodes
 into Deployables and aggregates directed connections; Detail preserves deployment
 boundaries. Requirement/module filters start with realizing nodes and follow
-`enqueues`/`consumes` queue hops, including cycles. Calls, reads and writes do not
-expand a slice. Use `--no-flow` for only explicit realizations. Deployment parents
-add context without starting new flow. These export options do not affect HTML.
+`enqueues`/`consumes` queue hops, including cycles. From the original realizing
+Components/Entrypoints, add one context hop through `calls`/`reads`/`writes` to
+DataStore, Queue, External and Prompt targets, plus directly called Entrypoints.
+These context nodes do not realize the requirement or start further traversal;
+calls to other Components do not expand the slice. Use `--no-flow` for only explicit
+realizations and their deployment context. Deployment parents never start flow.
+These export options do not affect HTML.
 
 ## Manifest
 
