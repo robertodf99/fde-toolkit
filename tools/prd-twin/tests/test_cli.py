@@ -34,7 +34,7 @@ class CliTests(unittest.TestCase):
         mutate(self.root, 'requirements.yaml', lambda d: d['requirements'][0].update(realized_by=['data.store']))
         result = self.run_cli('check')
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn(': warning: Requirement FR-1 realized_by data.store is a DataStore; '
+        self.assertIn(': warning: Requirement FR-1 realized_by data.store has core DataStore; '
                       'only Component or Entrypoint nodes realize requirements', result.stderr)
         self.assertEqual(self.run_cli('check', '--strict').returncode, 1)
 

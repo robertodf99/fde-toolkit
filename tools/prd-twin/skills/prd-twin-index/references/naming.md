@@ -21,7 +21,7 @@ connections to other elements. Omit IDs, paths and exhaustive relation lists.
 Include the relevant context for each type:
 
 - Documents: the product area and main modules.
-- Modules: key requirements and the building blocks that realize them.
+- Modules: key requirements and the Components or qualifying Entrypoints that realize them.
 - Requirements/capabilities: what the requirement asks for, the flow/situation it
   applies to, and the key condition or acceptance criterion; include main realizing
   components only when realized.

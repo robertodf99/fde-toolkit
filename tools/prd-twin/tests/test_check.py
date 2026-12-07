@@ -37,7 +37,7 @@ class CheckTests(unittest.TestCase):
                 issues = check(model)
                 self.assertEqual(len(issues), len(targets))
                 self.assertEqual({i.msg for i in issues}, {
-                    f'Requirement {requirement.id} realized_by {id} is a {core}; '
+                    f'Requirement {requirement.id} realized_by {id} has core {core}; '
                     'only Component or Entrypoint nodes realize requirements'
                     for id, core in targets})
                 self.assertTrue(all(i.level == 'warning' and i.file == '.prd-twin/requirements.yaml'

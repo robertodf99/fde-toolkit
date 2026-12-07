@@ -59,6 +59,41 @@ class ProjectionTests(unittest.TestCase):
         self.assertEqual({n['id'] for n in detail['nodes']}, {'web.router', 'web.api'})
         self.assertEqual(detail['edges'], [])
 
+    def test_context_is_one_hop_from_realizers_and_never_starts_flow(self):
+        self.model.edges += [
+            Edge('worker.processing', 'data.jobs', 'reads', 'reads', 'test'),
+            Edge('worker.processing', 'sync.service', 'calls', 'calls', 'test'),
+            Edge('worker.processing', 'web.api', 'calls', 'calls', 'test'),
+            Edge('worker.converter-api', 'sync.external-api', 'http_call', 'calls', 'test'),
+            Edge('worker.converter-api', 'data.jobs', 'enqueues', 'enqueues', 'test'),
+            Edge('data.jobs', 'data.jobs', 'enqueues', 'enqueues', 'test'),
+            Edge('sync.service', 'data.jobs', 'consumes', 'consumes', 'test'),
+            Edge('data.store', 'sync.external-api', 'calls', 'calls', 'test')]
+        data = graph_data(self.model)
+        selected = select_nodes(self.model, requirement='FR-3')
+        self.assertEqual(selected, {'worker.processing'})
+        detail = project(data, selected)
+        self.assertEqual({node['id'] for node in detail['nodes']}, {
+            'worker.processing', 'worker.worker', 'worker.converter-api', 'worker.converter',
+            'worker.prompt', 'worker.model', 'data.blobs', 'data.store', 'data.jobs'})
+        self.assertTrue(any(edge['source'] == 'worker.processing'
+                            and edge['target'] == 'worker.converter-api'
+                            and edge['core'] == 'calls' for edge in detail['edges']))
+        self.assertEqual({node['id'] for node in project(data, selected, overview=True)['nodes']},
+                         {'worker.worker', 'worker.converter', 'worker.model',
+                          'data.blobs', 'data.store', 'data.jobs'})
+        self.assertEqual({node['id'] for node in project(data, selected, flow=False)['nodes']},
+                         {'worker.processing', 'worker.worker'})
+
+    def test_realizing_entrypoint_gets_direct_resource_context_without_realization(self):
+        self.model.edges.append(Edge('web.router', 'sync.external-api', 'http_call', 'calls', 'test'))
+        data = graph_data(self.model)
+        selected = select_nodes(self.model, requirement='FR-1')
+        nodes = {node['id']: node for node in project(data, selected)['nodes']}
+        self.assertIn('sync.external-api', nodes)
+        self.assertEqual(nodes['sync.external-api']['requirements'], [])
+        self.assertNotIn('sync.external-api', selected)
+
     def test_downstream_queue_flow_follows_multiple_hops_and_stops_at_cycles(self):
         def change(data):
             data['nodes'].append({'id': 'worker.followup', 'kind': 'table_queue', 'name': 'Follow-up queue', 'description': ''})

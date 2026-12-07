@@ -70,7 +70,7 @@ def check(model):
             if node not in nodes:
                 issue(requirement, f'Unknown realized_by {node} for {requirement.id}')
             elif nodes[node].core not in {'Component', 'Entrypoint'}:
-                issue(requirement, f'Requirement {requirement.id} realized_by {node} is a {nodes[node].core}; '
+                issue(requirement, f'Requirement {requirement.id} realized_by {node} has core {nodes[node].core}; '
                       'only Component or Entrypoint nodes realize requirements', 'warning')
             linked.add(node)
     for node in model.nodes:

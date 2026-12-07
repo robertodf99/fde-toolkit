@@ -137,7 +137,8 @@ An acceptance criterion with its own explicit ID remains its own record.
 Target tens of records per document; report counts per document and exceptions.
 Do not discard explicit IDs to meet the target. For example, two unlabelled
 feature sections with five bullets each yield two records, not ten.
-Nonfunctional records link only building blocks they constrain, never every node.
+Nonfunctional records link only the Component or qualifying Entrypoint that
+enforces the constraint, never every node or the constrained resource itself.
 
 Overview, Background, Problem, Goals, Non-goals, Out of scope, Metrics, Milestones,
 Open questions, Glossary and Appendix are not requirement sections; an explicit

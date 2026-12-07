@@ -76,12 +76,21 @@ def downstream_nodes(data, selected):
 
 
 def project(data, selected=None, overview=False, flow=True):
-    """Expand queue flow before filtering endpoints; parents remain context only."""
+    """Expand queue flow and direct realizer context; context never starts flow."""
     nodes = {node['id']: node for node in data['nodes']}
     if selected is None:
         selected = set(nodes)
     elif flow:
-        selected = downstream_nodes(data, selected)
+        starters = set(selected)
+        selected = downstream_nodes(data, starters)
+        for edge in data['edges']:
+            if edge['source'] not in starters or nodes[edge['source']]['core'] not in {'Component', 'Entrypoint'}:
+                continue
+            target_core = nodes[edge['target']]['core']
+            if ((edge['core'] in {'calls', 'reads', 'writes'}
+                 and target_core in {'DataStore', 'Queue', 'External', 'Prompt'})
+                    or (edge['core'] == 'calls' and target_core == 'Entrypoint')):
+                selected.add(edge['target'])
     else:
         selected = set(selected)
     edges = [edge for edge in data['edges'] if edge['source'] in selected and edge['target'] in selected]
