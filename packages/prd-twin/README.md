@@ -226,7 +226,7 @@ relations and kinds. Filter rows show totals, or “hidden” when disabled; pre
 Non-matches and their edges leave the simulation; matching nodes stay highlighted.
 Adjust labels and arrows under Display.
 Hover highlights neighbours; click opens the docked inspector. Overview shows
-the node identity, description, kind, technology, domain and linked areas where applicable.
+the node identity, description, kind, technology and domain where applicable.
 A requirement's **Flow** tab opens in **Whole flow** mode: all step
 edges are numbered and highlighted, involved nodes stand out, and the camera fits
 them together. Click a numbered row or **Next** to enter the step player; **Back**
@@ -247,9 +247,7 @@ document through its modules and requirements to directly realizing nodes.
 A requirement's own area overrides its document's area, including for inferred
 capabilities. All requirement scopes count. Nodes realized by more than one area
 stay unassigned, as do nodes with no area; shared code sits between clouds.
-Architecture cards show only linked areas, with counts and relative bars for
-requirements realized in each area. Unassigned cards explain that the node floats
-between clouds. PRD cards show their own area membership.
+Area membership is shown by the canvas clouds and sidebar legend.
 Clouds follow visible nodes when filtering and disappear below two visible members.
 Turning clouds off restores ordinary centring forces. Without declared areas the
 view and layout work as before. Areas do not change SQLite output.

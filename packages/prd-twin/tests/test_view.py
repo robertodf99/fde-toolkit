@@ -234,11 +234,6 @@ snapshot = {
   idLine: panel.querySelector('.node-id') !== null,
   fields: Object.fromEntries([...panel.querySelectorAll('tr')].map(row =>
     [row.querySelector('th').textContent, row.querySelector('td').textContent])),
-  rows: [...panel.querySelectorAll('.area-row')].map(row => ({
-    name: row.querySelector('.area-name').textContent,
-    count: row.querySelector('.area-count').textContent,
-    width: row.querySelector('.area-bar').style.width,
-  })),
   description: panel.querySelector('p.description')?.textContent ?? null,
   tabs: tabs.map(tab => ({text: tab.textContent, selected: tab.getAttribute('aria-selected'),
     disabled: tab.disabled, linked: !!panel.querySelector('#' + tab.getAttribute('aria-controls'))})),
@@ -268,7 +263,7 @@ document.body.append(report);
         self.assertNotIn('error', snapshot, snapshot)
         return snapshot
 
-    def test_inspector_identity_and_only_member_areas(self):
+    def test_inspector_identity_without_area_membership(self):
         self.add_areas()
         card = self.card_snapshot('data.jobs')
         self.assertFalse(card['breadcrumb'])
@@ -278,9 +273,9 @@ document.body.append(report);
         self.assertEqual(card['fields']['Kind'], 'Queue')
         self.assertEqual(card['fields']['Domain'], 'data')
         self.assertEqual(card['description'], 'Database table used as a durable job queue.')
-        self.assertEqual(card['rows'], [])
+        self.assertNotIn('Areas', card['fields'])
         card = self.card_snapshot('web.handler')
-        self.assertEqual(card['rows'], [dict(name='Item intake', count='2', width='100%')])
+        self.assertNotIn('Areas', card['fields'])
 
     def test_technology_is_shown_next_to_kind_and_searchable(self):
         mutate(self.root, 'components/data.yaml',
@@ -311,20 +306,36 @@ select(byId.get('data.store'));
         self.assertEqual(card['fields']['Technology'], text)
         self.assertFalse(card['injected'])
 
-    def test_shared_and_unassigned_area_rows(self):
+    def test_inspector_omits_areas_for_all_nodes_while_canvas_clouds_remain(self):
         self.add_areas()
         def change(data):
             data['requirements'][1]['area'] = 'billing'
             data['requirements'][2]['realized_by'].append('web.handler')
         mutate(self.root, 'requirements.yaml', change)
-        card = self.card_snapshot('web.handler')
-        self.assertEqual(card['rows'], [
-            dict(name='Item intake', count='2', width='100%'),
-            dict(name='Billing', count='1', width='50%')])
-        card = self.card_snapshot('web.api')
-        self.assertEqual(card['rows'], [])
-        self.assertIn('not linked to any area', card['fields']['Areas'])
-        self.assertIn('floats between clouds', card['fields']['Areas'])
+        card = self.card_snapshot('web.handler', """
+extra.cards = data.nodes.map(node => {
+  select(node);
+  return {id: node.id, fields: [...$('details').querySelectorAll('th')].map(e => e.textContent),
+    areaRows: $('details').querySelectorAll('.area-row, .area-track, .area-bar, .area-label, .area-name, .area-count').length};
+});
+select(byId.get('web.handler'));
+extra.clouds = visibleAreas().size;
+extra.legend = $('area-legend').textContent;
+extra.cloudsEnabled = $('clouds').checked;
+""")
+        self.assertEqual(len(card['extra']['cards']), len(load_model(self.root).nodes) + 9)
+        for node in card['extra']['cards']:
+            with self.subTest(node=node['id']):
+                self.assertNotIn('Areas', node['fields'])
+                self.assertEqual(node['areaRows'], 0)
+        self.assertGreater(card['extra']['clouds'], 0)
+        self.assertIn('Item intake', card['extra']['legend'])
+        self.assertIn('Billing', card['extra']['legend'])
+        self.assertTrue(card['extra']['cloudsEnabled'])
+        html = render(load_model(self.root))
+        for dead in ('.area-row', '.area-track', '.area-bar', '.area-label', '.area-name', '.area-count',
+                     'floats between clouds'):
+            self.assertNotIn(dead, html)
 
     def test_all_node_kinds_and_no_declared_areas(self):
         card = self.card_snapshot('web.api')
@@ -337,7 +348,7 @@ select(byId.get('data.store'));
                 self.assertFalse(card['breadcrumb'])
                 self.assertEqual(card['fields']['Kind'], core)
                 self.assertNotIn('Domain', card['fields'])
-                self.assertEqual(card['rows'], [dict(name='Item intake', count='1', width='100%')])
+                self.assertNotIn('Areas', card['fields'])
                 self.assertTrue(card['description'])
 
     def test_two_tab_keyboard_navigation_wraps_and_supports_home_end(self):
@@ -403,25 +414,6 @@ extra.detailWidth = $('details').getBoundingClientRect().width;
         self.assertTrue(card['extra']['sideHidden'])
         self.assertLess(card['extra']['detailWidth'], 600)
 
-    def test_area_names_stay_above_full_width_bars_with_aligned_counts(self):
-        self.add_areas()
-        name = 'UC01 · Onboarding and supplier approval across all operating companies'
-        mutate(self.root, 'requirements.yaml', lambda d: d['areas'][0].update(name=name))
-        card = self.card_snapshot('web.handler', """
-const row = document.querySelector('.area-row'), name = row.querySelector('.area-name');
-const label = row.querySelector('.area-label').getBoundingClientRect();
-const track = row.querySelector('.area-track').getBoundingClientRect();
-const count = row.querySelector('.area-count').getBoundingClientRect();
-extra.title = name.title;
-extra.ellipsized = name.scrollWidth > name.clientWidth && getComputedStyle(name).textOverflow === 'ellipsis';
-extra.barBelow = track.top >= label.bottom;
-extra.fullWidth = Math.abs(track.width - label.width) < 1;
-extra.countAligned = Math.abs(count.right - label.right) < 1;
-""")
-        self.assertEqual(card['extra'], dict(title=name, ellipsized=True, barBelow=True,
-                                             fullWidth=True, countAligned=True))
-        self.assertEqual(card['rows'], [dict(name=name, count='2', width='100%')])
-
     def test_search_shortcut_from_checkbox_and_select_preserves_text_entry(self):
         card = self.card_snapshot('web.router', """
 extra.focuses = [];
@@ -482,7 +474,7 @@ extra.contrast = [...document.querySelectorAll('summary, .filter-count, #details
         card = self.card_snapshot('web.router')
         self.assertEqual(card['name'], text)
         self.assertEqual(card['description'], text)
-        self.assertEqual(card['rows'][0]['name'], text)
+        self.assertNotIn('Areas', card['fields'])
         self.assertFalse(card['injected'])
         mutate(self.root, 'components/web.yaml', lambda d: d['nodes'][1].update(description=''))
         self.assertIsNone(self.card_snapshot('web.router')['description'])

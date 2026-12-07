@@ -76,13 +76,6 @@ body.inspecting #tools { right: 346px; }
 #details table { width: 100%; border-collapse: collapse; table-layout: fixed; }
 #details th, #details td { text-align: left; vertical-align: top; padding: 4px 0; font-weight: 400; overflow-wrap: anywhere; }
 #details th { color: #8b8b94; width: 78px; }
-.area-row { margin: 3px 0 9px; }
-.area-track { display: block; width: 100%; margin-top: 4px; }
-.area-bar { display: block; height: 4px; border-radius: 1px; }
-.area-label { display: flex; gap: 8px; color: #9a9aa3; font-size: 11px; min-width: 0; }
-.area-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.area-count { margin-left: auto; font-variant-numeric: tabular-nums; }
-.muted { color: #9a9aa3; line-height: 1.55; }
 .flow-controls { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
 #flow-status { display: block; color: #9a9aa3; font-variant-numeric: tabular-nums; margin-bottom: 12px; }
 #flow-whole[aria-pressed=true] { border-color: #6f9dcc; background: #232b35; }
@@ -346,6 +339,7 @@ function flowEdge(step) {
   return edges.find(e => e.source.id === step.from && e.target.id === step.to && e.core === step.core);
 }
 function emphasis(n) {
+  // draw() fills drawnFlowNodeIds before checking emphasis for this frame.
   if (activeFlow().length) return drawnFlowNodeIds.has(n.id);
   const focus = hovered || selected;
   return !focus || neighbours.get(focus.id)?.has(n.id);
@@ -602,32 +596,13 @@ function overview(node, panel) {
   if (node.description) panel.append(element('p', node.description, 'description'));
   const table = element('table', '');
   function field(name, value) {
-    const row = element('tr', ''), heading = element('th', name), cell = element('td', '');
+    const row = element('tr', ''), heading = element('th', name), cell = element('td', value);
     heading.scope = 'row';
-    if (typeof value === 'string') cell.textContent = value; else cell.append(value);
     row.append(heading, cell); table.append(row);
   }
   field('Kind', node.core);
   if (node.technology) field('Technology', node.technology);
   if (node.domain !== null) field('Domain', node.domain);
-  if (areas.size) {
-    const counts = node.area_counts || (node.area ? {[node.area]: 1} : {});
-    const members = data.areas.filter(area => counts[area.id] > 0);
-    const list = element('div', '');
-    const maximum = Math.max(1, ...members.map(area => counts[area.id]));
-    for (const area of members) {
-      const row = element('div', '', 'area-row'), track = element('span', '', 'area-track');
-      const bar = element('i', '', 'area-bar');
-      bar.style.width = (100 * counts[area.id] / maximum) + '%'; bar.style.backgroundColor = area.colour;
-      bar.setAttribute('aria-hidden', 'true'); track.append(bar);
-      const label = element('span', '', 'area-label'), name = element('span', area.name, 'area-name');
-      name.title = area.name;
-      label.append(name, element('span', counts[area.id].toLocaleString('en'), 'area-count'));
-      row.append(label, track); list.append(row);
-    }
-    if (!members.length) list.append(element('span', 'This node is not linked to any area and floats between clouds.', 'muted'));
-    field('Areas', list);
-  }
   panel.append(table);
 }
 function activateTab(name, pan = true) {
