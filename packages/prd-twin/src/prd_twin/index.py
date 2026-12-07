@@ -15,7 +15,7 @@ CREATE TABLE document (id TEXT PRIMARY KEY, title TEXT NOT NULL, path TEXT, uri 
 CREATE TABLE module (id TEXT PRIMARY KEY, name TEXT NOT NULL, document_id TEXT);
 CREATE TABLE requirement (id TEXT PRIMARY KEY, module_id TEXT, title TEXT NOT NULL, description TEXT NOT NULL, scope TEXT NOT NULL, source TEXT NOT NULL);
 CREATE TABLE requirement_path (requirement_id TEXT NOT NULL, path TEXT NOT NULL);
-CREATE TABLE node (id TEXT PRIMARY KEY, kind TEXT NOT NULL, core TEXT NOT NULL, name TEXT NOT NULL, description TEXT NOT NULL, domain TEXT NOT NULL, source_file TEXT NOT NULL);
+CREATE TABLE node (id TEXT PRIMARY KEY, kind TEXT NOT NULL, core TEXT NOT NULL, name TEXT NOT NULL, description TEXT NOT NULL, domain TEXT NOT NULL, source_file TEXT NOT NULL, technology TEXT);
 CREATE TABLE node_path (node_id TEXT NOT NULL, path TEXT NOT NULL);
 CREATE TABLE edge (from_id TEXT NOT NULL, to_id TEXT NOT NULL, kind TEXT NOT NULL, core TEXT NOT NULL, source_file TEXT NOT NULL);
 CREATE INDEX edge_from ON edge(from_id);
@@ -36,14 +36,14 @@ def build(model, out=None):
             with connection:
                 # executescript starts its own transaction; include BEGIN so DDL and data commit together.
                 connection.executescript('BEGIN;\n' + SCHEMA)
-                connection.executemany('INSERT INTO meta VALUES (?, ?)', [('tool_version', __version__), ('schema_version', '2'), ('profile_name', model.profile.name)])
+                connection.executemany('INSERT INTO meta VALUES (?, ?)', [('tool_version', __version__), ('schema_version', '3'), ('profile_name', model.profile.name)])
                 connection.executemany('INSERT INTO node_kind VALUES (?, ?, ?)', [(k, v['core'], v.get('label')) for k, v in sorted(model.profile.node_kinds.items())])
                 connection.executemany('INSERT INTO relation_kind VALUES (?, ?)', [(k, v['core']) for k, v in sorted(model.profile.relation_kinds.items())])
                 connection.executemany('INSERT INTO document VALUES (?, ?, ?, ?, ?)', [(d.id, d.title, d.path, d.uri, d.revision) for d in model.documents])
                 connection.executemany('INSERT INTO module VALUES (?, ?, ?)', [(m.id, m.name, m.document) for m in model.modules])
                 connection.executemany('INSERT INTO requirement VALUES (?, ?, ?, ?, ?, ?)', [(r.id, r.module, r.title, r.description, r.scope, r.source) for r in model.requirements])
                 connection.executemany('INSERT INTO requirement_path VALUES (?, ?)', [(r.id, path) for r in model.requirements for path in r.paths])
-                connection.executemany('INSERT INTO node VALUES (?, ?, ?, ?, ?, ?, ?)', [(n.id, n.kind, n.core, n.name, n.description, n.domain, n.source_file) for n in model.nodes])
+                connection.executemany('INSERT INTO node VALUES (?, ?, ?, ?, ?, ?, ?, ?)', [(n.id, n.kind, n.core, n.name, n.description, n.domain, n.source_file, n.technology) for n in model.nodes])
                 connection.executemany('INSERT INTO node_path VALUES (?, ?)', [(n.id, path) for n in model.nodes for path in n.paths])
                 connection.executemany('INSERT INTO edge VALUES (?, ?, ?, ?, ?)', [(e.from_id, e.to_id, e.kind, e.core, e.source_file) for e in model.edges + model.derived_edges()])
         finally:

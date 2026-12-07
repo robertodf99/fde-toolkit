@@ -107,6 +107,7 @@ class Node:
     domain: str
     source_file: str
     paths: List[str] = field(default_factory=list)
+    technology: Optional[str] = None
 
 
 @dataclass

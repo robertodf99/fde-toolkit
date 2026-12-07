@@ -286,6 +286,35 @@ document.body.append(report);
         card = self.card_snapshot('web.handler')
         self.assertEqual(card['rows'], [dict(name='Item intake', count='2', width='100%')])
 
+    def test_technology_is_shown_next_to_kind_and_searchable(self):
+        mutate(self.root, 'components/data.yaml',
+               lambda d: d['nodes'][1].update(technology='PostgreSQL'))
+        card = self.card_snapshot('data.store', """
+extra.fieldOrder = [...$('details').querySelectorAll('th')].map(e => e.textContent);
+extra.results = {};
+for (const query of ['pOsTgReSqL', 'extraction_jobs', 'data.jobs', 'no-such-technology', '']) {
+  $('search').value = query; $('search').dispatchEvent(new Event('input'));
+  extra.results[query] = nodes.map(n => n.id);
+}
+select(byId.get('data.store'));
+""")
+        self.assertEqual(card['fields']['Technology'], 'PostgreSQL')
+        self.assertEqual(card['extra']['fieldOrder'][:3], ['Kind', 'Technology', 'Domain'])
+        self.assertEqual(card['extra']['results']['pOsTgReSqL'], ['data.store'])
+        self.assertEqual(card['extra']['results']['extraction_jobs'], ['data.jobs'])
+        self.assertEqual(card['extra']['results']['data.jobs'], ['data.jobs'])
+        self.assertEqual(card['extra']['results']['no-such-technology'], [])
+        self.assertEqual(len(card['extra']['results']['']), 25)
+        self.assertNotIn('Technology', self.card_snapshot('data.jobs')['fields'])
+
+    def test_technology_renders_hostile_text_literally(self):
+        text = '</script><img src=x onerror=alert(1)>'
+        mutate(self.root, 'components/data.yaml',
+               lambda d: d['nodes'][1].update(technology=text))
+        card = self.card_snapshot('data.store')
+        self.assertEqual(card['fields']['Technology'], text)
+        self.assertFalse(card['injected'])
+
     def test_shared_and_unassigned_area_rows(self):
         self.add_areas()
         def change(data):

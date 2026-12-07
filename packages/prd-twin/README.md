@@ -27,7 +27,7 @@ uv tool install --from /path/to/fde-toolkit/packages/prd-twin prd-twin
 Remove it with `uv tool uninstall prd-twin`. The project-local `.venv/` is separate.
 Version 0.2.0 adds requirement source/evidence and optional membership. Pin a reviewed
 0.2.0-or-newer toolkit commit in CI when using these fields; older CLIs reject them.
-The generated SQLite schema is version 2 and is rebuilt, not migrated.
+The generated SQLite schema is version 3 and is rebuilt, not migrated.
 Version 0.3.0 adds optional product areas for HTML clouds. Pin a reviewed
 0.3.0-or-newer toolkit commit when using `areas`/`area`; older CLIs reject them.
 Version 0.4.0 adds optional document/module descriptions and warns when missing.
@@ -40,6 +40,8 @@ realizing logic and retain resource interactions in component relations;
 `check --strict` fails until invalid links are corrected.
 Version 0.6.0 removes the `export` command and its flags. Use `prd-twin view`
 for the interactive HTML graph, the only diagram output; update scripts that ran `export`.
+Version 0.7.0 adds optional node `technology`. Pin a reviewed 0.7.0-or-newer
+toolkit commit when using this field; older CLIs reject it.
 
 ## Without a PRD
 
@@ -62,7 +64,7 @@ and SDK exports into cohesive capabilities. It merges CRUD and
 excludes operational/development plumbing. It targets roughly one capability per
 entry group, tens per repo at most, with counts and exceptions reported.
 
-Node cards show type, name and description, plus domain and product area membership for architecture nodes; titles and prose follow the shared [writing rule](skills/prd-twin-index/references/naming.md#descriptions).
+Node cards show type, optional technology, name and description, plus domain and product area membership for architecture nodes; titles and prose follow the shared [writing rule](skills/prd-twin-index/references/naming.md#descriptions).
 A gap is a separate document-requirement classification, not an inferred capability.
 
 ## Mapping granularity
@@ -152,7 +154,7 @@ Number repo documents by bytewise path first, then external documents by URI.
 External requirements retain `source: document` and ordinary module/ID rules.
 The CLI never fetches URIs. The view's node details show document source/revision,
 linking only HTTP(S) sources; SQLite stores URI/revision as nullable columns in
-schema version 2 (rebuild existing indexes with a compatible toolkit checkout).
+schema version 3 (rebuild existing indexes with a compatible toolkit checkout).
 
 Update refetches only documents whose requirements are affected, or on request.
 A changed revision is reported as **document revised**; re-extraction/revision
@@ -216,12 +218,12 @@ reflects the visible degree range, with a uniform option.
 Deployables are ordinary nodes. Labels scale with node size and suppress overlaps,
 including in Always mode.
 
-Use the docked, collapsible sidebar to search node names or toggle relations and
-kinds. Filter rows show totals, or “hidden” when disabled; press `/` to focus search.
+Use the docked, collapsible sidebar to search node names or technologies, or toggle
+relations and kinds. Filter rows show totals, or “hidden” when disabled; press `/` to focus search.
 Non-matches and their edges leave the simulation; matching nodes stay highlighted.
 Adjust labels and arrows under Display.
 Hover highlights neighbours; click opens the docked inspector. Overview shows
-the node identity, description, kind, domain and linked areas where applicable.
+the node identity, description, kind, technology, domain and linked areas where applicable.
 Relations groups visible links by type, including PRD membership and realization,
 with arrows for direction. Click a row to select its node; repeated names include
 node IDs. Relations is disabled when there are no visible links. Lists follow the
@@ -305,6 +307,10 @@ relative and stay inside the root; documents require one local path or external 
 Document requirements must have a module linked to a document; inferred requirements
 must omit module membership. Modules may omit document membership. Derived `part_of` links skip
 missing membership; write realization in `requirements.yaml`, not duplicate edges.
+
+Architecture nodes may record `technology` as one nonempty string, such as
+`technology: PostgreSQL`. Omit it when unknown; absence never warns or fails strict
+validation. See the [technology guidance](skills/prd-twin-index/references/kinds.md#technology).
 
 Optional `areas` entries require unique `id` and nonempty `name`. Area IDs follow
 the same pattern but have their own namespace. Documents and requirements may

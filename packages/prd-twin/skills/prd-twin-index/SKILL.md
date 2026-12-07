@@ -223,6 +223,7 @@ Do not recursively turn every imported or called module into a Component.
 
 Use `version: 1`, `domain`, `nodes`, `relations` in each file. Every node has a
 short name, a description following the [shared rule](references/naming.md#descriptions),
+optional `technology` following the [catalog guidance](references/kinds.md#technology),
 and the narrowest existing repo-relative `paths` that support its architectural role. Sort each node's `paths` bytewise
 (`LC_ALL=C` order) during bootstrap. Connect observed interactions only;
 `runs_in` goes from owned Entrypoint/Component to its Deployable; shared-package/directory

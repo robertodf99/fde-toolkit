@@ -21,6 +21,25 @@ class CliTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertNotIn('warning:', result.stderr)
 
+    def test_strict_check_accepts_technology_on_any_architecture_node(self):
+        def add_technology(data):
+            for node in data['nodes']:
+                node['technology'] = 'PostgreSQL'
+        for path in (self.root / '.prd-twin/components').glob('*.yaml'):
+            mutate(self.root, 'components/' + path.name, add_technology)
+        result = self.run_cli('check', '--strict')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn('warning:', result.stderr)
+
+    def test_invalid_technology_has_a_field_diagnostic(self):
+        for value in ('', 42, False, None, ['PostgreSQL'], {'name': 'PostgreSQL'}):
+            with self.subTest(value=value):
+                mutate(self.root, 'components/data.yaml',
+                       lambda d: d['nodes'][1].update(technology=value))
+                result = self.run_cli('check', '--strict')
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertIn('.prd-twin/components/data.yaml: error: nodes.1.technology:', result.stderr)
+
     def test_warning_is_nonfatal_unless_strict(self):
         mutate(self.root, 'requirements.yaml', lambda d: d['requirements'][0].update(realized_by=[]))
         result = self.run_cli('check')
