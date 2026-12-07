@@ -655,3 +655,49 @@ const step = selected.flow[flowPosition], a = byId.get(step.from), b = byId.get(
 extra.centered = Math.abs((a.x + b.x) / 2 * scale + tx - (innerWidth - $('details').offsetWidth) / 2) < 1;
 """, width=width)
                 self.assertTrue(card['extra']['centered'])
+
+    def test_architecture_flows_exclude_requirements_hidden_by_kind(self):
+        self.add_flow()
+        card = self.card_snapshot('web.handler', """
+$('tab-flows').click();
+const filter = [...$('node-types').querySelectorAll('.toggle')]
+  .find(row => row.querySelector('.name').textContent === 'Requirement');
+filter.click();
+extra.hidden = {tabs: [...$('details').querySelectorAll('[role=tab]')].map(tab => tab.textContent),
+  rows: document.querySelectorAll('.flow-link').length, active: activeTab, selected: selected.id};
+filter.click();
+$('tab-flows').click();
+$('panel-flows').querySelector('[data-requirement-id="FR-1"]').click();
+extra.visibleSelection = nodes.includes(selected);
+""")
+        self.assertEqual(card['extra']['hidden'], dict(tabs=['Overview'], rows=0,
+                                                      active='overview', selected='web.handler'))
+        self.assertTrue(card['extra']['visibleSelection'])
+        self.assertEqual(card['id'], 'FR-1')
+        self.assertEqual(card['active'], 'panel-flow')
+
+    def test_architecture_flows_follow_search_for_some_or_all_requirements(self):
+        self.add_flow()
+        mutate(self.root, 'components/web.yaml', lambda d: d['nodes'][2].update(name='Upload handler'))
+        mutate(self.root, 'requirements.yaml', lambda d: d['requirements'][1].update(flow=[sample_flow()[2]]))
+        card = self.card_snapshot('web.handler', """
+$('tab-flows').click();
+function search(value) { $('search').value = value; $('search').dispatchEvent(new Event('input')); }
+search('Upload');
+extra.partial = [...document.querySelectorAll('.flow-link')].map(row => row.dataset.requirementId);
+search('Upload handler');
+extra.none = {rows: document.querySelectorAll('.flow-link').length, active: activeTab,
+  tabs: [...$('details').querySelectorAll('[role=tab]')].map(tab => tab.textContent)};
+search('Upload');
+$('tab-flows').click();
+$('panel-flows').querySelector('[data-requirement-id="FR-1"]').click();
+const filter = [...$('edge-types').querySelectorAll('.toggle')]
+  .find(row => row.querySelector('.name').textContent === 'realized_by');
+filter.click();
+extra.visibleSelection = nodes.includes(selected);
+""")
+        self.assertEqual(card['extra']['partial'], ['FR-1'])
+        self.assertEqual(card['extra']['none'], dict(rows=0, active='overview', tabs=['Overview']))
+        self.assertTrue(card['extra']['visibleSelection'])
+        self.assertEqual(card['id'], 'FR-1')
+        self.assertEqual(card['active'], 'panel-flow')

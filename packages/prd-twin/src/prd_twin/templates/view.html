@@ -506,7 +506,7 @@ function typeSwatch(node) {
 }
 function flowsThrough(node) {
   if (node.domain === null) return [];
-  return data.nodes.filter(n => n.flow?.length).map(requirement => ({
+  return nodes.filter(n => n.flow?.length).map(requirement => ({
     requirement,
     positions: requirement.flow.flatMap((step, index) => step.from === node.id || step.to === node.id ? [index] : []),
   })).filter(row => row.positions.length);
