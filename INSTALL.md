@@ -7,6 +7,9 @@ answering macOS notifications. PRD Twin's CLI and agent skills are optional (ste
 
 **Upgrade:** after pulling this change, re-run the installers. They repair their
 owned links into the previous package locations after the usual preview and approval.
+Older Hook Me Up versions' doctor hints and installed scripts point to raw URLs
+under `tools/hook-me-up/` that no longer exist; use the new installer URL:
+https://raw.githubusercontent.com/robertodf99/fde-toolkit/main/packages/hook-me-up/install.sh
 
 **Agent rules:** ask before installing software or changing user configuration;
 show proposed changes first. Never read, paste or use credentials, buy a plan,

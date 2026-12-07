@@ -19,7 +19,7 @@ Each package's README links its usage guide video, where it has one.
 The kit's main goal, and its biggest benefit, is being environment-agnostic: it runs
 in any TUI or desktop app, with no vendor lock-in for models or harness. Rather than
 a plugin built for one set of tools, it defines a reusable interface for working with
-agents: one methodology and one way to answer them, whatever you run them in.
+agents: one way of working and one way to answer them, whatever you run them in.
 
 - **Any TUI or desktop app.** Work from Terminal, iTerm2, Ghostty, VS Code, Cursor,
   Herdr or whatever hosts your agent session.

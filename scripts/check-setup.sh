@@ -39,7 +39,7 @@ if platform.system() == 'Darwin':
     result = read_command(str(doctor), 'doctor') if os.access(doctor, os.X_OK) else None
     report(result is not None and result.returncode == 0, 'Hook Me Up doctor', 'Run its doctor directly; see INSTALL.md, step 3')
 else:
-    print('⚠ Hook Me Up skipped: requires macOS 14+; methodology checks continue')
+    print('⚠ Hook Me Up skipped: requires macOS 14+; Agent Workflow checks continue')
 
 skill = home / '.codex/skills/agent-workflow'
 target = skill.resolve()
@@ -55,7 +55,7 @@ for destination, source, files in (
 temporary = ('/tmp/', '/private/tmp/', '/var/tmp/', '/private/var/tmp/', '/var/folders/', '/private/var/folders/')
 stable = (checkout / '.git').is_dir() and not str(checkout).startswith(temporary)
 linked = stable and all(link.is_symlink() and source.exists() and link.resolve() == source.resolve() for link, source in links)
-report(linked, 'Methodology links (17, same stable checkout)', 'Run the methodology installer from a stable clone, not /tmp or a worktree')
+report(linked, 'Agent Workflow links (17, same stable checkout)', 'Run the Agent Workflow installer from a stable clone, not /tmp or a worktree')
 
 result = read_command('herdr-core', 'templates', '--json')
 try:
