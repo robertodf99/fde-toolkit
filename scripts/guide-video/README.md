@@ -1,13 +1,13 @@
 # Guide videos
 
-Short, silent, captioned videos that show what a module does and how to set it up, so
-people can tell in a minute whether it is for them. Each module keeps its own specs;
+Short, silent, captioned videos that show what a package does and how to set it up, so
+people can tell in a minute whether it is for them. Each package keeps its own specs;
 this folder holds the shared renderer.
 
 ```text
-<module>/docs/guides/<name>.json   What to show: cards, clips, captions (committed)
+<package>/docs/guides/<name>.json   What to show: cards, clips, captions (committed)
 scripts/guide-video/render.py      Shared renderer (Python 3.9+, Pillow, ffmpeg)
-.build/guides/<module>-<name>.mp4  Output, 1920×1080, 30 fps, H.264, no audio (ignored)
+.build/guides/<package>-<name>.mp4  Output, 1920×1080, 30 fps, H.264, no audio (ignored)
 ```
 
 Screen recordings are never committed. A spec pins each recording by file name,
@@ -18,13 +18,13 @@ is drawn.
 
 ```sh
 python3 -m pip install Pillow          # once; ffmpeg from Homebrew: brew install ffmpeg
-make guides RECORDINGS=~/Desktop       # every module's specs
-python3 scripts/guide-video/render.py --recordings ~/Desktop tools/hook-me-up/docs/guides/usage.json
+make guides RECORDINGS=~/Desktop       # every package's specs
+python3 scripts/guide-video/render.py --recordings ~/Desktop packages/hook-me-up/docs/guides/usage.json
 ```
 
 While editing a spec, check the layout before rendering everything:
 
-- `--stills` writes one frame per scene to `.build/guides/<module>-<name>/stills/`
+- `--stills` writes one frame per scene to `.build/guides/<package>-<name>/stills/`
   (the frame at mid-clip, or at the clip's `still` time).
 - `--only 4,7` (re)draws those scenes and reuses the rest of the last render, for
   stills or the full video.
@@ -37,7 +37,7 @@ Text uses Inter when it is installed (`brew install --cask font-inter`, or the
 
 ```jsonc
 {
-  "name": "usage",                       // output: .build/guides/<module>-usage.mp4
+  "name": "usage",                       // output: .build/guides/<package>-usage.mp4
   "brand": "Hook Me Up",                 // top-left title
   "guide": "Usage guide",
   "logo": { "file": "../images/social-preview.png", "crop": [110, 140, 360, 360], "round": 0.225 },
@@ -89,14 +89,14 @@ rendered video, not just the stills:
   or being moved carry text past a fixed crop or blur for a frame or two. Start a clip
   after the window has settled rather than widening the blur.
 
-## Adding guides to a module
+## Adding guides to a package
 
-1. Record the screen (`⌘⇧5`) using the module day to day. Installation is for agents,
-   so modules have no install guide.
-2. Write `<module>/docs/guides/usage.json`, starting from Hook Me Up's.
-   A good guide opens with what the module is for and who it suits, shows each step
+1. Record the screen (`⌘⇧5`) using the package day to day. Installation is for agents,
+   so packages have no install guide.
+2. Write `<package>/docs/guides/usage.json`, starting from Hook Me Up's.
+   A good guide opens with what the package is for and who it suits, shows each step
    with one sentence on what is happening, and closes with what you have now and what
    else it can do.
 3. Iterate with `--stills`, render, run the privacy check.
-4. Embed: drag the MP4 into the module README in GitHub's editor (it uploads it as a
+4. Embed: drag the MP4 into the package README in GitHub's editor (it uploads it as a
    `user-attachments` link that plays inline); keep GIFs under 5 MB.

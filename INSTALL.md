@@ -2,15 +2,21 @@
 
 Tell your agent: **“Follow https://github.com/robertodf99/fde-toolkit/blob/main/INSTALL.md”.**
 
-Set up Agent Workflow, the shared methodology for working with agents, and Hook Me Up,
-a small tool that makes daily work more efficient with macOS notifications you can answer.
+Set up the Agent Workflow and Hook Me Up packages for working with agents and
+answering macOS notifications. PRD Twin's CLI and agent skills are optional (step 7).
+
+**Upgrade:** after pulling this change, re-run the installers. They repair their
+owned links into the previous package locations after the usual preview and approval.
+Older Hook Me Up versions' doctor hints and installed scripts point to raw URLs
+under `tools/hook-me-up/` that no longer exist; use the new installer URL:
+https://raw.githubusercontent.com/robertodf99/fde-toolkit/main/packages/hook-me-up/install.sh
 
 **Agent rules:** ask before installing software or changing user configuration;
 show proposed changes first. Never read, paste or use credentials, buy a plan,
 or change global settings silently. Let the user handle sign-in. Stop and report
 failed steps; preserve existing files and approvals. Every command block is
 self-contained. If using another stable checkout path, replace `~/fde-toolkit`
-in every command below; never use `/tmp` or a worktree for methodology symlinks.
+in every command below; never use `/tmp` or a worktree for package symlinks.
 
 1. **Check the two bootstrap tools:** `git --version && python3 --version`
    (Python 3.9+). If missing, ask before installing [Git](https://git-scm.com/downloads/)
@@ -90,17 +96,17 @@ in every command below; never use `/tmp` or a worktree for methodology symlinks.
    `/dev/tty` prompts, clearing any inherited auto-yes flag:
 
    ```sh
-   env -u HOOK_ME_UP_YES HOOK_ME_UP_NO_TTY=1 bash "$HOME/fde-toolkit/tools/hook-me-up/install.sh"
+   env -u HOOK_ME_UP_YES HOOK_ME_UP_NO_TTY=1 bash "$HOME/fde-toolkit/packages/hook-me-up/install.sh"
    ```
 
    This installs the app, login agent and editor extension but leaves hook settings
    alone. Show the diff for `~/.claude/settings.json`; **only after explicit yes**:
-   `HOOK_ME_UP_YES=1 bash "$HOME/fde-toolkit/tools/hook-me-up/install.sh"`.
+   `HOOK_ME_UP_YES=1 bash "$HOME/fde-toolkit/packages/hook-me-up/install.sh"`.
    Allow notifications, choose **Alerts**, restart Claude Code sessions, then run
    `"$HOME/Applications/Hook Me Up.app/Contents/MacOS/hook-me-up-setup" doctor`.
-   [First-run details](tools/hook-me-up/README.md#first-run).
+   [First-run details](packages/hook-me-up/README.md#first-run).
 
-4. **Agent Workflow methodology:** run `bash "$HOME/fde-toolkit/methodology/agent-workflow/install.sh"`
+4. **Agent Workflow:** run `bash "$HOME/fde-toolkit/packages/agent-workflow/install.sh"`
    and show its dry-run plan. After approval, repeat with `--yes`.
    It links skills, roles and Herdr templates, backing up originals under
    `~/.local/share/agent-workflow/backups/`. For partial setups use
@@ -117,7 +123,7 @@ in every command below; never use `/tmp` or a worktree for methodology symlinks.
    `revisor` → `reviewer`. Apply these renames to template names too. For TOML
    names/files, use `implementador_simple` → `implementer_simple` and
    `implementador_delicado` → `implementer_sensitive`.
-   [Installation details](methodology/agent-workflow/README.md#local-installation).
+   [Installation details](packages/agent-workflow/README.md#local-installation).
 
 5. **Personal precedence, only with permission.** This prevents Superpowers
    routing before the methodology loads. Replace the old Spanish line with the
@@ -145,9 +151,35 @@ in every command below; never use `/tmp` or a worktree for methodology symlinks.
    the target repo; stop if ambiguous. Only if absent, after permission, run this
    with the command's working directory set to that project:
    `herdr-app do space.new --name "$(basename "$(git rev-parse --show-toplevel)")" --folder "$(git rev-parse --show-toplevel)"`.
-   Optional private `herdr_space` overrides: [Herdr protocol](methodology/agent-workflow/skills/agent-workflow/references/herdr-hc.md).
+   Optional private `herdr_space` overrides: [Herdr protocol](packages/agent-workflow/skills/agent-workflow/references/herdr-hc.md).
 
-7. **Verify:** `bash "$HOME/fde-toolkit/scripts/check-setup.sh"` (offline, read-only).
+7. **PRD Twin, optional.** Requires Python 3.9+ and [uv](https://docs.astral.sh/uv/).
+   Ask before installing a missing prerequisite. Preview the skill links:
+
+   ```sh
+   bash "$HOME/fde-toolkit/packages/prd-twin/install.sh"
+   ```
+
+   Show the proposed changes; after explicit approval, install the CLI and links:
+
+   ```sh
+   uv tool install --from "$HOME/fde-toolkit/packages/prd-twin" prd-twin
+   bash "$HOME/fde-toolkit/packages/prd-twin/install.sh" --yes
+   ```
+
+   Links go to `~/.claude/skills/prd-twin-{index,update}` and
+   `~/.codex/skills/prd-twin-{index,update}`; use `--only claude|codex` to select one.
+   Existing non-owned destinations cause refusal before changes; no user files
+   are replaced, so no backup restoration is needed. Symlinked `~/.claude`,
+   `~/.codex` or their `skills/` directories are also refused; configuration
+   parents must be real directories. Keep this stable checkout
+   until uninstall. Restart the runtime to discover the skills, then ask it to
+   use `prd-twin-index` in a clean target repo. For feature PRs with a graph, use
+   `prd-twin-update` with the affected requirement IDs. If the CLI is absent, the
+   skills can run the checkout's locked CLI through uv instead. See
+   [usage and checks](packages/prd-twin/README.md#agent-skills).
+
+8. **Verify:** `bash "$HOME/fde-toolkit/scripts/check-setup.sh"` (offline, read-only).
    Fix each ✗; confirm `claude plugin list` and `codex plugin list` show Superpowers
    enabled. For a smoke test, prepare a disposable project's **own Herdr space
    using step 6**, then ask:
@@ -155,13 +187,19 @@ in every command below; never use `/tmp` or a worktree for methodology symlinks.
    in known files, level N1”. Confirm N1 and a Codex tab in that space.
    A single-value change may be N0 and stay inline.
 
-8. **Update/remove:** repeat step 2, then steps 3–4, including dry-run and consent.
+9. **Update/remove:** repeat step 2, then steps 3–4 (and optional step 7), including dry-run and consent.
    To remove Hook Me Up, after permission, preview hook removal without prompts:
-   `env -u HOOK_ME_UP_YES HOOK_ME_UP_NO_TTY=1 bash "$HOME/fde-toolkit/tools/hook-me-up/uninstall.sh"`.
-   After explicit yes, run `HOOK_ME_UP_YES=1 bash "$HOME/fde-toolkit/tools/hook-me-up/uninstall.sh"`.
-   Preview methodology removal with `bash "$HOME/fde-toolkit/methodology/agent-workflow/install.sh" --uninstall`;
+   `env -u HOOK_ME_UP_YES HOOK_ME_UP_NO_TTY=1 bash "$HOME/fde-toolkit/packages/hook-me-up/uninstall.sh"`.
+   After explicit yes, run `HOOK_ME_UP_YES=1 bash "$HOME/fde-toolkit/packages/hook-me-up/uninstall.sh"`.
+   Preview Agent Workflow removal with `bash "$HOME/fde-toolkit/packages/agent-workflow/install.sh" --uninstall`;
    after approval repeat with `--yes`. Legacy role backups are kept, not restored;
    the installer reports their paths. Uninstall restores other originals; destinations
    no longer owned are preserved and reported. Missing backups are reported;
    owned links are still removed and unresolved entries stay in the manifest.
-   Keep the checkout until its links are removed. [Details](methodology/agent-workflow/README.md#local-installation).
+   Keep the checkout until its links are removed. [Details](packages/agent-workflow/README.md#local-installation).
+   To remove PRD Twin, preview `bash "$HOME/fde-toolkit/packages/prd-twin/install.sh" --uninstall`;
+   after approval repeat with `--yes`, then run `uv tool uninstall prd-twin`.
+   Only links targeting this checkout, including its previous package location,
+   are owned. Foreign links/files, including ones from a moved checkout, are
+   preserved and reported; resolve the conflict
+   explicitly before retrying. Project `.prd-twin/` manifests remain in their repos.

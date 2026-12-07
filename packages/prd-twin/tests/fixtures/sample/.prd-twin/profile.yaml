@@ -1,0 +1,42 @@
+version: 1
+name: item-monorepo
+node_kinds:
+  container_app:
+    core: Deployable
+  cron_job:
+    core: Deployable
+  api_router:
+    core: Entrypoint
+  script:
+    core: Entrypoint
+  service:
+    core: Component
+  database:
+    core: DataStore
+  table_queue:
+    core: Queue
+  bucket:
+    core: DataStore
+  saas_api:
+    core: External
+  prompt:
+    core: Prompt
+relation_kinds:
+  calls:
+    core: calls
+  http_call:
+    core: calls
+  enqueues:
+    core: enqueues
+  consumes:
+    core: consumes
+  reads:
+    core: reads
+  writes:
+    core: writes
+  runs_in:
+    core: runs_in
+  triggers:
+    core: triggers
+  transitions:
+    core: transitions

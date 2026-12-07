@@ -1,18 +1,15 @@
 # FDE Toolkit
 
-Repository of a reusable development methodology and small, installable tools
-that make its day-to-day work more efficient.
-To add or change modules, read [PLAYBOOK.md](PLAYBOOK.md).
+Repository of packages for working with agents.
+To add or change packages, read [PLAYBOOK.md](PLAYBOOK.md).
 
-To install or configure the methodology or tools, follow [INSTALL.md](INSTALL.md).
+To install or configure packages, follow [INSTALL.md](INSTALL.md).
 
-- [Agent Workflow](methodology/agent-workflow/): a shared way of working with
-  agents in Claude Code and Codex, orchestrated through Herdr Core, with a shared
-  `agent-workflow` skill and roles.
-- [Hook Me Up](tools/hook-me-up/): a tool for answering Claude Code and Codex CLI
-  from native macOS notifications.
+- [Agent Workflow](packages/agent-workflow/): a shared way of working with agents in Claude Code and Codex through Herdr Core.
+- [Hook Me Up](packages/hook-me-up/): answer Claude Code and Codex CLI from native macOS notifications.
+- [PRD Twin](packages/prd-twin/): a YAML-based PRD and architecture graph with validation, SQLite indexing and an interactive HTML view.
 
-To work with the methodology, first read
-`methodology/agent-workflow/skills/agent-workflow/SKILL.md` and the relevant
+To work with Agent Workflow, first read
+`packages/agent-workflow/skills/agent-workflow/SKILL.md` and the relevant
 references. Each project's business rules, architecture and validation belong
 to its own instructions. Profiles and private state stay outside this repository.

@@ -1,10 +1,10 @@
-name: CI
+name: Hook Me Up
 
 on:
   push:
     branches: [main]
     paths: &hook-me-up-paths
-      - 'tools/hook-me-up/**'
+      - 'packages/hook-me-up/**'
       - 'scripts/**'
       - '.github/workflows/**'
       - '.editorconfig'
@@ -27,7 +27,7 @@ jobs:
     timeout-minutes: 30
     defaults:
       run:
-        working-directory: tools/hook-me-up
+        working-directory: packages/hook-me-up
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -1,0 +1,32 @@
+name: Agent Workflow
+
+on:
+  push:
+    paths:
+      - 'packages/agent-workflow/**'
+      - '.github/workflows/agent-workflow.yml'
+      - 'AGENTS.md'
+      - 'CLAUDE.md'
+      - 'INSTALL.md'
+      - 'scripts/check-setup.sh'
+  pull_request:
+    paths:
+      - 'packages/agent-workflow/**'
+      - '.github/workflows/agent-workflow.yml'
+      - 'AGENTS.md'
+      - 'CLAUDE.md'
+      - 'INSTALL.md'
+      - 'scripts/check-setup.sh'
+
+permissions:
+  contents: read
+
+jobs:
+  agent-workflow:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Role parity and privacy
+        run: bash packages/agent-workflow/tests/check-roles.sh
+      - name: Installer in a fake HOME
+        run: bash packages/agent-workflow/tests/test-install.sh

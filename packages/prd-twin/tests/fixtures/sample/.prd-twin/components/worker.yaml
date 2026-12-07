@@ -1,0 +1,58 @@
+version: 1
+domain: worker
+nodes:
+- id: worker.worker
+  kind: container_app
+  name: Extraction worker
+  description: Container consuming extraction jobs.
+  paths:
+  - apps/worker
+- id: worker.processing
+  kind: service
+  name: ExtractionService
+  description: Coordinates Conversion and structured extraction.
+- id: worker.converter
+  kind: container_app
+  name: Conversion service
+  description: HTTP service running Conversion.
+  paths:
+  - apps/converter
+- id: worker.converter-api
+  kind: api_router
+  name: Conversion HTTP endpoint
+  description: Returns extracted item text.
+- id: worker.model
+  kind: saas_api
+  name: LLM provider
+  description: External structured extraction model.
+- id: worker.prompt
+  kind: prompt
+  name: Item extraction prompt
+  description: Instructions for extracting item fields.
+  paths:
+  - prompts/extract.md
+relations:
+- from: worker.processing
+  to: worker.worker
+  kind: runs_in
+- from: worker.converter-api
+  to: worker.converter
+  kind: runs_in
+- from: worker.worker
+  to: data.jobs
+  kind: consumes
+- from: worker.processing
+  to: worker.converter-api
+  kind: http_call
+- from: worker.processing
+  to: worker.model
+  kind: calls
+- from: worker.processing
+  to: worker.prompt
+  kind: reads
+- from: worker.processing
+  to: data.blobs
+  kind: reads
+- from: worker.processing
+  to: data.store
+  kind: writes

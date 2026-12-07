@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""Render a module's guide video from screen recordings and a JSON spec.
+"""Render a package's guide video from screen recordings and a JSON spec.
 
-Each module keeps its specs in <module>/docs/guides/<name>.json. A spec lists title
+Each package keeps its specs in <package>/docs/guides/<name>.json. A spec lists title
 cards and clips; a clip is a piece of a recording, cropped (optionally panned),
 sped up or slowed down, with blurred areas, highlight boxes and a caption. See
 scripts/guide-video/README.md for the format.
 
 Usage:
-  python3 scripts/guide-video/render.py --recordings ~/Desktop tools/hook-me-up/docs/guides/*.json
+  python3 scripts/guide-video/render.py --recordings ~/Desktop packages/hook-me-up/docs/guides/*.json
   python3 scripts/guide-video/render.py --recordings ~/Desktop --stills SPEC   # key frames only
 
-Output (per spec): .build/guides/<module>-<name>.mp4 (1920x1080, 30 fps, H.264, silent),
+Output (per spec): .build/guides/<package>-<name>.mp4 (1920x1080, 30 fps, H.264, silent),
 and the spec's "gif" output when it has one. Needs python3 with Pillow, ffmpeg, ffprobe.
 Recordings are never committed: the spec pins each one by duration and size.
 """
