@@ -55,6 +55,16 @@ and also calls an External qualifies for inclusion in its area's Component.
 A pure forwarding/transport wrapper is a client. Use observed behavior, not a filename suffix or the presence
 of a network call alone, to distinguish the two.
 
+## Technology
+
+Set optional `technology` on Deployable, DataStore, Queue and External nodes when
+code/config evidence names it: dependency manifests, IaC, docker-compose,
+connection settings or SDK clients. Use one canonical product name (PostgreSQL,
+not postgres; Azure Service Bus; Redis): the most specific product/framework
+identifying the node. Omit it on Entrypoint, Component and Prompt unless their
+technology differs from their Deployable's. Never guess; omit unevidenced values.
+This field requires PRD Twin 0.7.0 or newer; keep manifest `version: 1`.
+
 ## Component service areas
 
 Apply eligibility per package, then always create one Component per service area,
