@@ -64,6 +64,12 @@ permissions and precedence from a terminal, and check the environment with one c
 Then, in any project, ask “use the Agent Workflow methodology” or invoke
 `$agent-workflow`. Installation and restoration details follow below.
 
+## Side tasks
+
+The [side-task skill](skills/side-task/SKILL.md) keeps each session on one task.
+It hands separate work to an interactive tab with private context; quick answers
+and changes to the current task stay here. Role workers never spin off.
+
 ## Local installation
 
 Requires Bash and Python 3.9+, available on macOS/Linux. For Herdr, Core 0.1.22
@@ -83,8 +89,8 @@ bash packages/agent-workflow/install.sh --yes --uninstall
 `--only claude|codex|hc` limits installation and removal. Without `--yes` it creates
 or changes no files. With `--yes` it creates these symlinks:
 
-- Claude: `~/.claude/skills/agent-workflow` and five `~/.claude/agents/*.md`.
-- Codex: `~/.codex/skills/agent-workflow` and five TOMLs in
+- Claude: `~/.claude/skills/{agent-workflow,side-task}` and five `~/.claude/agents/*.md`.
+- Codex: `~/.codex/skills/{agent-workflow,side-task}` and five TOMLs in
   `~/.config/agent-workflow/.codex/agents/` (does not change global config).
 - Herdr: five `~/.config/herdr-core/templates/aw-*.md`.
 

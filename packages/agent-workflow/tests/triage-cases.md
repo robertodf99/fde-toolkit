@@ -13,3 +13,17 @@ replace equivalent practices. No agents were launched for this test.
 | Move a block or change a text in the UI, exact location given | N0: one small tweak with no behavior to discuss | Coordinator inline | None | Screenshot and diff |
 | Database migration with already approved design and one task | N3: migrations are sensitive | Planner + implementer-sensitive + fresh reviewer | test-driven-development for the behavior change | Invariants and migration test on synthetic data; no production |
 | Feature with ambiguous requirements that breaks down into several tasks | N3: missing criteria and open design | Planner + implementer + fresh reviewer | brainstorming, writing-plans, test-driven-development | Reviewable design and plan, approval before writing, tests per criterion |
+
+## Side-task cases
+
+Apply the [side-task skill](../skills/side-task/SKILL.md) before starting the request.
+
+| Request during a task | Expected action and reason |
+|---|---|
+| "Rename this var in the diff" | Here: corrects the current task |
+| "What does flag X do?", known or one quick read | Here: quick answer, no edits or investigation |
+| "While you're at it, why does CI fail on main?" | Spin off: separate investigation |
+| "Draft the release notes for the other package" | Spin off: separate deliverable, less context |
+| "Investigate that other bug in a new session" | Spin off: explicit new-session request |
+| "Investigate that other bug here/in this session" | Here: explicit override |
+| A role worker or unattended run receives any of these requests | Never spin off: role report or out of scope |
