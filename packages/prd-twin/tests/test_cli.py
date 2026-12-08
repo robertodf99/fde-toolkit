@@ -98,6 +98,6 @@ class CliTests(unittest.TestCase):
         self.assertIn('Unknown node kind missing', result.stderr)
         self.assertEqual(index.read_bytes(), previous)
 
-    def test_release_version_is_0_8_0(self):
+    def test_release_version_is_0_8_1(self):
         from prd_twin import __version__
-        self.assertEqual(__version__, '0.8.0')
+        self.assertEqual(__version__, '0.8.1')

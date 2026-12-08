@@ -364,14 +364,16 @@ function draw() {
   ctx.clearRect(0, 0, width, height);
   ctx.translate(tx, ty); ctx.scale(scale, scale);
   const focus = hovered || selected, flow = activeFlow(), step = activeFlowStep();
-  const activeEdges = new Map();
+  const activeEdges = new Set(), badges = new Map();
   drawnFlowNodeIds.clear();
   flow.forEach((step, position) => {
     if (flowPosition !== null && position !== flowPosition) return;
     const edge = flowEdge(step);
     if (!edge) return;
-    if (!activeEdges.has(edge)) activeEdges.set(edge, []);
-    activeEdges.get(edge).push(position + 1);
+    activeEdges.add(edge);
+    const pair = JSON.stringify([step.from, step.to].sort());
+    if (!badges.has(pair)) badges.set(pair, {edge, positions: []});
+    badges.get(pair).positions.push(position + 1);
     drawnFlowNodeIds.add(edge.source.id); drawnFlowNodeIds.add(edge.target.id);
   });
   const earlierEdges = new Set(step ? selected.flow.slice(0, flowPosition).map(flowEdge) : []);
@@ -399,7 +401,8 @@ function draw() {
     ctx.stroke();
     if ((showArrows || active) && a !== b) {
       const angle = Math.atan2(b.y - a.y, b.x - a.x), r = radius(b) + 2;
-      const x = b.x - Math.cos(angle) * r, y = b.y - Math.sin(angle) * r, s = 5 / Math.sqrt(scale);
+      const x = b.x - Math.cos(angle) * r, y = b.y - Math.sin(angle) * r;
+      const s = active ? Math.max(radius(b) * .8, 8 / Math.sqrt(scale)) : 5 / Math.sqrt(scale);
       ctx.beginPath(); ctx.moveTo(x, y);
       ctx.lineTo(x - Math.cos(angle - .45) * s, y - Math.sin(angle - .45) * s);
       ctx.lineTo(x - Math.cos(angle + .45) * s, y - Math.sin(angle + .45) * s);
@@ -419,7 +422,7 @@ function draw() {
     }
   }
   drawLabels(drawAreaLabels(groups));
-  for (const [edge, positions] of activeEdges) {
+  for (const {edge, positions} of badges.values()) {
     const a = edge.source, b = edge.target;
     const x = a === b ? a.x + radius(a) * 2 : (a.x + b.x) / 2;
     const y = a === b ? a.y - radius(a) * 2 : (a.y + b.y) / 2;

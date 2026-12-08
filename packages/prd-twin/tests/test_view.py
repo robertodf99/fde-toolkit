@@ -737,6 +737,85 @@ extra.numbers = labels.filter(label => /^[1-4](, [1-4])*$/.test(label));
 """)
         self.assertEqual(card['extra']['numbers'], ['1, 2', '3', '4'])
 
+    def test_flow_groups_badges_for_different_edges_on_the_same_node_pair(self):
+        for opposite in (False, True):
+            with self.subTest(opposite=opposite):
+                first = dict(sample_flow()[0] if opposite else sample_flow()[1])
+                second = dict(first, label='Checks the result')
+                if opposite:
+                    second.update({'from': first['to'], 'to': first['from']})
+                else:
+                    second['kind'] = 'reads'
+                mutate(self.root, 'components/web.yaml', lambda d: d['relations'].append(
+                    {key: second[key] for key in ('from', 'to', 'kind')}))
+                mutate(self.root, 'requirements.yaml', lambda d: d['requirements'][0].update(
+                    flow=[first, second]))
+                card = self.card_snapshot('FR-1', """
+$('tab-flow').click();
+const first = selected.flow[0];
+byId.get(first.from).x = 0; byId.get(first.from).y = 0;
+byId.get(first.to).x = 200; byId.get(first.to).y = 0;
+function badges() {
+  const labels = [], tips = [];
+  let tip;
+  const fillText = ctx.fillText.bind(ctx), moveTo = ctx.moveTo.bind(ctx), closePath = ctx.closePath.bind(ctx);
+  ctx.fillText = (...args) => { if (/^[1-2](, [1-2])*$/.test(args[0])) labels.push(String(args[0])); fillText(...args); };
+  ctx.moveTo = (x, y) => { tip = x; moveTo(x, y); };
+  ctx.closePath = () => { if (ctx.fillStyle === '#ffffff' && ctx.globalAlpha === 1) tips.push(tip > 100); closePath(); };
+  draw(); ctx.fillText = fillText; ctx.moveTo = moveTo; ctx.closePath = closePath;
+  return {labels, tips};
+}
+extra.whole = badges();
+document.querySelector('.flow-step[data-position="1"]').click(); extra.step = badges();
+""")
+                self.assertEqual(card['extra'], dict(
+                    whole=dict(labels=['1, 2'], tips=[True, not opposite]),
+                    step=dict(labels=['2'], tips=[not opposite])))
+
+    def test_flow_arrows_follow_drawn_edges_and_scale_with_target_nodes(self):
+        self.add_flow()
+        card = self.card_snapshot('FR-1', """
+$('tab-flow').click();
+function arrows() {
+  const triangles = [];
+  let path = [], closed = false;
+  const original = Object.fromEntries(['beginPath', 'moveTo', 'lineTo', 'closePath', 'fill'].map(name => [name, ctx[name].bind(ctx)]));
+  ctx.beginPath = () => { path = []; closed = false; original.beginPath(); };
+  ctx.moveTo = (x, y) => { path.push([x, y]); original.moveTo(x, y); };
+  ctx.lineTo = (x, y) => { path.push([x, y]); original.lineTo(x, y); };
+  ctx.closePath = () => { closed = true; original.closePath(); };
+  ctx.fill = (...args) => {
+    if (closed && path.length === 3 && ctx.fillStyle === '#ffffff' && ctx.globalAlpha === 1) triangles.push(path);
+    original.fill(...args);
+  };
+  draw(); Object.assign(ctx, original);
+  return triangles;
+}
+extra.toggle = $('arrows').checked;
+extra.whole = arrows().length;
+document.querySelector('.flow-step[data-position="3"]').click();
+const a = byId.get('worker.worker'), b = byId.get('data.jobs');
+a.x = 0; a.y = 0; b.x = 200; b.y = 0; scale = 1;
+const triangle = arrows()[0];
+extra.step = arrows().length;
+extra.pointsToTarget = triangle[0][0] > triangle[1][0] && triangle[0][0] > triangle[2][0];
+extra.outsideTarget = triangle.every(([x, y]) => Math.hypot(x - b.x, y - b.y) > radius(b));
+extra.size = Math.hypot(triangle[1][0] - triangle[0][0], triangle[1][1] - triangle[0][1]);
+extra.radius = radius(b);
+hidden.edges.add('consumes'); rebuild(); extra.edgeHidden = arrows().length;
+hidden.edges.delete('consumes'); rebuild(); extra.restored = arrows().length;
+hidden.nodes.add('Queue'); rebuild(); extra.nodeHidden = arrows().length;
+$('flow-whole').click(); extra.filteredWhole = arrows().length;
+hidden.nodes.clear(); rebuild();
+$('tab-overview').click(); extra.overview = arrows().length;
+""")
+        extra = card['extra']
+        self.assertEqual({key: extra[key] for key in ('toggle', 'whole', 'step', 'pointsToTarget',
+            'outsideTarget', 'edgeHidden', 'restored', 'nodeHidden', 'filteredWhole', 'overview')},
+            dict(toggle=False, whole=4, step=1, pointsToTarget=True, outsideTarget=True,
+                 edgeHidden=0, restored=1, nodeHidden=0, filteredWhole=2, overview=0))
+        self.assertGreaterEqual(extra['size'], extra['radius'] * .6)
+
     def test_whole_flow_emphasis_and_fit_only_use_drawn_steps(self):
         self.add_flow()
         card = self.card_snapshot('FR-1', """

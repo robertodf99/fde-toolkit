@@ -229,7 +229,10 @@ Hover highlights neighbours; click opens the docked inspector. Overview shows
 the node identity, description, kind, technology and domain where applicable.
 A requirement's **Flow** tab opens in **Whole flow** mode: all step
 edges are numbered and highlighted, involved nodes stand out, and the camera fits
-them together. Click a numbered row or **Next** to enter the step player; **Back**
+them together. Steps sharing a node pair share one ordered number badge, including
+different relation kinds and opposite directions. Highlighted edges show arrows
+in their declared direction in both flow modes, even with **Arrows** off.
+Click a numbered row or **Next** to enter the step player; **Back**
 and **Next** move between steps, and **Whole flow** returns to the complete view.
 In step mode the camera pans without changing zoom. Everything outside the flow
 or active step dims. Steps hidden by filters are muted and their edges are skipped;
