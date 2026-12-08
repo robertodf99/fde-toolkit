@@ -67,12 +67,15 @@ Then, in any project, ask “use the Agent Workflow methodology” or invoke
 ## Side tasks
 
 Run `/side-task <request>` in Claude Code or `$side-task <request>` in Codex to
-move a request to its own session. The [command](skills/side-task/SKILL.md) always
-opens a new Herdr tab with a compact private handoff, then returns to the current task.
+move a request to its own session. In plain mode, the
+[command](skills/side-task/SKILL.md) opens a new Herdr tab with a compact private
+handoff, then returns to the current task.
 Without arguments, it uses the user's most recent request that is not the current task.
 Without Herdr, it writes the handoff and provides a command for a new terminal.
 Role workers never spin off; requests without the command follow normal behaviour.
-In a fresh tab, run `/side-task from <tab> <request>` (Claude Code) or `$side-task from <tab> <request>` (Codex) to resolve it there using read-only context from the named tab, without contacting the busy session.
+In a fresh tab, run `/side-task from <tab> <request>` (Claude Code) or
+`$side-task from <tab> <request>` (Codex) to resolve it there using read-only
+context from the named tab, without contacting the busy session.
 
 ## Local installation
 

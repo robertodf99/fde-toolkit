@@ -125,9 +125,10 @@ if check(side_task.is_file(), "side-task SKILL.md present"):
                "zero or several matches", "address, where, agent, cwd", "ask", "never guess")),
           "side-task from resolves IDs or where and disambiguates non-role terminals")
     check(all(fragment in from_mode for fragment in
-              ("hc get <t>", ".foreground.pid", ".foreground.argv[0]", "~/.claude/sessions/<pid>.json",
-               ".sessionId", ".cwd", '~/.claude/projects/<cwd with every "/" and "." replaced by "-">/<sessionId>.jsonl',
-               "Check that the file exists", "lsof -p <pid>", "/.codex/sessions/.*rollout-.*\\.jsonl")),
+              ("hc get <t>", ".foreground.pid", "runtime from its `agent` field", "~/.claude/sessions/<pid>.json",
+               ".sessionId", "ls ~/.claude/projects/*/<sessionId>.jsonl", "exactly one match, else use the fallback",
+               "lsof -p <pid>", "/.codex/sessions/.*rollout-.*\\.jsonl"))
+          and ".foreground.argv" not in from_mode and "cwd with every" not in from_mode,
           "side-task from maps Claude and Codex saved transcripts exactly")
     check(all(fragment in from_mode for fragment in
               ("READ-ONLY", "tail first", "300 lines", "jq", "grep", "never load the whole file",
@@ -141,11 +142,18 @@ if check(side_task.is_file(), "side-task SKILL.md present"):
               ("mapping fails", "say what's missing", "paste the context", "plain `/side-task` in the busy session",
                "own worktree/branch from the base", "never the origin worktree", "Approvals do not carry over")),
           "side-task from explains mapping fallback and isolates any edits and approvals")
+    check("always spin off (except from mode, below)" in prose
+          and "with from," in frontmatter
+          and "also ask whether `<tab>` was meant as a plain side task" in from_mode,
+          "side-task distinguishes from mode and clarifies unresolved tab intent")
 side_task_config = root / "skills/side-task/agents/openai.yaml"
 if check(side_task_config.is_file(), "side-task Codex configuration present"):
     check(bool(re.search(r"^policy:\n  allow_implicit_invocation: false$",
                          side_task_config.read_text(), re.M)),
           "side-task disables implicit Codex invocation")
+    check(all("from" in re.search(rf'^  {field}: "(.*)"$', side_task_config.read_text(), re.M)[1]
+              for field in ("short_description", "default_prompt")),
+          "side-task Codex metadata describes from mode")
 herdr = (root / "skills/agent-workflow/references/herdr-hc.md").read_text()
 relay_section = re.search(r"^## Question relay\n\n(.*?)(?=\n## |\Z)", herdr, re.M | re.S)
 coordinator_relay = " ".join(relay_section[1].split()) if relay_section else ""
