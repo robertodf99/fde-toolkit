@@ -1,0 +1,20 @@
+import type { Answer } from './answer';
+const messages:Record<number,string>={
+  400:'Enter a question of 1–2,000 characters.',
+  403:'Access denied. Reopen the complete URL printed by prd-twin view --serve.',
+  409:'An agent is already answering. Wait and try again.',
+  413:'The question body is too large.',
+  502:'Agent could not answer. Check its login and selected model in your terminal, then try again.',
+  504:'Agent timed out. Try a narrower question or increase --timeout.',
+};
+type Request=(url:string,init:RequestInit)=>Promise<Response>;
+export async function ask(question:string,location:{search:string}=window.location,request:Request=fetch):Promise<Answer> {
+  const token=new URLSearchParams(location.search).get('token');
+  if(!token)throw new Error(messages[403]);
+  let response:Response;
+  try {response=await request('/api/ask',{method:'POST',headers:{'Content-Type':'application/json','X-PRD-Twin-Token':token},body:JSON.stringify({question}),credentials:'omit',cache:'no-store',redirect:'error'});}
+  catch {throw new Error('Cannot reach the local server. Check that prd-twin view --serve is still running.');}
+  if(!response.ok)throw new Error(messages[response.status]||'The local server could not answer. Try again.');
+  try {return await response.json() as Answer;}
+  catch {throw new Error('The local server returned an invalid answer. Try again.');}
+}

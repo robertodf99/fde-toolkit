@@ -44,7 +44,7 @@ try {
   for (let i=0; i<100 && !window.__prdTwin; i++) await settle();
   if (!window.__prdTwin) throw new Error('React app did not mount');
   const twin = window.__prdTwin, $ = id => document.getElementById(id);
-  const setInput = (input,value) => Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,value);
+  const setInput = (input,value) => Object.getOwnPropertyDescriptor(input instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype,'value').set.call(input,value);
   const filter = (category,name,checked) => {
     const row=[...document.querySelectorAll('#'+(category==='nodes'?'node-types':'edge-types')+' .toggle')].find(row=>row.querySelector('.name').textContent===name);
     const input=row.querySelector('input'); if(input.checked!==checked) input.click();
@@ -64,7 +64,7 @@ document.body.append(report);
     result = subprocess.run([chrome_path(), '--headless', '--disable-gpu', '--no-first-run',
         '--disable-background-networking', '--window-size=' + str(width) + ',900',
         '--user-data-dir=' + str(root / 'chrome-profile'), '--virtual-time-budget=10000',
-        '--dump-dom', path.as_uri()], capture_output=True, text=True, timeout=30)
+        '--dump-dom', path.as_uri()+'?token=browser-test-token'], capture_output=True, text=True, timeout=30)
     if result.returncode:
         raise AssertionError(result.stderr)
     parser = ResultParser()
