@@ -374,7 +374,7 @@ Tables include nullable module/document membership, requirement source and
 depend on an existing index. Rebuilds are repeatable and do not contain timestamps.
 
 HTML embeds escaped data and uses `textContent` for manifest strings. Its pinned
-d3-force 3.0.0 runtime and dependencies are vendored with ISC notices and inlined; opening the view needs
+d3-force 3.0.0 runtime is bundled from npm with its ISC notices and inlined; opening the view needs
 no network access. No server, real data or credentials are required. Default build
 outputs get an ignore file; custom output paths are your responsibility to ignore.
 
