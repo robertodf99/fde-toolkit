@@ -341,7 +341,7 @@ and d3's ISC license notices. CI rebuilds and rejects stale or untracked bundles
 the Python matrix and wheel checks run without Node. To try the app, rebuild,
 then run `prd-twin view` or `prd-twin view --serve`; no Vite data server is needed.
 
-See [third-party notices](THIRD_PARTY_NOTICES.md) for the served chat's Claude symbol attribution.
+See [third-party notices](THIRD_PARTY_NOTICES.md) for the served chat's agent symbol attributions.
 
 ## Manifest
 

@@ -5,7 +5,8 @@
 .chat-composer-row > .chat-agent-icon { margin-bottom: 7px; }
 .chat-agent-icon { width: 22px; height: 22px; flex: none; }
 .chat-agent-claude { color: hsl(14.8, 63.1%, 59.6%); }
-.chat-agent-codex { color: #ededf0; }
+.chat-agent-codex { display: grid; place-items: center; padding: 4px; border-radius: 50%; background: #fff; }
+.chat-agent-codex > svg { display: block; width: 100%; height: 100%; }
 #chat-question { flex: 1; min-width: 0; width: 100%; min-height: 36px; max-height: 108px; resize: none; border: 0; border-radius: 4px; background: transparent; padding: 6px 0; font: 15.5px/24px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #ededf0; scrollbar-width: thin; }
 #chat-question::placeholder { color: #8b8b94; }
 #chat-question:focus-visible { outline: none; }
@@ -56,7 +57,8 @@
 #chat-model-menu button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 9px 10px; border: 0; border-radius: 10px; background: transparent; text-align: left; }
 #chat-model-menu button:hover:not([aria-disabled=true]) { background: #ffffff0a; }
 #chat-model-menu button[aria-disabled=true] { color: #8b8b94; cursor: default; }
-#chat-model-menu svg { width: 18px; height: 18px; }
+#chat-model-menu .chat-agent-icon { width: 18px; height: 18px; }
+#chat-model-menu .chat-agent-codex { padding: 3px; }
 .chat-model-label { flex: 1; text-align: left; }
 .chat-model-reason { display: block; margin-top: 4px; color: #aaaab4; font-size: 11.5px; line-height: 1.4; }
 .chat-model-check { margin-left: auto; }
