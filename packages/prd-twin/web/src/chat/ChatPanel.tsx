@@ -7,11 +7,11 @@ import './chat.css';
 
 type Entry = {id:number;question:string;answer:Answer};
 type Turn = {question:string;entry?:Entry;error?:string};
-type Show = (node:TwinNode,position?:number|null)=>void;
+type Show = (node:TwinNode)=>void;
 const defaultConfig:ChatConfig={defaultAgent:'claude',agents:[{id:'claude',available:true},{id:'codex',available:false}]};
 const names:Record<AgentId,string>={claude:'Claude',codex:'ChatGPT'};
 
-export function ChatPanel({nodes,colours,config=defaultConfig,visibleNodes,reserveBottom,show,inspect}:{nodes:TwinNode[];colours:Record<string,string>;config?:ChatConfig;visibleNodes:TwinNode[];reserveBottom:(inset:number)=>void;show:Show;inspect:(node:TwinNode)=>void}) {
+export function ChatPanel({nodes,config=defaultConfig,visibleNodes,reserveBottom,show,inspect}:{nodes:TwinNode[];config?:ChatConfig;visibleNodes:TwinNode[];reserveBottom:(inset:number)=>void;show:Show;inspect:(node:TwinNode)=>void}) {
   const [question,setQuestion]=useState(''),[pending,setPending]=useState(false),[turn,setTurn]=useState<Turn|null>(null);
   const [history,setHistory]=useState<Entry[]>([]),[historyOpen,setHistoryOpen]=useState(false),[elapsed,setElapsed]=useState(0);
   const [menuOpen,setMenuOpen]=useState(false);
@@ -53,7 +53,7 @@ export function ChatPanel({nodes,colours,config=defaultConfig,visibleNodes,reser
   return <section id="chat-panel" aria-label="Flow chat" ref={panel}>
     {turn&&!historyOpen&&<ChatCard title={turn.entry?'Answer':turn.error?'Could not answer':undefined} close={close} className={turn.entry?'chat-answer':''}>
       <div className="chat-question"><div className="chat-bubble">{turn.question}</div></div>
-      {turn.entry?<AnswerContent entry={turn.entry} nodes={nodes} colours={colours} visibleNodes={visibleNodes} show={show} inspect={inspect}/>:turn.error?<p id="chat-error" role="alert">{turn.error}</p>:
+      {turn.entry?<AnswerContent entry={turn.entry} nodes={nodes} visibleNodes={visibleNodes} show={show} inspect={inspect}/>:turn.error?<p id="chat-error" role="alert">{turn.error}</p>:
         <div className="chat-thinking" role="status"><span className="chat-pulse" aria-hidden="true"/><span className="chat-shimmer">Reading the twin…</span><span className="chat-timer" aria-label="Elapsed time">{Math.floor(elapsed/60)}:{String(elapsed%60).padStart(2,'0')}</span></div>}
     </ChatCard>}
     <div id="chat-history" hidden={!historyOpen}>
@@ -87,27 +87,19 @@ function ChatCard({title,close,className='',children}:{title?:string;close:()=>v
   </article>;
 }
 
-function AnswerContent({entry,nodes,colours,visibleNodes,show,inspect}:{entry:Entry;nodes:TwinNode[];colours:Record<string,string>;visibleNodes:TwinNode[];show:Show;inspect:(node:TwinNode)=>void}) {
+function AnswerContent({entry,nodes,visibleNodes,show,inspect}:{entry:Entry;nodes:TwinNode[];visibleNodes:TwinNode[];show:Show;inspect:(node:TwinNode)=>void}) {
   const {id,question,answer}=entry,selection=answerSelection(question,answer,nodes,id);
   const hidden=!selection.synthetic&&!visibleNodes.includes(selection),flow=selection.flow||[];
   const requirement=nodes.find(n=>n.id===answer.requirement&&n.core==='Requirement');
   return <div className="chat-answer-content">
     <p className="chat-summary">{answer.summary}</p>
     {hidden&&<p className="chat-flow-notice" role="status">This flow is hidden by filters. Clear search or show Requirement nodes to view it.</p>}
-    {!!flow.length&&<div className="chat-steps" aria-label="Answer flow steps">{flow.map((step,i)=>{
-      const source=nodes.find(n=>n.id===step.from),target=nodes.find(n=>n.id===step.to),route=(source?.name||step.from)+' → '+(target?.name||step.to);
-      return <button type="button" key={i} className="chat-step" data-position={i} aria-label={`Step ${i+1}: ${route}. ${step.label}`} title={route} onClick={()=>show(selection,i)}><span className="chat-number">{i+1}</span><StepEndpoint node={source} id={step.from} colours={colours}/><span aria-hidden="true">→</span><StepEndpoint node={target} id={step.to} colours={colours}/></button>;
-    })}</div>}
     <div className="chat-answer-actions">
       {!!flow.length&&<button type="button" className="chat-play" onClick={()=>show(selection)}>Play flow</button>}
       {requirement&&<button type="button" className="chat-open-requirement" onClick={()=>inspect(requirement)}>Open requirement {requirement.id}</button>}
     </div>
     {!!answer.dropped.steps&&<p className="chat-dropped">{answer.dropped.steps} step(s) outside the twin were left out.</p>}
   </div>;
-}
-
-function StepEndpoint({node,id,colours}:{node?:TwinNode;id:string;colours:Record<string,string>}) {
-  return <span className="chat-endpoint"><span className="chat-dot" aria-hidden="true" style={{backgroundColor:colours[node?.core||'']||'#9a9aa3'}}/><span className="chat-node-name">{node?.name||id}</span></span>;
 }
 
 function ModelPicker({agent,options,disabled,open,setOpen,change}:{agent:AgentId;options:ChatConfig['agents'];disabled:boolean;open:boolean;setOpen:(open:boolean)=>void;change:(agent:AgentId)=>void}) {

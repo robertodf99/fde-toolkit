@@ -115,6 +115,20 @@ return {initial,multiline,after,question:document.querySelector('.chat-bubble').
         self.assertEqual(result['after'],dict(placeholder='Ask another question…',value='',height=result['initial']))
         self.assertEqual(result['question'],'An independent question')
 
+    def test_typing_uses_the_composer_border_without_changing_button_focus(self):
+        script=COMPOSER+r'''
+const composer=$('chat-form'),input=$('chat-question'),idle=getComputedStyle(composer).borderTopColor;
+input.focus();await typeQuestion('A question being typed');
+const typing={outline:getComputedStyle(input).outlineStyle,border:getComputedStyle(composer).borderTopColor,focused:document.activeElement===input};
+$('chat-send').focus();await settle();const button={outline:getComputedStyle($('chat-send')).outlineStyle,width:getComputedStyle($('chat-send')).outlineWidth};
+$('search').focus();await settle();return {idle,typing,button,blurred:getComputedStyle(composer).borderTopColor};
+'''
+        result=snapshot(self.root,render(load_model(self.root),served=True),script)
+        self.assertTrue(result['typing']['focused']);self.assertEqual(result['typing']['outline'],'none')
+        self.assertNotEqual(result['typing']['border'],result['idle'])
+        self.assertEqual(result['button'],dict(outline='solid',width='2px'))
+        self.assertEqual(result['blurred'],result['idle'])
+
     def test_history_toggle_restores_answer_and_close_keeps_composer(self):
         script=COMPOSER+'const answer='+json.dumps(self.answer())+';'+r'''
 window.fetch=async()=>({ok:true,json:async()=>answer});
@@ -138,36 +152,22 @@ return {empty,first,before,opened,restored,afterClose:toggle.textContent,closed:
         self.assertTrue(result['closed']);self.assertTrue(result['composer']);self.assertTrue(result['focused'])
         self.assertIn('2 earlier answers',result['afterClose'])
 
-    def test_step_chips_use_the_played_flow_and_open_requirement_details(self):
+    def test_answer_actions_keep_requirement_flow_and_details_available(self):
         answer=self.answer('FR-1');answer['flow']=[]
         script=COMPOSER+'const answer='+json.dumps(answer)+';'+r'''
 window.fetch=async()=>({ok:true,json:async()=>answer});await submit();
-const chips=[...document.querySelectorAll('.chat-step')];
-const chip={count:chips.length,label:chips[1].getAttribute('aria-label'),routes:chips.map(c=>c.title),colours:[...chips[1].querySelectorAll('.chat-dot')].map(dot=>dot.style.backgroundColor)};
-chips[1].click();await settle();const step=$('flow-status').textContent;
+const actions=[...document.querySelectorAll('.chat-answer-content button')].map(button=>button.textContent);
+const highlighted={tab:twin.state().activeTab,steps:twin.state().flow.length};
+document.querySelector('.flow-step[data-position="1"]').click();await settle();const step=$('flow-status').textContent;
 document.querySelector('.chat-open-requirement').click();await settle();const details={selected:twin.state().selected.id,tab:twin.state().activeTab};
 document.querySelector('.chat-play').click();await settle();
-return {chip,step,details,whole:$('flow-status').textContent};
+return {actions,highlighted,step,details,whole:$('flow-status').textContent};
 '''
         result=snapshot(self.root,render(load_model(self.root),served=True),script)
-        self.assertEqual(result['chip']['count'],4);self.assertIn('Step 2',result['chip']['label'])
-        self.assertEqual(result['chip']['routes'],['Documents router → DocumentService','DocumentService → Item blobs',
-            'DocumentService → extraction_jobs','Extraction worker → extraction_jobs'])
-        self.assertEqual(result['chip']['colours'],['rgb(242, 142, 43)','rgb(89, 161, 79)'])
+        self.assertEqual(result['actions'],['Play flow','Open requirement FR-1'])
+        self.assertEqual(result['highlighted'],dict(tab='flow',steps=4))
         self.assertEqual(result['step'],'Step 2 of 4');self.assertEqual(result['details'],dict(selected='FR-1',tab='overview'))
         self.assertEqual(result['whole'],'Whole flow · 4 steps')
-
-    def test_step_chips_truncate_endpoint_names_and_keep_the_full_route_title(self):
-        script=COMPOSER+'const answer='+json.dumps(self.answer())+';'+r'''
-const source=twin.state().data.nodes.find(n=>n.id==='web.router'),target=twin.state().data.nodes.find(n=>n.id==='web.handler');
-source.name='Documents router with a very long graph entity name '.repeat(5);target.name='DocumentService with a very long graph entity name '.repeat(5);
-window.fetch=async()=>({ok:true,json:async()=>answer});await submit();
-const chip=document.querySelector('.chat-step'),labels=[...chip.querySelectorAll('.chat-node-name')];
-return {title:chip.title,expected:source.name+' → '+target.name,label:chip.getAttribute('aria-label'),count:labels.length,truncated:labels.every(n=>n.scrollWidth>n.clientWidth&&getComputedStyle(n).textOverflow==='ellipsis'),fits:chip.getBoundingClientRect().width<=document.querySelector('.chat-scroll').clientWidth};
-'''
-        result=snapshot(self.root,render(load_model(self.root),served=True),script,width=600)
-        self.assertEqual(result['count'],2);self.assertEqual(result['title'],result['expected'])
-        self.assertIn(result['expected'],result['label']);self.assertTrue(result['truncated']);self.assertTrue(result['fits'])
 
     def test_long_history_stays_above_multiline_composer_on_narrow_screens(self):
         script=COMPOSER+'const answer='+json.dumps(self.answer())+';'+r'''
@@ -239,7 +239,7 @@ const menu={centered:centered(),tools:reachable(),focused:document.activeElement
 document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));await settle();
 const escaped={selected:!!twin.state().selected,closed:$('chat-model-menu').hidden,focused:document.activeElement===$('chat-model-toggle')};
 $('chat-history-toggle').click();await settle();document.querySelector('.chat-history-answer').click();await settle();
-document.querySelector('.chat-step[data-position="1"]').click();await settle();
+document.querySelector('.flow-step[data-position="1"]').click();await settle();
 const reopened={centered:centered(),tools:reachable()};
 return {whole,all,tools,step,sameZoom,scrolls,collapsed,menu,escaped,reopened};
 '''

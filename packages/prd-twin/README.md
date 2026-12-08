@@ -276,7 +276,7 @@ agent runs in a temporary scratch directory with no repository file tools. Answe
 summary, without code files, functions, line numbers or citations.
 The **earlier answers** chip opens history for this browser session. An answer opens an
 existing requirement's Flow tab when available, or plays its own declared steps
-through the same Whole flow/step player. Numbered answer chips jump to that step;
+through the same Whole flow/step player in the inspector.
 **Play flow** fits the whole flow and **Open requirement** opens its details. Close
 the answer card to recover graph space. Fit and step panning reserve the visible
 chat area. Esc clears the highlight. Steps outside declared twin relations are
