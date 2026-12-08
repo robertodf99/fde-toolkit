@@ -13,4 +13,4 @@
 .chat-actions [role=status] { color: #aaaab4; font-size: 11px; }
 #chat-panel button:disabled { opacity: .5; cursor: default; }
 #chat-error { color: #ffb8be; line-height: 1.5; margin: 8px 0 0; }
-@media (max-width: 700px) { #chat-panel { left: 0; right: 0; bottom: 0; transform: none; width: 100%; border-radius: 0; max-height: 45vh; } }
+@media (max-width: 700px) { #chat-panel { left: 0; right: 0; bottom: 0; transform: none; width: 100%; border-radius: 0; max-height: 45vh; } body.inspecting div#tools { left: 12px; right: auto; } }

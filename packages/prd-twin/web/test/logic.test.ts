@@ -66,3 +66,10 @@ describe('graph logic parity', () => {
     expect(overlaps({left:0,right:10,top:0,bottom:10},{left:10,right:20,top:0,bottom:10})).toBe(false);
   });
 });
+it('fits and pans in the viewport above a bottom obstruction',()=>{
+  const nodes=[n('a',{y:-500}),n('b',{y:500})];
+  const camera=fitCamera(nodes,()=>5,1280,900,232,330,400)!;
+  expect(camera.ty).toBe(250);
+  expect(nodes.every(n=>n.y*camera.scale+camera.ty-5*camera.scale>=0&&n.y*camera.scale+camera.ty+5*camera.scale<=500)).toBe(true);
+  expect(panCamera(a,n('b',{x:200}),.5,1280,900,232,330,400)).toEqual({scale:.5,tx:541,ty:250});
+});

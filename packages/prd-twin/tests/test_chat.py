@@ -47,6 +47,38 @@ return {whole,synthetic,step,kept,cleared,history,calls,text:$('chat-panel').tex
         self.assertIn('<img src=x> literal.py:2',result['text']);self.assertIn('1 step',result['text']);self.assertIn('2 citation',result['text'])
         self.assertFalse(result['injected'])
 
+    def test_chat_layout_leaves_flows_and_fit_button_uncovered(self):
+        answer=self.answer('FR-1');answer['summary']='The upload passes through the declared flow. '*80
+        script='const answer='+json.dumps(answer)+';'+r'''
+window.fetch=async()=>({ok:true,json:async()=>answer});
+$('chat-toggle').click();await settle();
+setInput($('chat-question'),'Question');$('chat-question').dispatchEvent(new Event('input',{bubbles:true}));await settle();
+$('chat-form').requestSubmit();await settle();document.getAnimations().forEach(animation=>animation.finish());
+const ids=['web.router','web.handler','data.blobs','data.jobs','worker.worker'];
+twin.setPositions(Object.fromEntries(ids.map((id,i)=>[id,{x:[0,150,-100,200,300][i],y:i*200}])));
+function fits(nodes){
+  const s=twin.state(),bottom=$('chat-panel').getBoundingClientRect().top,left=$('sidebar').offsetWidth,right=innerWidth-$('details').offsetWidth;
+  return nodes.every(n=>{const r=twin.radius(n.id)*s.scale,x=n.x*s.scale+s.tx,y=n.y*s.scale+s.ty;return x-r>=left&&x+r<=right&&y-r>=0&&y+r<=bottom;});
+}
+function reachable(){
+  const button=$('fit'),r=button.getBoundingClientRect(),panel=$('chat-panel').getBoundingClientRect();
+  return r.left>=0&&r.right<=$('details').getBoundingClientRect().left&&r.top>=0&&r.bottom<=panel.top&&document.elementFromPoint((r.left+r.right)/2,(r.top+r.bottom)/2)===button;
+}
+$('flow-whole').click();await settle();const whole=fits(twin.state().nodes.filter(n=>ids.includes(n.id)));
+$('fit').click();await settle();const all=fits(twin.state().nodes),tools=reachable(),scale=twin.state().scale;
+document.querySelector('.flow-step[data-position="1"]').click();await settle();
+function centered(){const s=twin.state(),a=s.nodes.find(n=>n.id==='web.handler'),b=s.nodes.find(n=>n.id==='data.blobs');return Math.abs((a.y+b.y)/2*s.scale+s.ty-$('chat-panel').getBoundingClientRect().top/2)<1;}
+const step=centered(),sameZoom=twin.state().scale===scale;
+$('chat-toggle').click();await settle();const collapsed={centered:centered(),tools:reachable()};
+$('chat-toggle').click();await settle();const reopened={centered:centered(),tools:reachable()};
+return {whole,all,tools,step,sameZoom,collapsed,reopened};
+'''
+        for width in (1280,600):
+            with self.subTest(width=width):
+                result=snapshot(self.root,render(load_model(self.root),served=True),script,width=width)
+                self.assertEqual(result,dict(whole=True,all=True,tools=True,step=True,sameZoom=True,
+                    collapsed=dict(centered=True,tools=True),reopened=dict(centered=True,tools=True)))
+
     def test_requirement_hidden_by_kind_or_search_has_a_visible_history_notice(self):
         script='const answer='+json.dumps(self.answer('FR-1'))+';'+r'''
 window.fetch=async()=>({ok:true,json:async()=>answer});

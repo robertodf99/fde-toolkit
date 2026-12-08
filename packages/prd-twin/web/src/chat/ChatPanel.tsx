@@ -1,11 +1,18 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { TwinNode } from '../data';
 import { ask } from './api';
 import { answerSelection, type Answer } from './answer';
 import './chat.css';
-export function ChatPanel({nodes,visibleNodes,show}:{nodes:TwinNode[];visibleNodes:TwinNode[];show:(n:TwinNode)=>void}) {
+export function ChatPanel({nodes,visibleNodes,reserveBottom,show}:{nodes:TwinNode[];visibleNodes:TwinNode[];reserveBottom:(inset:number)=>void;show:(n:TwinNode)=>void}) {
   const [open,setOpen]=useState(false),[question,setQuestion]=useState(''),[pending,setPending]=useState(false),[error,setError]=useState('');
+  const panel=useRef<HTMLElement>(null);
   const [history,setHistory]=useState<{id:number;question:string;answer:Answer}[]>([]);
+  useLayoutEffect(()=>{
+    const update=()=>reserveBottom(Math.ceil(Math.max(0,innerHeight-panel.current!.getBoundingClientRect().top)));
+    const observer=new ResizeObserver(update);observer.observe(panel.current!);
+    window.addEventListener('resize',update);update();
+    return ()=>{observer.disconnect();window.removeEventListener('resize',update);};
+  },[open,history,error,reserveBottom]);
   async function submit(){
     const text=question.trim();if(pending||!text)return;
     setPending(true);setError('');
@@ -16,7 +23,7 @@ export function ChatPanel({nodes,visibleNodes,show}:{nodes:TwinNode[];visibleNod
     } catch(error){setError(error instanceof Error?error.message:'Could not answer. Try again.');}
     finally{setPending(false);}
   }
-  return <section id="chat-panel" aria-label="Flow chat">
+  return <section id="chat-panel" aria-label="Flow chat" ref={panel}>
     <button id="chat-toggle" type="button" aria-expanded={open} aria-controls="chat-body" onClick={()=>setOpen(!open)}>Flow chat <span aria-hidden="true">{open?'▾':'▴'}</span></button>
     <div id="chat-body" hidden={!open}>
       <div id="chat-history" aria-label="Previous answers">{history.map(({id,question:q,answer})=>{

@@ -11,6 +11,7 @@ export class GraphEngine {
   private controller = new AbortController();
   private frameId = 0;
   private ticksLeft = 0;
+  private bottomInset = 0;
   initialFit = true;
   private pointer: {id:number; x:number; y:number; tx:number; ty:number; node:TwinNode|null; moved:boolean} | null = null;
   private simulation = forceSimulation<TwinNode>([]).stop().alphaDecay(.028).velocityDecay(.35)
@@ -100,6 +101,12 @@ export class GraphEngine {
     }
     if(rebuild||clouds)this.reheat();else if(resize)this.reheat(.4,100);else this.schedule();
   }
+  setBottomInset(inset:number){
+    const next=Math.max(0,inset);
+    if(this.bottomInset===next)return;
+    this.bottomInset=next;
+    if(this.state.flow.length)this.play();
+  }
   warmup(){this.simulation.tick(20);this.fit();}
   reheat(alpha=.8,ticks=240){this.simulation.alpha(alpha);this.ticksLeft=ticks;this.schedule();}
   schedule(){if(!this.frameId)this.frameId=requestAnimationFrame(()=>this.frame());}
@@ -117,11 +124,11 @@ export class GraphEngine {
     const side=document.getElementById('sidebar')!,detail=document.getElementById('details')!;
     return {side:side.hidden||side.classList.contains('dock-closed')?0:side.offsetWidth,detail:this.state.selected?detail.offsetWidth:0};
   }
-  fit(nodes=this.state.nodes){const s=this.state,d=this.docks(),camera=fitCamera(nodes,n=>this.radius(n),s.width,s.height,d.side,d.detail);if(camera){Object.assign(s,camera);this.schedule();}}
+  fit(nodes=this.state.nodes){const s=this.state,d=this.docks(),camera=fitCamera(nodes,n=>this.radius(n),s.width,s.height,d.side,d.detail,this.bottomInset);if(camera){Object.assign(s,camera);this.schedule();}}
   play(){
     const s=this.state;if(!s.flow.length)return;this.initialFit=false;
     if(s.flowPosition===null){const steps=s.flow.filter(step=>flowEdge(step,s.edges));this.fit(s.nodes.filter(n=>steps.some(step=>step.from===n.id||step.to===n.id)));}
-    else{const step=s.flow[s.flowPosition];if(!flowEdge(step,s.edges))return;const d=this.docks();Object.assign(s,panCamera(this.byId.get(step.from)!,this.byId.get(step.to)!,s.scale,s.width,s.height,d.side,d.detail));this.schedule();}
+    else{const step=s.flow[s.flowPosition];if(!flowEdge(step,s.edges))return;const d=this.docks();Object.assign(s,panCamera(this.byId.get(step.from)!,this.byId.get(step.to)!,s.scale,s.width,s.height,d.side,d.detail,this.bottomInset));this.schedule();}
   }
   visibleAreas(){return visibleAreas(this.state.nodes,this.state.areas,this.state.showClouds);}
   private resize(){const s=this.state,w=innerWidth,h=innerHeight;s.tx+=(w-s.width)/2;s.ty+=(h-s.height)/2;s.width=w;s.height=h;s.dpr=devicePixelRatio;this.canvas.width=Math.round(w*s.dpr);this.canvas.height=Math.round(h*s.dpr);this.schedule();}

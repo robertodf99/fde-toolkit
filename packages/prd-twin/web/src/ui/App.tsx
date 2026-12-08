@@ -7,10 +7,10 @@ import { Inspector } from './Inspector';
 import { Sidebar, type Controls } from './Sidebar';
 import { Tools } from './Tools';
 
-export function App({data,chat}:{data:Payload;chat?:(show:(n:TwinNode)=>void,visibleNodes:TwinNode[])=>ReactNode}) {
+export function App({data,chat}:{data:Payload;chat?:(show:(n:TwinNode)=>void,visibleNodes:TwinNode[],reserveBottom:(inset:number)=>void)=>ReactNode}) {
   const canvas=useRef<HTMLCanvasElement>(null),engine=useRef<GraphEngine|null>(null),warmed=useRef(false);
   const [controls,setControls]=useState<Controls>({query:'',sizing:'degree',labelMode:'auto',showArrows:false,showClouds:!!data.areas.length,hiddenNodes:new Set(),hiddenEdges:new Set()});
-  const [selected,setSelected]=useState<TwinNode|null>(null),[tab,setTab]=useState('overview'),[position,setPosition]=useState<number|null>(null),[sidebar,setSidebar]=useState(true),[pan,setPan]=useState(0),[focusSearch,setFocusSearch]=useState(0);
+  const [selected,setSelected]=useState<TwinNode|null>(null),[tab,setTab]=useState('overview'),[position,setPosition]=useState<number|null>(null),[sidebar,setSidebar]=useState(true),[pan,setPan]=useState(0),[focusSearch,setFocusSearch]=useState(0),[bottomInset,setBottomInset]=useState(0);
   const byId=useMemo(()=>new Map(data.nodes.map(n=>[n.id,n])),[data]);
   const allEdges=useMemo(()=>data.edges.flatMap(e=>{const source=byId.get(e.source),target=byId.get(e.target);return source&&target?[{...e,source,target} as Edge]:[];}),[data,byId]);
   const graph=useMemo(()=>filterGraph(data.nodes,allEdges,controls.hiddenNodes,controls.hiddenEdges,controls.query),[data,allEdges,controls.hiddenNodes,controls.hiddenEdges,controls.query]);
@@ -30,6 +30,7 @@ export function App({data,chat}:{data:Payload;chat?:(show:(n:TwinNode)=>void,vis
     const e=engine.current!;
     document.body.classList.toggle('inspecting',!!selection);
     e.setView({...graph,...controls,selected:selection,flow:activeTab==='flow'?selection?.flow||[]:[],flowPosition:position});
+    e.setBottomInset(bottomInset);
     exposeTestApi(e,select,activeTab);
     if(!warmed.current){e.warmup();warmed.current=true;}
     if(selected&&!selection){setSelected(null);setTab('overview');setPosition(null);}
@@ -50,7 +51,7 @@ export function App({data,chat}:{data:Payload;chat?:(show:(n:TwinNode)=>void,vis
     <Sidebar data={data} controls={controls} change={c=>{if(c.query!==undefined)engine.current!.initialFit=false;setControls(old=>({...old,...c}));}} open={sidebar} setOpen={setSidebar} nodeCount={graph.nodes.length} edgeCount={graph.edges.length}/>
     <Inspector data={data} node={selection} nodes={graph.nodes} edges={graph.edges} tab={activeTab} position={position} activate={activate} jump={jump} close={()=>select(null)} openFlow={(n,p)=>openFlow(n,p)}/>
     <div id="empty" hidden={graph.nodes.length!==0}>No visible nodes</div>
-    <Tools fit={()=>engine.current!.fit()}/>
-    {chat?.(n=>openFlow(n,null),graph.nodes)}
+    <Tools fit={()=>engine.current!.fit()} bottomInset={bottomInset}/>
+    {chat?.(n=>openFlow(n,null),graph.nodes,setBottomInset)}
   </>;
 }

@@ -54,14 +54,14 @@ export function flowsThrough(node: TwinNode, nodes: TwinNode[]) {
   if (node.core === 'Requirement') return [];
   return nodes.filter(n=>!n.synthetic && n.flow?.length).map(requirement=>({requirement,positions:requirement.flow!.flatMap((s,i)=>s.from===node.id||s.to===node.id?[i]:[])})).filter(r=>r.positions.length);
 }
-export function fitCamera(nodes: TwinNode[], radius: (n:TwinNode)=>number, width:number,height:number, side:number,detail:number): Camera|null {
+export function fitCamera(nodes: TwinNode[], radius: (n:TwinNode)=>number, width:number,height:number, side:number,detail:number,bottom=0): Camera|null {
   if (!nodes.length) return null;
   let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
   for (const n of nodes) {const r=radius(n);minX=Math.min(minX,n.x-r);minY=Math.min(minY,n.y-r);maxX=Math.max(maxX,n.x+r);maxY=Math.max(maxY,n.y+r);}
   const left=side?side+30:40, right=detail?width-detail-30:width-40, available=Math.max(100,right-left);
-  const scale=Math.max(.08,Math.min(2,available/(maxX-minX+100),(height-160)/(maxY-minY+100)));
-  return {scale,tx:left+available/2-(minX+maxX)/2*scale,ty:height/2-(minY+maxY)/2*scale};
+  const scale=Math.max(.08,Math.min(2,available/(maxX-minX+100),(height-bottom-160)/(maxY-minY+100)));
+  return {scale,tx:left+available/2-(minX+maxX)/2*scale,ty:(height-bottom)/2-(minY+maxY)/2*scale};
 }
-export function panCamera(a:TwinNode,b:TwinNode,scale:number,width:number,height:number,side:number,detail:number): Camera {
-  return {scale,tx:(side+width-detail)/2-(a.x+b.x)/2*scale,ty:height/2-(a.y+b.y)/2*scale};
+export function panCamera(a:TwinNode,b:TwinNode,scale:number,width:number,height:number,side:number,detail:number,bottom=0): Camera {
+  return {scale,tx:(side+width-detail)/2-(a.x+b.x)/2*scale,ty:(height-bottom)/2-(a.y+b.y)/2*scale};
 }
