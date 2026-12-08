@@ -71,9 +71,12 @@ def graph_payload(model):
                 colours=NODE_COLOURS, edgeColours=EDGE_COLOURS)
 
 
-def render(model, served=False):
+def render(model, served=False, chat=None):
     # Escape markup before embedding JSON in a script raw-text element.
-    data = json.dumps(graph_payload(model), ensure_ascii=True).replace('&', r'\u0026').replace('<', r'\u003c').replace('>', r'\u003e')
+    payload = graph_payload(model)
+    if served and chat is not None:
+        payload['chat'] = chat
+    data = json.dumps(payload, ensure_ascii=True).replace('&', r'\u0026').replace('<', r'\u003c').replace('>', r'\u003e')
     template = (Path(__file__).parent / 'static' / ('served.html' if served else 'offline.html')).read_text(encoding='utf-8')
     if template.count('__TWIN_DATA__') != 1:
         raise ValueError('The frontend bundle must contain exactly one twin data marker; rebuild web/')

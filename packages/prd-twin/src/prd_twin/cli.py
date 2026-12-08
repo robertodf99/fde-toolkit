@@ -26,7 +26,7 @@ def main(argv=None):
     view_parser = commands.add_parser('view', help='Write an interactive HTML architecture graph')
     view_parser.add_argument('--root', type=Path, default=Path.cwd())
     view_parser.add_argument('--out', type=Path)
-    view_parser.add_argument('--serve', action='store_true', help='Serve the graph with read-only flow chat on 127.0.0.1')
+    view_parser.add_argument('--serve', action='store_true', help='Serve the graph with twin-only flow chat on 127.0.0.1')
     view_parser.add_argument('--agent', choices=['claude', 'codex'], metavar='{claude}', help='Agent CLI (default: claude on PATH). Codex is disabled until MCP isolation is verified.')
     view_parser.add_argument('--port', type=int, help='Local port (default: a free port)')
     view_parser.add_argument('--timeout', type=float, help='Agent timeout in seconds (default: 180)')

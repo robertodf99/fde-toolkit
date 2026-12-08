@@ -7,9 +7,12 @@ export interface TwinNode extends SimulationNodeDatum {
 }
 export interface Edge { source: TwinNode; target: TwinNode; kind: string; core: string }
 export interface Area { id: string; name: string; colour: string; x: number; y: number; sprite?: HTMLCanvasElement }
+export type AgentId = 'claude' | 'codex';
+export interface ChatConfig { defaultAgent:AgentId; agents:{id:AgentId;available:boolean}[] }
 export interface Payload {
   profile: string; nodes: TwinNode[]; edges: {source: string; target: string; kind: string; core: string}[];
   areas: Omit<Area, 'x' | 'y'>[]; colours: Record<string,string>; edgeColours: Record<string,string>;
+  chat?: ChatConfig;
 }
 export function readData(): Payload {
   const data: Payload = JSON.parse(document.getElementById('twin-data')!.textContent!);

@@ -269,17 +269,29 @@ prd-twin view --serve --root /path/to/repo
 prd-twin view --serve --agent claude --model sonnet --port 8765 --timeout 180
 ```
 
-Open the printed URL, expand **Flow chat**, and ask how part of the product works.
-Each question is independent and uses the twin plus read-only repository inspection.
-Previous answers remain in the panel for this browser session. An answer opens an
+Open the printed URL and ask how part of the product works in the bottom composer.
+Enter sends; Shift+Enter adds a line. Each question is independent and answers from
+the twin graph only: nodes, relations, requirements, flows and descriptions. The
+agent runs in a temporary scratch directory with no repository file tools. Answers use graph entity names in a concise
+summary, without code files, functions, line numbers or citations.
+The **earlier answers** chip opens history for this browser session. An answer opens an
 existing requirement's Flow tab when available, or plays its own declared steps
-through the same Whole flow/step player. Esc clears the highlight. Code citations
-are plain `path:line` text. Steps outside declared twin relations and unsafe or
-missing evidence paths are dropped and counted. The fixture and a green check
-alone do not prove that the declared behavior is implemented in application code.
+through the same Whole flow/step player. Numbered answer chips jump to that step;
+**Play flow** fits the whole flow and **Open requirement** opens its details. Close
+the answer card to recover graph space. Fit and step panning reserve the visible
+chat area. Esc clears the highlight. Steps outside declared twin relations are
+dropped and counted; unknown requirement IDs become null. Answers describe what
+the twin declares, and do not verify its implementation in application code.
 
 The agent CLI must already be installed and logged in. Automatic selection prefers
-`claude`, then `codex` on PATH; Codex currently stops with the isolation error below. `--model` passes through to the chosen CLI; omitting
+`claude`, then `codex` on PATH; Codex currently stops with the isolation error below.
+The composer model picker shows **Claude** and **ChatGPT** (Codex). Availability is
+detected at startup and checked again against that allowed set on every request.
+ChatGPT is disabled until MCP isolation is verified. The picker remembers a valid
+choice in local storage; an unavailable saved choice falls back to `--agent`.
+`--agent` sets the default and optional JSON `agent` on `/api/ask` selects an
+available agent for that question; unknown or unavailable values return 400.
+`--model` passes through to the chosen CLI; omitting
 it uses that CLI's default. `--port 0` (the default) chooses a free port, and
 `--timeout` defaults to 180 seconds. These options require `--serve`, which cannot
 be combined with `--out`. Ctrl-C stops the server. The twin loads once at startup;
@@ -294,19 +306,22 @@ Request bodies are limited to 16 KB and questions to 2,000 characters. Timed-out
 agent process groups are killed, and closing the server cancels its active agent.
 This is a local tool, not a remote/shared hosting service.
 
-Claude runs with `--restricted`, `--tools Read,Grep,Glob`, edits/shell/web denied,
+Claude runs with `--restricted`, `--tools ""` (no built-in tools),
 `--permission-mode dontAsk --permission-prompts none`, `--strict-mcp-config`,
 `--disable-slash-commands`, `--no-session-persistence` and a JSON output schema.
 Codex was tested with a read-only sandbox (it reads files through shell commands), an
 output schema, `--ephemeral --ignore-user-config --ignore-rules -c mcp_servers={}`
-and `-c approval_policy="never"`. Real fixture flow runs succeeded, but isolation
-from the user's MCP servers/tool catalog could not be proved with Codex 0.174.0.
+and `-c approval_policy="never"`. A new twin-only fixture run on Codex 0.174.0 also
+disabled apps, plugins, shell tools and multi-agent features. It returned a concise
+entity-only answer with no tool-call events. The event stream and runtime log did
+not establish the loaded MCP server/tool inventory, so isolation still could not
+be proved. No credentials were copied or user settings changed for that test.
 **This release therefore refuses `--agent codex` before starting an agent** with a
 clear error and exit code 2. Use `--agent claude`. Codex support requires a new
 verified isolation mechanism; read-only shell sandboxing alone does not constrain
 MCP tools. No dangerous bypass flags are used. Ignoring user configuration also
-ignores custom model/provider defaults. Questions, twin data
-and inspected code are sent to the selected agent's provider under its existing login.
+ignores custom model/provider defaults. Questions and the twin payload are sent
+to the selected agent's provider under its existing login; repository code is not inspected.
 
 ## Contributor build
 

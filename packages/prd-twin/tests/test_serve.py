@@ -24,7 +24,7 @@ if mode=='sleep':
 with open(os.environ['FAKE_LOG'],'w') as f:json.dump(record,f)
 if mode=='sleep':time.sleep(60)
 if mode=='exit':sys.exit(1)
-answer=dict(summary='The router calls the handler.',requirement=None,flow=[dict(**{'from':'web.router','to':'web.handler'},kind='calls',label='Handle request',paths=['apps/api'])],citations=[dict(path='apps/api/README.md',line=1)])
+answer=dict(summary='The router calls the handler.',requirement=None,flow=[dict(**{'from':'web.router','to':'web.handler'},kind='calls',label='Handle request')])
 if mode=='bad':print('not JSON');sys.exit(0)
 if '-o' in sys.argv:
     with open(sys.argv[sys.argv.index('-o')+1],'w') as f:json.dump(answer,f)
@@ -124,15 +124,36 @@ class ServerTests(unittest.TestCase):
             with self.subTest(body=body[:40]):self.assertEqual(self.request(body=body)[0],400)
         self.assertFalse(self.log.exists())
 
-    def test_valid_request_runs_one_agent_in_root_with_stdin_only(self):
+    def test_valid_request_runs_one_agent_outside_the_repo_with_stdin_only(self):
         question='A question with $(shell) and --dangerously-flag'
         status,_,body=self.request(body=json.dumps({'question':question}))
         self.assertEqual(status,200,body)
         answer=json.loads(body);self.assertEqual(answer['flow'][0]['core'],'calls')
-        self.assertEqual(answer['dropped'],dict(steps=0,citations=0))
-        record=json.loads(self.log.read_text());self.assertEqual(record['cwd'],str(self.root))
+        self.assertEqual(answer['dropped'],dict(steps=0))
+        self.assertEqual(set(answer),{'summary','requirement','flow','dropped'})
+        record=json.loads(self.log.read_text());self.assertNotEqual(record['cwd'],str(self.root))
+        self.assertTrue(Path(record['cwd']).name.startswith('prd-twin-agent-'))
+        self.assertFalse(Path(record['cwd']).exists(),'The scratch working directory must be cleaned up')
         self.assertIn(question,record['stdin']);self.assertFalse(any(question in a for a in record['argv']))
-        self.assertIn('Read,Grep,Glob',record['argv'])
+        self.assertEqual(record['argv'][record['argv'].index('--tools')+1],'')
+
+    def test_page_exposes_available_agents_and_default_without_offline_chat_config(self):
+        from prd_twin.view import render
+        status,_,body=self.request('GET',urlsplit(self.url).path+'?'+urlsplit(self.url).query)
+        self.assertEqual(status,200)
+        payload=json.loads(body.decode().split('<script id="twin-data" type="application/json">')[1].split('</script>')[0])
+        self.assertEqual(payload['chat'],dict(defaultAgent='claude',agents=[dict(id='claude',available=True),dict(id='codex',available=False)]))
+        self.assertNotIn('"defaultAgent"',render(load_model(self.root)))
+
+    def test_explicit_available_agent_runs_and_unknown_or_unavailable_never_launches(self):
+        for selected in ('unknown','codex',None,[],1):
+            with self.subTest(agent=selected):
+                status,_,body=self.request(body=json.dumps(dict(question='Question',agent=selected)))
+                self.assertEqual(status,400,body)
+                self.assertFalse(self.log.exists())
+        status,_,body=self.request(body=json.dumps(dict(question='Question',agent='claude')))
+        self.assertEqual(status,200,body)
+        self.assertEqual(json.loads(self.log.read_text())['argv'][0],'-p')
 
     def test_bad_exit_bad_json_and_result_fallback(self):
         for mode in ('exit','bad'):
@@ -143,6 +164,11 @@ class ServerTests(unittest.TestCase):
     def test_unverified_codex_is_refused_before_binding(self):
         with self.assertRaisesRegex(ValueError,'Codex.*MCP'):
             make_server(load_model(self.root),'codex')
+        self.assertFalse(self.log.exists())
+
+    def test_missing_default_agent_is_refused_at_startup(self):
+        with patch('shutil.which',return_value=None),self.assertRaisesRegex(ValueError,'not installed on PATH'):
+            make_server(load_model(self.root),'claude')
         self.assertFalse(self.log.exists())
 
     def wait_for_agent(self):

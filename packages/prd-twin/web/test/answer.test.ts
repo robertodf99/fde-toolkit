@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { answerSelection, type Answer } from '../src/chat/answer';
 import type { TwinNode } from '../src/data';
 const flow=[{from:'a',to:'b',kind:'calls',core:'calls',label:'Calls',paths:[]}];
-const answer:Answer={summary:'A summary',requirement:null,flow,citations:[],dropped:{steps:0,citations:0}};
+const answer:Answer={summary:'A summary',requirement:null,flow,dropped:{steps:0}};
 it('uses a real requirement only when it has a declared flow',()=>{
   const node:TwinNode={id:'FR-1',name:'Flow',kind:'Requirement',core:'Requirement',domain:null,description:'',x:0,y:0,degree:0,label:'Flow',labelWidth:0,flow};
   expect(answerSelection('Question',{...answer,requirement:'FR-1'},[node],1)).toBe(node);

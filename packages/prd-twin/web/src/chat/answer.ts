@@ -1,7 +1,7 @@
 import type { FlowStep, TwinNode } from '../data';
 export interface Answer {
   summary:string; requirement:string|null; flow:FlowStep[];
-  citations:{path:string;line:number|null}[]; dropped:{steps:number;citations:number};
+  dropped:{steps:number};
 }
 export function answerSelection(question:string,answer:Answer,nodes:TwinNode[],id:number):TwinNode {
   const requirement=nodes.find(n=>n.id===answer.requirement&&n.core==='Requirement'&&n.flow?.length);

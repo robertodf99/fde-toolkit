@@ -7,7 +7,7 @@ import { Inspector } from './Inspector';
 import { Sidebar, type Controls } from './Sidebar';
 import { Tools } from './Tools';
 
-export function App({data,chat}:{data:Payload;chat?:(show:(n:TwinNode)=>void,visibleNodes:TwinNode[],reserveBottom:(inset:number)=>void)=>ReactNode}) {
+export function App({data,chat}:{data:Payload;chat?:(show:(n:TwinNode,p?:number|null)=>void,visibleNodes:TwinNode[],reserveBottom:(inset:number)=>void,inspect:(n:TwinNode)=>void)=>ReactNode}) {
   const canvas=useRef<HTMLCanvasElement>(null),engine=useRef<GraphEngine|null>(null),warmed=useRef(false);
   const [controls,setControls]=useState<Controls>({query:'',sizing:'degree',labelMode:'auto',showArrows:false,showClouds:!!data.areas.length,hiddenNodes:new Set(),hiddenEdges:new Set()});
   const [selected,setSelected]=useState<TwinNode|null>(null),[tab,setTab]=useState('overview'),[position,setPosition]=useState<number|null>(null),[sidebar,setSidebar]=useState(true),[pan,setPan]=useState(0),[focusSearch,setFocusSearch]=useState(0),[bottomInset,setBottomInset]=useState(0);
@@ -20,7 +20,7 @@ export function App({data,chat}:{data:Payload;chat?:(show:(n:TwinNode)=>void,vis
   const selectRef=useRef(select);selectRef.current=select;
   function activate(name:string){if(name==='flow'&&activeTab!=='flow')setPosition(null);setTab(name);if(name==='flow')setPan(p=>p+1);}
   function jump(p:number|null){setPosition(p);setPan(n=>n+1);}
-  function openFlow(n:TwinNode,p:number|null){setSelected(n);setTab(n.flow?.length?'flow':'overview');setPosition(p);setPan(v=>v+1);}
+  function openFlow(n:TwinNode,p:number|null=null){setSelected(n);setTab(n.flow?.length?'flow':'overview');setPosition(p);setPan(v=>v+1);}
   useLayoutEffect(()=>{
     const e=new GraphEngine(canvas.current!,data,n=>selectRef.current(n));engine.current=e;
     document.title=data.profile+' · PRD Twin';
@@ -52,6 +52,6 @@ export function App({data,chat}:{data:Payload;chat?:(show:(n:TwinNode)=>void,vis
     <Inspector data={data} node={selection} nodes={graph.nodes} edges={graph.edges} tab={activeTab} position={position} activate={activate} jump={jump} close={()=>select(null)} openFlow={(n,p)=>openFlow(n,p)}/>
     <div id="empty" hidden={graph.nodes.length!==0}>No visible nodes</div>
     <Tools fit={()=>engine.current!.fit()} bottomInset={bottomInset}/>
-    {chat?.(n=>openFlow(n,null),graph.nodes,setBottomInset)}
+    {chat?.(openFlow,graph.nodes,setBottomInset,n=>select(n))}
   </>;
 }

@@ -10,7 +10,7 @@ import subprocess
 import threading
 from urllib.parse import parse_qs, urlsplit
 
-from .agent import AgentError, AgentTimeout, ensure_agent_supported, run_agent
+from .agent import AgentError, AgentTimeout, agent_availability, ensure_agent_supported, run_agent
 from .view import render
 
 CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'"
@@ -19,8 +19,12 @@ MAX_BODY = 16384
 
 def make_server(model, agent, port=0, timeout=180, agent_model=None):
     ensure_agent_supported(agent)
+    options = agent_availability()
+    available = {option['id'] for option in options if option['available']}
+    if agent not in available:
+        raise ValueError('The selected agent is not installed on PATH.')
     token = secrets.token_urlsafe(32)
-    page = render(model, served=True).encode('utf-8')
+    page = render(model, served=True, chat=dict(defaultAgent=agent, agents=options)).encode('utf-8')
     busy = threading.Lock()
 
     class LocalServer(ThreadingHTTPServer):
@@ -161,14 +165,19 @@ def make_server(model, agent, port=0, timeout=180, agent_model=None):
                 payload = json.loads(raw)
             except (ValueError, UnicodeError, OSError):
                 return self.reply(400, dict(error='Expected a JSON question.'))
-            if (not isinstance(payload, dict) or set(payload) != {'question'}
+            if (not isinstance(payload, dict) or not {'question'} <= set(payload) <= {'question', 'agent'}
                     or not isinstance(payload['question'], str) or not payload['question'].strip()
                     or len(payload['question']) > 2000):
                 return self.reply(400, dict(error='Enter a question of 1–2,000 characters.'))
+            selected = payload.get('agent', self.server.agent)
+            if not isinstance(selected, str) or selected not in available:
+                reason = ('ChatGPT needs MCP isolation; not available yet.' if selected == 'codex'
+                          else 'Choose an available agent from the model picker.')
+                return self.reply(400, dict(error=reason))
             if not busy.acquire(blocking=False):
                 return self.reply(409, dict(error='An agent is already answering. Wait and try again.'))
             try:
-                answer = run_agent(model, self.server.agent, payload['question'].strip(), timeout, agent_model,
+                answer = run_agent(model, selected, payload['question'].strip(), timeout, agent_model,
                                    start_process=self.server.start_agent, finish_process=self.server.release_agent)
                 self.reply(200, answer)
             except AgentTimeout as error:
