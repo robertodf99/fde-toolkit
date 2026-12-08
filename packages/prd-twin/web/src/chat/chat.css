@@ -29,6 +29,8 @@
 .chat-steps { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
 .chat-step { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; padding: 5px 11px 5px 6px; border-radius: 999px; background: #232328; border: 1px solid #ffffff0f; text-align: left; font-size: 12.5px; }
 .chat-step:hover { border-color: #ffffff30; }
+.chat-endpoint { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 160px; }
+.chat-node-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-number { width: 18px; height: 18px; flex: none; display: grid; place-items: center; border-radius: 50%; background: #fff; color: #111; font-size: 11px; font-weight: 600; }
 .chat-dot { width: 8px; height: 8px; flex: none; border-radius: 50%; }
 .chat-answer-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }

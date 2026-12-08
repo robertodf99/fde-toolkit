@@ -135,9 +135,7 @@ return {before,opened,restored,closed:!document.querySelector('.chat-card:not([h
         script=COMPOSER+'const answer='+json.dumps(answer)+';'+r'''
 window.fetch=async()=>({ok:true,json:async()=>answer});await submit();
 const chips=[...document.querySelectorAll('.chat-step')];
-const node=twin.state().data.nodes.find(n=>n.id==='data.blobs');
-const dot=chips[1].querySelector('.chat-dot');
-const chip={count:chips.length,label:chips[1].getAttribute('aria-label'),colour:dot.style.backgroundColor,expected:twin.state().data.colours[node.core]};
+const chip={count:chips.length,label:chips[1].getAttribute('aria-label'),routes:chips.map(c=>c.title),colours:[...chips[1].querySelectorAll('.chat-dot')].map(dot=>dot.style.backgroundColor)};
 chips[1].click();await settle();const step=$('flow-status').textContent;
 document.querySelector('.chat-open-requirement').click();await settle();const details={selected:twin.state().selected.id,tab:twin.state().activeTab};
 document.querySelector('.chat-play').click();await settle();
@@ -145,10 +143,23 @@ return {chip,step,details,whole:$('flow-status').textContent};
 '''
         result=snapshot(self.root,render(load_model(self.root),served=True),script)
         self.assertEqual(result['chip']['count'],4);self.assertIn('Step 2',result['chip']['label'])
-        expected=result['chip']['expected'].lstrip('#');rgb='rgb('+', '.join(str(int(expected[i:i+2],16)) for i in (0,2,4))+')'
-        self.assertEqual(result['chip']['colour'],rgb)
+        self.assertEqual(result['chip']['routes'],['Documents router → DocumentService','DocumentService → Item blobs',
+            'DocumentService → extraction_jobs','Extraction worker → extraction_jobs'])
+        self.assertEqual(result['chip']['colours'],['rgb(242, 142, 43)','rgb(89, 161, 79)'])
         self.assertEqual(result['step'],'Step 2 of 4');self.assertEqual(result['details'],dict(selected='FR-1',tab='overview'))
         self.assertEqual(result['whole'],'Whole flow · 4 steps')
+
+    def test_step_chips_truncate_endpoint_names_and_keep_the_full_route_title(self):
+        script=COMPOSER+'const answer='+json.dumps(self.answer())+';'+r'''
+const source=twin.state().data.nodes.find(n=>n.id==='web.router'),target=twin.state().data.nodes.find(n=>n.id==='web.handler');
+source.name='Documents router with a very long graph entity name '.repeat(5);target.name='DocumentService with a very long graph entity name '.repeat(5);
+window.fetch=async()=>({ok:true,json:async()=>answer});await submit();
+const chip=document.querySelector('.chat-step'),labels=[...chip.querySelectorAll('.chat-node-name')];
+return {title:chip.title,expected:source.name+' → '+target.name,label:chip.getAttribute('aria-label'),count:labels.length,truncated:labels.every(n=>n.scrollWidth>n.clientWidth&&getComputedStyle(n).textOverflow==='ellipsis'),fits:chip.getBoundingClientRect().width<=document.querySelector('.chat-scroll').clientWidth};
+'''
+        result=snapshot(self.root,render(load_model(self.root),served=True),script,width=600)
+        self.assertEqual(result['count'],2);self.assertEqual(result['title'],result['expected'])
+        self.assertIn(result['expected'],result['label']);self.assertTrue(result['truncated']);self.assertTrue(result['fits'])
 
     def test_long_history_stays_above_multiline_composer_on_narrow_screens(self):
         script=COMPOSER+'const answer='+json.dumps(self.answer())+';'+r'''

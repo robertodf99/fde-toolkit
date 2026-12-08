@@ -94,8 +94,8 @@ function AnswerContent({entry,nodes,colours,visibleNodes,show,inspect}:{entry:En
     <p className="chat-summary">{answer.summary}</p>
     {hidden&&<p className="chat-flow-notice" role="status">This flow is hidden by filters. Clear search or show Requirement nodes to view it.</p>}
     {!!flow.length&&<div className="chat-steps" aria-label="Answer flow steps">{flow.map((step,i)=>{
-      const node=nodes.find(n=>n.id===step.to);
-      return <button type="button" key={i} className="chat-step" data-position={i} aria-label={`Step ${i+1}: ${step.label}`} title={step.label} onClick={()=>show(selection,i)}><span className="chat-number">{i+1}</span><span className="chat-dot" aria-hidden="true" style={{backgroundColor:colours[node?.core||'']||'#9a9aa3'}}/>{node?.name||step.to}</button>;
+      const source=nodes.find(n=>n.id===step.from),target=nodes.find(n=>n.id===step.to),route=(source?.name||step.from)+' → '+(target?.name||step.to);
+      return <button type="button" key={i} className="chat-step" data-position={i} aria-label={`Step ${i+1}: ${route}. ${step.label}`} title={route} onClick={()=>show(selection,i)}><span className="chat-number">{i+1}</span><StepEndpoint node={source} id={step.from} colours={colours}/><span aria-hidden="true">→</span><StepEndpoint node={target} id={step.to} colours={colours}/></button>;
     })}</div>}
     <div className="chat-answer-actions">
       {!!flow.length&&<button type="button" className="chat-play" onClick={()=>show(selection)}>Play flow</button>}
@@ -103,6 +103,10 @@ function AnswerContent({entry,nodes,colours,visibleNodes,show,inspect}:{entry:En
     </div>
     {!!answer.dropped.steps&&<p className="chat-dropped">{answer.dropped.steps} step(s) outside the twin were left out.</p>}
   </div>;
+}
+
+function StepEndpoint({node,id,colours}:{node?:TwinNode;id:string;colours:Record<string,string>}) {
+  return <span className="chat-endpoint"><span className="chat-dot" aria-hidden="true" style={{backgroundColor:colours[node?.core||'']||'#9a9aa3'}}/><span className="chat-node-name">{node?.name||id}</span></span>;
 }
 
 function ModelPicker({agent,options,disabled,open,setOpen,change}:{agent:AgentId;options:ChatConfig['agents'];disabled:boolean;open:boolean;setOpen:(open:boolean)=>void;change:(agent:AgentId)=>void}) {
