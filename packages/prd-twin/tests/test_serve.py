@@ -54,7 +54,7 @@ class ServerTests(unittest.TestCase):
             for k,v in headers.items():
                 if v is None:base.pop(k,None)
                 else:base[k]=v
-        if body is None:body=json.dumps({'question':'How is an upload handled?'})
+        if body is None and method=='POST':body=json.dumps({'question':'How is an upload handled?'})
         connection.request(method,path,body=body,headers=base)
         response=connection.getresponse();data=response.read();result=(response.status,dict(response.getheaders()),data)
         connection.close();return result
@@ -69,6 +69,40 @@ class ServerTests(unittest.TestCase):
         self.assertFalse(any(k.lower().startswith('access-control') for k in headers))
         for path in ('/','/?token=bad','/?token='+self.token+'&token='+self.token):
             self.assertEqual(self.request('GET',path)[0],403)
+        self.assertFalse(self.log.exists())
+
+    def test_get_helper_sends_no_request_body(self):
+        observed=[]
+        handler=self.server.RequestHandlerClass
+        original=handler.do_GET
+        def capture(request):
+            observed.append(request.headers.get('Content-Length'))
+            return original(request)
+        with patch.object(handler,'do_GET',capture):
+            status,_,_=self.request('GET',urlsplit(self.url).path+'?'+urlsplit(self.url).query)
+        self.assertEqual(status,200)
+        self.assertEqual(observed,[None])
+
+    def test_get_drains_a_small_body_before_returning_the_page(self):
+        import socket
+        connection=http.client.HTTPConnection('127.0.0.1',self.port,timeout=5)
+        self.addCleanup(connection.close)
+        connection.putrequest('GET',urlsplit(self.url).path+'?'+urlsplit(self.url).query)
+        connection.putheader('Content-Length','4');connection.endheaders();connection.send(b'ab')
+        connection.sock.settimeout(.1)
+        with self.assertRaises(socket.timeout):connection.sock.recv(1)
+        connection.sock.settimeout(5);connection.send(b'cd')
+        response=connection.getresponse();body=response.read()
+        self.assertEqual(response.status,200)
+        self.assertEqual(len(body),int(response.getheader('Content-Length')))
+        self.assertIn(b'__prdTwin',body)
+        self.assertFalse(self.log.exists())
+
+    def test_get_rejects_oversized_or_ambiguous_body_framing(self):
+        path=urlsplit(self.url).path+'?'+urlsplit(self.url).query
+        self.assertEqual(self.request('GET',path,body=b'',headers={'Content-Length':'16385'})[0],413)
+        for headers in ({'Content-Length':'invalid'},{'Transfer-Encoding':'chunked'}):
+            self.assertEqual(self.request('GET',path,body=b'',headers=headers)[0],400)
         self.assertFalse(self.log.exists())
 
     def test_untrusted_requests_never_launch_agent(self):

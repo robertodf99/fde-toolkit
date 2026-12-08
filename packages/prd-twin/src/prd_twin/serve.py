@@ -98,6 +98,29 @@ def make_server(model, agent, port=0, timeout=180, agent_model=None):
         def deny(self):
             self.reply(403, dict(error='Forbidden. Open the complete URL printed by prd-twin view --serve.'))
 
+        def discard_get_body(self):
+            # Drain only bounded, unambiguous bodies before sending the large HTML page.
+            lengths = self.headers.get_all('Content-Length', [])
+            if self.headers.get_all('Transfer-Encoding') or len(lengths) > 1:
+                self.reply(400, dict(error='GET bodies require one Content-Length.'))
+                return False
+            if not lengths:
+                return True
+            length = lengths[0]
+            if not length.isascii() or not length.isdigit():
+                self.reply(400, dict(error='Invalid Content-Length.'))
+                return False
+            if len(length) > 8 or int(length) > MAX_BODY:
+                self.reply(413, dict(error='Request body is too large (maximum 16 KB).'))
+                return False
+            try:
+                if len(self.rfile.read(int(length))) != int(length):
+                    raise ValueError('Incomplete body')
+            except (OSError, ValueError):
+                self.reply(400, dict(error='Incomplete request body.'))
+                return False
+            return True
+
         def do_GET(self):
             if not self.host_allowed():
                 return self.deny()
@@ -107,7 +130,8 @@ def make_server(model, agent, port=0, timeout=180, agent_model=None):
             tokens = parse_qs(route.query).get('token', [])
             if len(tokens) != 1 or not self.token_allowed(tokens[0]):
                 return self.deny()
-            self.reply(200, page, html=True)
+            if self.discard_get_body():
+                self.reply(200, page, html=True)
 
         def do_POST(self):
             if not self.host_allowed():
