@@ -6,7 +6,7 @@
 .chat-answer h3 { font-size: 12.5px; margin: 0 0 6px; color: #ededf0; }
 .chat-answer p { margin: 6px 0; white-space: pre-wrap; line-height: 1.5; }
 .chat-citations { padding-left: 18px; font-size: 11px; color: #aaaab4; }
-.chat-dropped { color: #aaaab4; font-size: 11px; }
+.chat-dropped, .chat-flow-notice { color: #aaaab4; font-size: 11px; }
 #chat-form label { display: block; margin: 8px 0 6px; }
 #chat-question { width: 100%; resize: vertical; max-height: 100px; background: #1e1e22; color: inherit; border: 1px solid #363640; border-radius: 4px; padding: 6px 8px; font: inherit; }
 .chat-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }

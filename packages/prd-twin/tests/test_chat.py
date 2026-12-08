@@ -47,6 +47,28 @@ return {whole,synthetic,step,kept,cleared,history,calls,text:$('chat-panel').tex
         self.assertIn('<img src=x> literal.py:2',result['text']);self.assertIn('1 step',result['text']);self.assertIn('2 citation',result['text'])
         self.assertFalse(result['injected'])
 
+    def test_requirement_hidden_by_kind_or_search_has_a_visible_history_notice(self):
+        script='const answer='+json.dumps(self.answer('FR-1'))+';'+r'''
+window.fetch=async()=>({ok:true,json:async()=>answer});
+$('chat-toggle').click();await settle();filter('nodes','Requirement',false);await settle();
+setInput($('chat-question'),'Question');$('chat-question').dispatchEvent(new Event('input',{bubbles:true}));await settle();
+$('chat-form').requestSubmit();await settle();
+function notice(){const element=document.querySelector('.chat-flow-notice');return element&&!element.hidden&&getComputedStyle(element).display!=='none'?element.textContent:null;}
+const kind={selected:twin.state().selected,notice:notice()};
+filter('nodes','Requirement',true);await settle();const restored=notice();
+document.querySelector('.chat-answer button').click();await settle();const replay=twin.state().selected.id;
+setInput($('search'),'extraction_jobs');$('search').dispatchEvent(new Event('input',{bubbles:true}));await settle();
+const search={selected:twin.state().selected,notice:notice()};
+setInput($('search'),'');$('search').dispatchEvent(new Event('input',{bubbles:true}));await settle();
+return {kind,restored,replay,search,cleared:notice()};
+'''
+        result=snapshot(self.root,render(load_model(self.root),served=True),script)
+        for cause in ('kind','search'):
+            self.assertIsNone(result[cause]['selected'])
+            self.assertIn('hidden by filters',result[cause]['notice'] or '')
+        self.assertIsNone(result['restored']);self.assertIsNone(result['cleared'])
+        self.assertEqual(result['replay'],'FR-1')
+
     def test_requirement_shortcut_errors_and_narrow_full_width_panel(self):
         script='const answer='+json.dumps(self.answer('FR-1'))+';'+r'''
 window.fetch=async()=>({ok:true,json:async()=>answer});

@@ -7,7 +7,7 @@ import { Inspector } from './Inspector';
 import { Sidebar, type Controls } from './Sidebar';
 import { Tools } from './Tools';
 
-export function App({data,chat}:{data:Payload;chat?:(show:(n:TwinNode)=>void)=>ReactNode}) {
+export function App({data,chat}:{data:Payload;chat?:(show:(n:TwinNode)=>void,visibleNodes:TwinNode[])=>ReactNode}) {
   const canvas=useRef<HTMLCanvasElement>(null),engine=useRef<GraphEngine|null>(null),warmed=useRef(false);
   const [controls,setControls]=useState<Controls>({query:'',sizing:'degree',labelMode:'auto',showArrows:false,showClouds:!!data.areas.length,hiddenNodes:new Set(),hiddenEdges:new Set()});
   const [selected,setSelected]=useState<TwinNode|null>(null),[tab,setTab]=useState('overview'),[position,setPosition]=useState<number|null>(null),[sidebar,setSidebar]=useState(true),[pan,setPan]=useState(0),[focusSearch,setFocusSearch]=useState(0);
@@ -51,6 +51,6 @@ export function App({data,chat}:{data:Payload;chat?:(show:(n:TwinNode)=>void)=>R
     <Inspector data={data} node={selection} nodes={graph.nodes} edges={graph.edges} tab={activeTab} position={position} activate={activate} jump={jump} close={()=>select(null)} openFlow={(n,p)=>openFlow(n,p)}/>
     <div id="empty" hidden={graph.nodes.length!==0}>No visible nodes</div>
     <Tools fit={()=>engine.current!.fit()}/>
-    {chat?.(n=>openFlow(n,null))}
+    {chat?.(n=>openFlow(n,null),graph.nodes)}
   </>;
 }
