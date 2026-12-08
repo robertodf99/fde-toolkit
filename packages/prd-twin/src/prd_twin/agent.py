@@ -40,9 +40,15 @@ class AgentTimeout(AgentError):
     pass
 
 
+def ensure_agent_supported(agent):
+    if agent == 'codex':
+        raise ValueError('Codex is disabled: isolation from user MCP servers and tool catalogs could not be verified. Use --agent claude.')
+
+
 def find_agent(name=None):
     for candidate in ([name] if name else ['claude', 'codex']):
         if candidate in ('claude', 'codex') and shutil.which(candidate):
+            ensure_agent_supported(candidate)
             return candidate
     raise ValueError('Install and log in to claude or codex, and put the chosen CLI on PATH.')
 
@@ -130,6 +136,7 @@ def validate_answer(model, raw):
 
 
 def run_agent(model, agent, question, timeout=180, agent_model=None, on_process=None):
+    ensure_agent_supported(agent)
     with tempfile.TemporaryDirectory(prefix='prd-twin-agent-') as directory:
         schema = Path(directory) / 'schema.json'
         output = Path(directory) / 'answer.json'

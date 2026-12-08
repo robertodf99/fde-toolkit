@@ -10,7 +10,7 @@ import { Tools } from './Tools';
 export function App({data,chat}:{data:Payload;chat?:(show:(n:TwinNode)=>void)=>ReactNode}) {
   const canvas=useRef<HTMLCanvasElement>(null),engine=useRef<GraphEngine|null>(null),warmed=useRef(false);
   const [controls,setControls]=useState<Controls>({query:'',sizing:'degree',labelMode:'auto',showArrows:false,showClouds:!!data.areas.length,hiddenNodes:new Set(),hiddenEdges:new Set()});
-  const [selected,setSelected]=useState<TwinNode|null>(null),[tab,setTab]=useState('overview'),[position,setPosition]=useState<number|null>(null),[sidebar,setSidebar]=useState(true),[pan,setPan]=useState(0);
+  const [selected,setSelected]=useState<TwinNode|null>(null),[tab,setTab]=useState('overview'),[position,setPosition]=useState<number|null>(null),[sidebar,setSidebar]=useState(true),[pan,setPan]=useState(0),[focusSearch,setFocusSearch]=useState(0);
   const byId=useMemo(()=>new Map(data.nodes.map(n=>[n.id,n])),[data]);
   const allEdges=useMemo(()=>data.edges.flatMap(e=>{const source=byId.get(e.source),target=byId.get(e.target);return source&&target?[{...e,source,target} as Edge]:[];}),[data,byId]);
   const graph=useMemo(()=>filterGraph(data.nodes,allEdges,controls.hiddenNodes,controls.hiddenEdges,controls.query),[data,allEdges,controls.hiddenNodes,controls.hiddenEdges,controls.query]);
@@ -35,11 +35,12 @@ export function App({data,chat}:{data:Payload;chat?:(show:(n:TwinNode)=>void)=>R
     if(selected&&!selection){setSelected(null);setTab('overview');setPosition(null);}
   });
   useLayoutEffect(()=>{if(pan)engine.current!.play();},[pan]);
+  useLayoutEffect(()=>{if(focusSearch)document.getElementById('search')?.focus();},[focusSearch]);
   useLayoutEffect(()=>{
     const key=(event:KeyboardEvent)=>{
       const target=event.target;
       const text=target instanceof HTMLElement&&(target.isContentEditable||target instanceof HTMLTextAreaElement||(target instanceof HTMLInputElement&&!['checkbox','radio','button','submit','reset','range','color','file','image','hidden'].includes(target.type)));
-      if(event.key==='/'&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&!text){event.preventDefault();if(matchMedia('(max-width: 700px)').matches)select(null);setSidebar(true);document.getElementById('search')!.focus();}
+      if(event.key==='/'&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&!text){event.preventDefault();if(matchMedia('(max-width: 700px)').matches)select(null);setSidebar(true);setFocusSearch(n=>n+1);}
       if(event.key==='Escape'){select(null);engine.current!.state.hovered=null;engine.current!.schedule();}
     };
     document.addEventListener('keydown',key);return ()=>document.removeEventListener('keydown',key);

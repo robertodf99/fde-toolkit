@@ -79,8 +79,9 @@ class ServerTests(unittest.TestCase):
         self.assertFalse(self.log.exists())
 
     def test_only_exact_routes_exist_without_cors_preflight(self):
-        for method,path in (('GET','/other'),('GET','/api/ask'),('POST','/'),('POST','/api/ask?x=1'),('OPTIONS','/api/ask'),('PUT','/api/ask')):
+        for method,path in (('GET','/other'),('GET','/api/ask'),('POST','/'),('POST','/api/ask?x=1'),('OPTIONS','/api/ask'),('PUT','/api/ask'),('BOGUS','/api/ask')):
             self.assertEqual(self.request(method,path)[0],404,(method,path))
+        self.assertEqual(self.request('BOGUS','/api/ask',headers={'Host':'evil.test'})[0],403)
         self.assertFalse(self.log.exists())
 
     def test_body_and_question_limits_and_malformed_requests(self):
@@ -105,10 +106,10 @@ class ServerTests(unittest.TestCase):
         os.environ['FAKE_MODE']='fallback';self.assertEqual(self.request()[0],200)
         self.assertEqual(self.request()[0],200,'Failure must release the busy lock')
 
-    def test_codex_output_file_protocol(self):
-        self.server.agent='codex'
-        status,_,body=self.request();self.assertEqual(status,200,body)
-        record=json.loads(self.log.read_text());self.assertIn('--ignore-user-config',record['argv']);self.assertIn('read-only',record['argv'])
+    def test_unverified_codex_is_refused_before_binding(self):
+        with self.assertRaisesRegex(ValueError,'Codex.*MCP'):
+            make_server(load_model(self.root),'codex')
+        self.assertFalse(self.log.exists())
 
     def wait_for_agent(self):
         deadline=time.monotonic()+3

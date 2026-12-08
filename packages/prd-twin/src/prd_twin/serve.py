@@ -9,7 +9,7 @@ import secrets
 import threading
 from urllib.parse import parse_qs, urlsplit
 
-from .agent import AgentError, AgentTimeout, run_agent
+from .agent import AgentError, AgentTimeout, ensure_agent_supported, run_agent
 from .view import render
 
 CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'"
@@ -17,6 +17,7 @@ MAX_BODY = 16384
 
 
 def make_server(model, agent, port=0, timeout=180, agent_model=None):
+    ensure_agent_supported(agent)
     token = secrets.token_urlsafe(32)
     page = render(model, served=True).encode('utf-8')
     busy = threading.Lock()
@@ -70,6 +71,12 @@ def make_server(model, agent, port=0, timeout=180, agent_model=None):
                 self.wfile.write(body)
             except (BrokenPipeError, ConnectionResetError):
                 pass
+
+        def send_error(self, code, message=None, explain=None):
+            if code == 501:
+                # Unsupported HTTP methods still pass through the Host and route guards.
+                return self.missing()
+            super().send_error(code, message, explain)
 
         def one_header(self, name):
             values = self.headers.get_all(name, [])

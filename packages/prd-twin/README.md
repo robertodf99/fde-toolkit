@@ -15,8 +15,8 @@ uv run --project packages/prd-twin --locked prd-twin build --root /path/to/repo
 uv run --project packages/prd-twin --locked prd-twin view --root /path/to/repo
 ```
 
-Open the printed HTML path to explore the offline knowledge graph. Filter by
-name, kind, relation or domain and select nodes for their role and context.
+Open the printed HTML path to explore the offline knowledge graph. Search by
+name, ID or technology, filter kinds and relations, and select nodes for context.
 
 To install the CLI from a stable checkout, after approval:
 
@@ -212,9 +212,12 @@ including its previous package location, are removed; conflicts are preserved/re
 No backup restoration is needed because user files are never replaced.
 Other skills/configuration directories remain.
 
+Version 0.9.0 ships the prebuilt React view and local read-only flow chat. Existing
+YAML and SQLite formats are unchanged.
+
 ## Graph view
 
-The self-contained HTML opens offline with a dark, force-directed canvas. Architecture,
+The prebuilt React app opens as one self-contained offline HTML file with a dark, force-directed canvas. Users do not need Node. Architecture,
 documents, modules and requirements share one graph; dashed links show membership
 and realization. Colours identify core kinds and relation types, and node size
 reflects the visible degree range, with a uniform option.
@@ -258,6 +261,72 @@ Area membership is shown by the canvas clouds and sidebar legend.
 Clouds follow visible nodes when filtering and disappear below two visible members.
 Turning clouds off restores ordinary centring forces. Without declared areas the
 view and layout work as before. Areas do not change SQLite output.
+
+## Flow chat (`view --serve`)
+
+```sh
+prd-twin view --serve --root /path/to/repo
+prd-twin view --serve --agent claude --model sonnet --port 8765 --timeout 180
+```
+
+Open the printed URL, expand **Flow chat**, and ask how part of the product works.
+Each question is independent and uses the twin plus read-only repository inspection.
+Previous answers remain in the panel for this browser session. An answer opens an
+existing requirement's Flow tab when available, or plays its own declared steps
+through the same Whole flow/step player. Esc clears the highlight. Code citations
+are plain `path:line` text. Steps outside declared twin relations and unsafe or
+missing evidence paths are dropped and counted. The fixture and a green check
+alone do not prove that the declared behavior is implemented in application code.
+
+The agent CLI must already be installed and logged in. Automatic selection prefers
+`claude`, then `codex` on PATH; Codex currently stops with the isolation error below. `--model` passes through to the chosen CLI; omitting
+it uses that CLI's default. `--port 0` (the default) chooses a free port, and
+`--timeout` defaults to 180 seconds. These options require `--serve`, which cannot
+be combined with `--out`. Ctrl-C stops the server. The twin loads once at startup;
+restart after editing its YAML. One question runs at a time; the panel explains
+busy, timeout, invalid answer and access errors.
+
+The server binds only to `127.0.0.1`. Its per-run token remains in the printed URL
+so reload works; API requests send it in a header. Exact Host/Origin checks and
+JSON requests prevent cross-site triggering; no CORS is enabled. Responses use
+`no-referrer`, `no-store`, `nosniff` and a restrictive Content Security Policy.
+Request bodies are limited to 16 KB and questions to 2,000 characters. Timed-out
+agent process groups are killed, and closing the server cancels its active agent.
+This is a local tool, not a remote/shared hosting service.
+
+Claude runs with `--restricted`, `--tools Read,Grep,Glob`, edits/shell/web denied,
+`--permission-mode dontAsk --permission-prompts none`, `--strict-mcp-config`,
+`--disable-slash-commands`, `--no-session-persistence` and a JSON output schema.
+Codex was tested with a read-only sandbox (it reads files through shell commands), an
+output schema, `--ephemeral --ignore-user-config --ignore-rules -c mcp_servers={}`
+and `-c approval_policy="never"`. Real fixture flow runs succeeded, but isolation
+from the user's MCP servers/tool catalog could not be proved with Codex 0.174.0.
+**This release therefore refuses `--agent codex` before starting an agent** with a
+clear error and exit code 2. Use `--agent claude`. Codex support requires a new
+verified isolation mechanism; read-only shell sandboxing alone does not constrain
+MCP tools. No dangerous bypass flags are used. Ignoring user configuration also
+ignores custom model/provider defaults. Questions, twin data
+and inspected code are sent to the selected agent's provider under its existing login.
+
+## Contributor build
+
+Use Node 22 from `web/.nvmrc` only when changing the frontend:
+
+```sh
+cd packages/prd-twin/web
+npm ci
+npm run typecheck
+npm test
+npm run build
+git diff -- ../src/prd_twin/static
+```
+
+Commit both `src/prd_twin/static/*.html` outputs with their source changes.
+Vite builds separate offline and served entries: the offline bundle contains no
+chat code or network calls and has `connect-src 'none'`. Both keep React's MIT
+and d3's ISC license notices. CI rebuilds and rejects stale or untracked bundles;
+the Python matrix and wheel checks run without Node. To try the app, rebuild,
+then run `prd-twin view` or `prd-twin view --serve`; no Vite data server is needed.
 
 ## Manifest
 
@@ -375,7 +444,7 @@ depend on an existing index. Rebuilds are repeatable and do not contain timestam
 
 HTML embeds escaped data and uses `textContent` for manifest strings. Its pinned
 d3-force 3.0.0 runtime is bundled from npm with its ISC notices and inlined; opening the view needs
-no network access. No server, real data or credentials are required. Default build
+no network access. The offline view needs no server, real data or credentials. Default build
 outputs get an ignore file; custom output paths are your responsibility to ignore.
 
 From the toolkit root:
@@ -391,11 +460,12 @@ make test test-install
 uv run --locked --python 3.9 python -m unittest discover -s tests -v
 ```
 
-The tests exercise loading and validation, CLI exit codes, interactive graph
-behavior, safe HTML generation and repeatable,
+The tests exercise loading and validation, CLI/server exit and error behavior, read-only
+agent commands, twin-boundary answer validation, interactive graph behavior, safe HTML generation and repeatable,
 atomic SQLite builds. They use a small fictional repository in
 `tests/fixtures/sample`, copied into temporary directories for mutations.
-Card DOM checks run in headless Chrome/Chromium when installed, otherwise skip.
+DOM and chat checks run in headless Chrome/Chromium when installed, otherwise skip.
+Vitest covers graph logic, canvas geometry, answer selection and the chat API.
 The installer tests use a disposable HOME. The package CI runs both test targets
 on Python 3.9 and 3.14 with [path filters](../../.github/workflows/prd-twin.yml).
 

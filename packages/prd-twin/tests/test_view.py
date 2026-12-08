@@ -360,7 +360,7 @@ twin.select('FR-1'); await settle();
 
     def test_search_shortcut_reopens_collapsed_controls(self):
         card = self.card_snapshot('web.router', """
-$('collapse').click(); await settle();
+$('collapse').click(); await new Promise(resolve=>setTimeout(resolve,350));
 document.dispatchEvent(new KeyboardEvent('keydown', {key: '/', bubbles: true, cancelable: true})); await settle();
 extra.focus = document.activeElement.id;
 extra.visible = !$('sidebar').hidden && getComputedStyle($('sidebar')).display !== 'none';
@@ -749,5 +749,3 @@ extra.afterWheel = twin.state().scale;
 """)
         self.assertEqual(card['extra']['scale'], .08)
         self.assertEqual(card['extra']['afterWheel'], card['extra']['scale'])
-
-

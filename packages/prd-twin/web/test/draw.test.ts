@@ -42,3 +42,25 @@ it('moves short-edge badges clear of arrowheads at minimum zoom',()=>{
   const badge=records.find(r=>r.op==='fillText')!;
   expect(Number(badge.args[2])).toBeGreaterThan(150);
 });
+it('resolves each flow step once per draw even with many unrelated edges',()=>{
+  const {state,ctx}=fixture();
+  for(let i=0;i<250;i++)state.edges.push({source:state.nodes[0],target:state.nodes[4],kind:'reads',core:'reads'});
+  const find=state.edges.find.bind(state.edges);let lookups=0;
+  state.edges.find=((...args:Parameters<typeof find>)=>{lookups++;return find(...args);}) as typeof find;
+  draw(ctx,state);expect(lookups).toBe(4);
+});
+it('scales highlighted arrowheads with large target nodes',()=>{
+  const {state,ctx,records}=fixture();state.sizing='degree';state.degreeMin=0;state.degreeMax=4;state.nodes[1].degree=4;
+  draw(ctx,state);
+  const tipIndex=records.findIndex(r=>r.op==='moveTo'&&r.args[0]===177);
+  expect(tipIndex).toBeGreaterThan(-1);
+  const tip=records[tipIndex].args,side=records[tipIndex+1].args;
+  expect(Math.hypot(Number(side[0])-Number(tip[0]),Number(side[1])-Number(tip[1]))).toBeGreaterThanOrEqual(21*.6);
+});
+it('prioritizes selected labels, suppresses overlaps, and skips off-screen labels',()=>{
+  const {state,ctx,records}=fixture();state.flow=[];state.labelMode='always';state.selected=state.nodes[1];state.hovered=state.nodes[2];
+  state.nodes.forEach(n=>{n.x=100;n.y=100;});
+  draw(ctx,state);expect(records.filter(r=>r.op==='fillText').map(r=>r.args[0])).toEqual(['b']);
+  records.length=0;state.nodes.forEach(n=>{n.x=-10000;});draw(ctx,state);
+  expect(records.filter(r=>r.op==='fillText')).toHaveLength(0);
+});

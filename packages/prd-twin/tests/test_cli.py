@@ -115,6 +115,19 @@ class CliTests(unittest.TestCase):
         self.assertEqual(result.returncode,2,result.stderr)
         self.assertIn('Install and log in',result.stderr)
 
+    def test_codex_refusal_is_clear_and_exits_two(self):
+        import os
+        from unittest.mock import patch
+        from prd_twin.cli import main
+        from contextlib import redirect_stderr, redirect_stdout
+        import io
+        stderr,stdout=io.StringIO(),io.StringIO()
+        with patch('shutil.which',return_value='/fake/codex'),redirect_stderr(stderr),redirect_stdout(stdout):
+            code=main(['view','--serve','--agent','codex','--root',str(self.root)])
+        self.assertEqual(code,2)
+        self.assertIn('Codex',stderr.getvalue());self.assertIn('MCP',stderr.getvalue());self.assertIn('--agent claude',stderr.getvalue())
+        self.assertEqual(stdout.getvalue(),'')
+
     def test_serve_prints_one_url_and_control_c_exits_zero(self):
         import os, signal
         from test_serve import FAKE
@@ -129,6 +142,6 @@ class CliTests(unittest.TestCase):
         self.assertEqual(process.returncode,0,stderr)
         self.assertEqual(stdout,'')
 
-    def test_release_version_is_0_8_1(self):
+    def test_release_version_is_0_9_0(self):
         from prd_twin import __version__
-        self.assertEqual(__version__, '0.8.1')
+        self.assertEqual(__version__, '0.9.0')
