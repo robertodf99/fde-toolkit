@@ -142,27 +142,34 @@ class ServerTests(unittest.TestCase):
         status,_,body=self.request('GET',urlsplit(self.url).path+'?'+urlsplit(self.url).query)
         self.assertEqual(status,200)
         payload=json.loads(body.decode().split('<script id="twin-data" type="application/json">')[1].split('</script>')[0])
-        self.assertEqual(payload['chat'],dict(defaultAgent='claude',agents=[dict(id='claude',available=True),dict(id='codex',available=False)]))
+        self.assertEqual(payload['chat'],dict(defaultAgent='claude',agents=[dict(id='claude',available=True),dict(id='codex',available=True)]))
         self.assertNotIn('"defaultAgent"',render(load_model(self.root)))
 
     def test_explicit_available_agent_runs_and_unknown_or_unavailable_never_launches(self):
-        for selected in ('unknown','codex',None,[],1):
+        for selected in ('unknown',None,[],1):
             with self.subTest(agent=selected):
                 status,_,body=self.request(body=json.dumps(dict(question='Question',agent=selected)))
                 self.assertEqual(status,400,body)
                 self.assertFalse(self.log.exists())
-        status,_,body=self.request(body=json.dumps(dict(question='Question',agent='claude')))
-        self.assertEqual(status,200,body)
-        self.assertEqual(json.loads(self.log.read_text())['argv'][0],'-p')
+        for selected,first_arg in (('claude','-p'),('codex','exec')):
+            with self.subTest(agent=selected):
+                question='A standalone question $(not-a-shell-command)'
+                status,_,body=self.request(body=json.dumps(dict(question=question,agent=selected)))
+                self.assertEqual(status,200,body)
+                self.assertEqual(json.loads(body)['flow'][0]['core'],'calls')
+                record=json.loads(self.log.read_text())
+                self.assertEqual(record['argv'][0],first_arg)
+                self.assertIn(question,record['stdin']);self.assertFalse(any(question in arg for arg in record['argv']))
+                self.assertTrue(Path(record['cwd']).name.startswith('prd-twin-agent-'))
+                self.assertFalse(Path(record['cwd']).exists())
+                if selected=='codex':self.assertEqual(Path(record['argv'][record['argv'].index('-C')+1]).resolve(),Path(record['cwd']).resolve())
 
     def test_model_override_is_only_sent_to_its_default_agent(self):
         calls=[]
         def answer(_model,selected,_question,_timeout,agent_model,**_kwargs):
             calls.append((selected,agent_model))
             return dict(summary='A graph answer.',requirement=None,flow=[],dropped=dict(steps=0))
-        # Simulate a future second available agent without enabling or starting Codex.
-        with patch('prd_twin.serve.agent_availability',return_value=[dict(id='claude',available=True),dict(id='codex',available=True)]):
-            server,url=make_server(load_model(self.root),'claude',0,10,agent_model='claude-model')
+        server,url=make_server(load_model(self.root),'claude',0,10,agent_model='claude-model')
         self.addCleanup(server.server_close);self.addCleanup(server.shutdown)
         threading.Thread(target=server.serve_forever,daemon=True).start()
         parsed=urlsplit(url)
@@ -183,15 +190,40 @@ class ServerTests(unittest.TestCase):
         os.environ['FAKE_MODE']='fallback';self.assertEqual(self.request()[0],200)
         self.assertEqual(self.request()[0],200,'Failure must release the busy lock')
 
-    def test_unverified_codex_is_refused_before_binding(self):
-        with self.assertRaisesRegex(ValueError,'Codex.*MCP'):
-            make_server(load_model(self.root),'codex')
+    def test_installed_codex_can_be_the_startup_default(self):
+        server,url=make_server(load_model(self.root),'codex')
+        self.addCleanup(server.server_close)
+        self.assertEqual(server.agent,'codex')
+        self.assertTrue(url.startswith('http://127.0.0.1:'))
         self.assertFalse(self.log.exists())
 
     def test_missing_default_agent_is_refused_at_startup(self):
         with patch('shutil.which',return_value=None),self.assertRaisesRegex(ValueError,'not installed on PATH'):
             make_server(load_model(self.root),'claude')
         self.assertFalse(self.log.exists())
+
+    def test_uninstalled_codex_is_unavailable_and_cannot_be_requested(self):
+        with patch('shutil.which',side_effect=lambda name:'/fake/claude' if name=='claude' else None):
+            server,url=make_server(load_model(self.root),'claude')
+            self.addCleanup(server.server_close)
+            with self.assertRaisesRegex(ValueError,'not installed on PATH'):
+                make_server(load_model(self.root),'codex')
+        self.addCleanup(server.shutdown)
+        threading.Thread(target=server.serve_forever,daemon=True).start()
+        parsed=urlsplit(url)
+        def request(method,path,body=None):
+            connection=http.client.HTTPConnection('127.0.0.1',parsed.port,timeout=5)
+            try:
+                connection.request(method,path,body,{'Origin':'http://'+parsed.netloc,'Content-Type':'application/json','X-PRD-Twin-Token':parse_qs(parsed.query)['token'][0]})
+                response=connection.getresponse();return response.status,response.read()
+            finally:
+                connection.close()
+        status,body=request('GET',parsed.path+'?'+parsed.query)
+        self.assertEqual(status,200)
+        payload=json.loads(body.decode().split('<script id="twin-data" type="application/json">')[1].split('</script>')[0])
+        self.assertEqual(payload['chat']['agents'],[dict(id='claude',available=True),dict(id='codex',available=False)])
+        status,body=request('POST','/api/ask',json.dumps(dict(question='Question',agent='codex')))
+        self.assertEqual(status,400,body);self.assertFalse(self.log.exists())
 
     def wait_for_agent(self):
         deadline=time.monotonic()+3
@@ -242,11 +274,15 @@ class ServerTests(unittest.TestCase):
         self.assertFalse(self.log.exists())
 
     def test_busy_and_timeout_kill_entire_process_group(self):
-        os.environ['FAKE_MODE']='sleep';result=[]
-        thread=threading.Thread(target=lambda:result.append(self.request()));thread.start()
-        record=self.wait_for_agent()
-        self.assertEqual(self.request()[0],409)
-        thread.join(5);self.assertFalse(thread.is_alive());self.assertEqual(result[0][0],504)
-        for pid in (record['pid'],record['child']):
-            with self.assertRaises(ProcessLookupError):os.kill(pid,0)
-        os.environ['FAKE_MODE']='ok';self.assertEqual(self.request()[0],200)
+        for selected,other in (('claude','codex'),('codex','claude')):
+            with self.subTest(agent=selected):
+                self.log.unlink(missing_ok=True)
+                os.environ['FAKE_MODE']='sleep';result=[]
+                body=json.dumps(dict(question='Question',agent=selected))
+                thread=threading.Thread(target=lambda:result.append(self.request(body=body)));thread.start()
+                record=self.wait_for_agent()
+                self.assertEqual(self.request(body=json.dumps(dict(question='Question',agent=other)))[0],409)
+                thread.join(5);self.assertFalse(thread.is_alive());self.assertEqual(result[0][0],504)
+                for pid in (record['pid'],record['child']):
+                    with self.assertRaises(ProcessLookupError):os.kill(pid,0)
+                os.environ['FAKE_MODE']='ok';self.assertEqual(self.request(body=body)[0],200)

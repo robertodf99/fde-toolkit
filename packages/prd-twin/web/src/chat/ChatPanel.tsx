@@ -121,7 +121,7 @@ function ModelPicker({agent,options,disabled,open,setOpen,change}:{agent:AgentId
   }}>
     <button id="chat-model-toggle" className="chat-chip" type="button" ref={toggle} aria-label={'Answer with '+names[agent]} aria-haspopup="menu" aria-expanded={open} aria-controls="chat-model-menu" disabled={disabled} onClick={()=>setOpen(!open)}><AgentIcon agent={agent}/>{names[agent]}<span aria-hidden="true">⌄</span></button>
     <div id="chat-model-menu" role="menu" aria-label="Answer model" hidden={!open}>{options.map(option=>{
-      const reason=option.available?undefined:option.id==='codex'?'ChatGPT needs MCP isolation; not available yet':'Claude is not installed on PATH';
+      const reason=option.available?undefined:names[option.id]+' is not installed on PATH';
       return <button type="button" key={option.id} role="menuitemradio" aria-label={names[option.id]} aria-checked={agent===option.id} data-agent-option={option.id} aria-disabled={!option.available} aria-describedby={reason?'chat-model-reason-'+option.id:undefined} title={reason} onClick={()=>{if(!option.available)return;change(option.id);setOpen(false);toggle.current?.focus();}}><AgentIcon agent={option.id}/><span className="chat-model-label">{names[option.id]}{reason&&<span className="chat-model-reason" id={'chat-model-reason-'+option.id}>{reason}</span>}</span>{agent===option.id&&<span className="chat-model-check" aria-hidden="true">✓</span>}</button>;
     })}</div>
   </div>;

@@ -272,7 +272,7 @@ prd-twin view --serve --agent claude --model sonnet --port 8765 --timeout 180
 Open the printed URL and ask how part of the product works in the bottom composer.
 Enter sends; Shift+Enter adds a line. Each question is independent and answers from
 the twin graph only: nodes, relations, requirements, flows and descriptions. The
-agent runs in a temporary scratch directory with no repository file tools. Answers use graph entity names in a concise
+agent runs in a temporary scratch directory and receives the twin on stdin. Answers use graph entity names in a concise
 summary, without code files, functions, line numbers or citations.
 The **earlier answers** chip opens history for this browser session. An answer opens an
 existing requirement's Flow tab when available, or plays its own declared steps
@@ -284,11 +284,11 @@ dropped and counted; unknown requirement IDs become null. Answers describe what
 the twin declares, and do not verify its implementation in application code.
 
 The agent CLI must already be installed and logged in. Automatic selection prefers
-`claude`, then `codex` on PATH; Codex currently stops with the isolation error below.
+`claude`, then `codex` on PATH.
 The composer model picker shows **Claude** and **ChatGPT** (Codex). Availability is
 detected at startup and checked again against that allowed set on every request.
-ChatGPT is disabled until MCP isolation is verified. The picker remembers a valid
-choice in local storage; an unavailable saved choice falls back to `--agent`.
+The picker remembers a valid choice in local storage; an unavailable saved choice
+falls back to `--agent`.
 `--agent` sets the default and optional JSON `agent` on `/api/ask` selects an
 available agent for that question; unknown or unavailable values return 400.
 `--model` applies only to the default agent selected at startup; other picker agents
@@ -309,19 +309,17 @@ This is a local tool, not a remote/shared hosting service.
 Claude runs with `--restricted`, `--tools ""` (no built-in tools),
 `--permission-mode dontAsk --permission-prompts none`, `--strict-mcp-config`,
 `--disable-slash-commands`, `--no-session-persistence` and a JSON output schema.
-Codex was tested with a read-only sandbox (it reads files through shell commands), an
-output schema, `--ephemeral --ignore-user-config --ignore-rules -c mcp_servers={}`
-and `-c approval_policy="never"`. A new twin-only fixture run on Codex 0.174.0 also
-disabled apps, plugins, shell tools and multi-agent features. It returned a concise
-entity-only answer with no tool-call events. The event stream and runtime log did
-not establish the loaded MCP server/tool inventory, so isolation still could not
-be proved. No credentials were copied or user settings changed for that test.
-**This release therefore refuses `--agent codex` before starting an agent** with a
-clear error and exit code 2. Use `--agent claude`. Codex support requires a new
-verified isolation mechanism; read-only shell sandboxing alone does not constrain
-MCP tools. No dangerous bypass flags are used. Ignoring user configuration also
-ignores custom model/provider defaults. Questions and the twin payload are sent
-to the selected agent's provider under its existing login; repository code is not inspected.
+Codex runs with `exec -s read-only`, `--ephemeral --ignore-user-config --ignore-rules`,
+`-c mcp_servers={}`, `-c approval_policy="never"`, a scratch working directory and
+schema/output files. The question and twin payload go through stdin. No dangerous
+bypass flags are used. Ignoring user configuration also ignores custom model/provider
+defaults. Questions and the twin payload are sent to the selected agent's provider
+under its existing login.
+`--skip-git-repo-check` allows the temporary scratch directory, which is not a Git repository.
+
+No Codex flag that disables MCP servers has been verified here. Connectors configured
+for Codex may be available to the agent despite the read-only sandbox. Answers only
+need the twin in the prompt; the prompt tells both agents to use that payload alone.
 
 ## Contributor build
 

@@ -1,4 +1,4 @@
-"""One tool-free external agent turn, followed by twin-boundary validation."""
+"""One external agent turn, followed by twin-boundary validation."""
 
 import json
 import os
@@ -36,18 +36,14 @@ class AgentTimeout(AgentError):
 
 
 def ensure_agent_supported(agent):
-    if agent == 'codex':
-        raise ValueError('Codex is disabled: isolation from user MCP servers and tool catalogs could not be verified. Use --agent claude.')
+    if agent not in ('claude', 'codex'):
+        raise ValueError('Agent must be claude or codex')
 
 
 def agent_availability():
     options = []
     for name in ('claude', 'codex'):
         available = bool(shutil.which(name))
-        try:
-            ensure_agent_supported(name)
-        except ValueError:
-            available = False
         options.append(dict(id=name, available=available))
     return options
 
@@ -69,7 +65,7 @@ def build_command(agent, working_directory, schema_path, out_path, model=None):
         if model:
             command += ['--model', model]
     elif agent == 'codex':
-        command = ['codex', 'exec', '-s', 'read-only', '--ephemeral', '--color', 'never', '-C', str(working_directory),
+        command = ['codex', 'exec', '-s', 'read-only', '--ephemeral', '--skip-git-repo-check', '--color', 'never', '-C', str(working_directory),
                    '--ignore-user-config', '--ignore-rules', '-c', 'mcp_servers={}', '-c', 'approval_policy="never"',
                    '--output-schema', str(schema_path), '-o', str(out_path)]
         if model:

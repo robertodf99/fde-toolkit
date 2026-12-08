@@ -152,26 +152,25 @@ class CliTests(unittest.TestCase):
         self.assertEqual(result.returncode,2,result.stderr)
         self.assertIn('Install and log in',result.stderr)
 
-    def test_view_help_advertises_claude_and_explains_codex_refusal(self):
+    def test_view_help_advertises_both_available_agent_choices(self):
         result=self.run_cli('view','--help')
         self.assertEqual(result.returncode,0,result.stderr)
         help_text=' '.join(result.stdout.split())
-        self.assertIn('--agent {claude}',help_text)
-        self.assertIn('Codex is disabled',help_text)
-        self.assertIn('MCP isolation',help_text)
-        self.assertNotIn('then codex',help_text)
+        self.assertIn('--agent {claude,codex}',help_text)
+        self.assertIn('claude first, then codex',help_text)
+        self.assertNotIn('disabled',help_text)
 
-    def test_codex_refusal_is_clear_and_exits_two(self):
+    def test_explicit_codex_reports_when_the_cli_is_missing(self):
         import os
         from unittest.mock import patch
         from prd_twin.cli import main
         from contextlib import redirect_stderr, redirect_stdout
         import io
         stderr,stdout=io.StringIO(),io.StringIO()
-        with patch('shutil.which',return_value='/fake/codex'),redirect_stderr(stderr),redirect_stdout(stdout):
+        with patch('shutil.which',return_value=None),redirect_stderr(stderr),redirect_stdout(stdout):
             code=main(['view','--serve','--agent','codex','--root',str(self.root)])
         self.assertEqual(code,2)
-        self.assertIn('Codex',stderr.getvalue());self.assertIn('MCP',stderr.getvalue());self.assertIn('--agent claude',stderr.getvalue())
+        self.assertIn('Install and log in',stderr.getvalue())
         self.assertEqual(stdout.getvalue(),'')
 
     def test_serve_prints_one_url_and_control_c_exits_zero(self):

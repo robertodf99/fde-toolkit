@@ -171,9 +171,7 @@ def make_server(model, agent, port=0, timeout=180, agent_model=None):
                 return self.reply(400, dict(error='Enter a question of 1–2,000 characters.'))
             selected = payload.get('agent', self.server.agent)
             if not isinstance(selected, str) or selected not in available:
-                reason = ('ChatGPT needs MCP isolation; not available yet.' if selected == 'codex'
-                          else 'Choose an available agent from the model picker.')
-                return self.reply(400, dict(error=reason))
+                return self.reply(400, dict(error='Choose an available agent from the model picker.'))
             if not busy.acquire(blocking=False):
                 return self.reply(409, dict(error='An agent is already answering. Wait and try again.'))
             try:

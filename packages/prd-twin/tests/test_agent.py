@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import Mock, patch
 from helpers import copy_fixture, sample_flow
 from prd_twin.model import load_model
-from prd_twin.agent import ANSWER_SCHEMA, AgentError, build_command, build_prompt, find_agent, validate_answer
+from prd_twin.agent import ANSWER_SCHEMA, AgentError, build_command, build_prompt, find_agent, agent_availability, validate_answer
 
 
 class AgentTests(unittest.TestCase):
@@ -35,10 +35,13 @@ class AgentTests(unittest.TestCase):
                     self.assertEqual(cmd[cmd.index('--tools')+1],'')
                     self.assertIn('dontAsk',cmd)
                 else:
-                    for flag in ('exec','read-only','--ephemeral','--ignore-user-config','mcp_servers={}','--output-schema'):
+                    for flag in ('exec','read-only','--ephemeral','--ignore-user-config','mcp_servers={}','--output-schema','--skip-git-repo-check'):
                         self.assertIn(flag,cmd)
                     self.assertEqual(cmd[-1],'-')
                     self.assertEqual(cmd[cmd.index('-C')+1],str(scratch))
+                    self.assertEqual(cmd[cmd.index('-s')+1],'read-only')
+                    self.assertEqual(cmd[cmd.index('--output-schema')+1],'/tmp/schema')
+                    self.assertEqual(cmd[cmd.index('-o')+1],'/tmp/result')
 
     def test_schema_is_recursively_strict_and_optional_fields_allow_null(self):
         def strict(schema):
@@ -75,13 +78,13 @@ class AgentTests(unittest.TestCase):
         for value in (None,[],{'summary':'x'},dict(self.answer(),summary=4),dict(self.answer(),citations=[{'path':'apps/api','line':True}])):
             with self.subTest(value=value),self.assertRaises(AgentError):validate_answer(self.model,value)
 
-    def test_unverified_codex_is_refused_before_any_process_starts(self):
+    def test_unknown_agent_is_refused_before_any_process_starts(self):
         from prd_twin.agent import run_agent
-        with patch('subprocess.Popen', side_effect=AssertionError('Agent must not start')) as popen, self.assertRaisesRegex(ValueError,'Codex.*MCP'):
-            run_agent(self.model,'codex','Question')
+        with patch('subprocess.Popen', side_effect=AssertionError('Agent must not start')) as popen, self.assertRaisesRegex(ValueError,'Agent must be claude or codex'):
+            run_agent(self.model,'unknown','Question')
         popen.assert_not_called()
 
-    def test_codex_command_uses_the_scratch_working_directory_if_ever_enabled(self):
+    def test_codex_runs_from_scratch_with_its_schema_output_file(self):
         from prd_twin.agent import run_agent
         launched={}
         def start(command,**kwargs):
@@ -89,9 +92,7 @@ class AgentTests(unittest.TestCase):
             Path(command[command.index('-o')+1]).write_text(json.dumps(self.answer()))
             process=Mock(returncode=0);process.communicate.return_value=('','')
             return process
-        # Exercise the latent command with a fake process; the public refusal is tested separately.
-        with patch('prd_twin.agent.ensure_agent_supported'):
-            result=run_agent(self.model,'codex','Question',start_process=start)
+        result=run_agent(self.model,'codex','Question',start_process=start)
         self.assertEqual(result['summary'],'The upload is queued.')
         self.assertEqual(launched['command'][launched['command'].index('-C')+1],launched['cwd'])
         self.assertNotEqual(launched['cwd'],str(self.root))
@@ -114,7 +115,10 @@ class AgentTests(unittest.TestCase):
     def test_agent_discovery_prefers_claude_and_reports_missing(self):
         with patch('shutil.which',side_effect=lambda n:'/bin/'+n if n in ('claude','codex') else None):
             self.assertEqual(find_agent(),'claude')
-            with self.assertRaisesRegex(ValueError,'Codex.*MCP'):
-                find_agent('codex')
+            self.assertEqual(find_agent('codex'),'codex')
+            self.assertEqual(agent_availability(),[dict(id='claude',available=True),dict(id='codex',available=True)])
+        with patch('shutil.which',side_effect=lambda n:'/bin/codex' if n=='codex' else None):
+            self.assertEqual(find_agent(),'codex')
+            self.assertEqual(agent_availability(),[dict(id='claude',available=False),dict(id='codex',available=True)])
         with patch('shutil.which',return_value=None),self.assertRaisesRegex(ValueError,'Install.*claude.*codex'):
             find_agent()

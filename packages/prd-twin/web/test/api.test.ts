@@ -19,7 +19,7 @@ it('reports network errors and refuses a missing token before making a request',
   await expect(ask('Question','claude',{search:''},request)).rejects.toThrow('complete URL');expect(calls).toBe(0);
   await expect(ask('Question','claude',{search:'?token=t'},request)).rejects.toThrow('local server');expect(calls).toBe(1);
 });
-it.each(['ChatGPT needs MCP isolation; not available yet.','Choose an available agent from the model picker.','Expected a JSON question.','<img src=x onerror=alert(1)>'])('preserves the server 400 reason: %s',async(error)=>{
+it.each(['The selected agent is not installed on PATH.','Choose an available agent from the model picker.','Expected a JSON question.','<img src=x onerror=alert(1)>'])('preserves the server 400 reason: %s',async(error)=>{
   await expect(ask('Question','claude',{search:'?token=t'},async()=>({ok:false,status:400,json:async()=>({error})} as Response))).rejects.toThrow(error);
 });
 it.each([null,{}, {error:4}, {error:''}])('falls back when the 400 reason is missing or invalid: %j',async(body)=>{

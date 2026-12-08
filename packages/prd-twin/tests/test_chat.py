@@ -34,7 +34,7 @@ window.fetch=async(url,init)=>{sent=JSON.parse(init.body);return {ok:true,json:a
 if(!$('chat-model-toggle'))return {missing:'model picker'};
 const initial={name:$('chat-model-toggle').textContent,icon:document.querySelector('.chat-composer-row svg').getAttribute('data-agent')};
 $('chat-model-toggle').click();await settle();
-const menu={open:!$('chat-model-menu').hidden,roles:[...$('chat-model-menu').querySelectorAll('button')].map(b=>b.getAttribute('role'))};
+const menu={codexEnabled:document.querySelector('[data-agent-option=codex]').getAttribute('aria-disabled')==='false',reason:document.querySelector('[data-agent-option=codex]').getAttribute('aria-describedby'),open:!$('chat-model-menu').hidden,roles:[...$('chat-model-menu').querySelectorAll('button')].map(b=>b.getAttribute('role'))};
 document.querySelector('[data-agent-option="codex"]').click();await settle();
 const switched={name:$('chat-model-toggle').textContent,icon:document.querySelector('.chat-composer-row svg').getAttribute('data-agent'),stored:localStorage.getItem('prd-twin-agent'),closed:$('chat-model-menu').hidden};
 await submit('A standalone question');
@@ -44,7 +44,7 @@ return {initial,menu,switched,sent};
         result=snapshot(self.root,render(load_model(self.root),served=True,chat=config),script)
         self.assertNotIn('missing',result)
         self.assertIn('Claude',result['initial']['name']);self.assertEqual(result['initial']['icon'],'claude')
-        self.assertEqual(result['menu'],dict(open=True,roles=['menuitemradio','menuitemradio']))
+        self.assertEqual(result['menu'],dict(codexEnabled=True,reason=None,open=True,roles=['menuitemradio','menuitemradio']))
         self.assertIn('ChatGPT',result['switched']['name']);self.assertEqual(result['switched']['icon'],'codex')
         self.assertEqual(result['switched']['stored'],'codex');self.assertTrue(result['switched']['closed'])
         self.assertEqual(result['sent'],dict(question='A standalone question',agent='codex'))
@@ -66,7 +66,7 @@ localStorage.setItem('prd-twin-agent','codex');return result;
         result=snapshot(self.root,render(load_model(self.root),served=True),script)
         self.assertNotIn('missing',result);self.assertEqual(result['disabled'],'true');self.assertTrue(result['focusable'])
         self.assertTrue(result['visible']);self.assertTrue(result['open'])
-        self.assertEqual(result['reason'],'ChatGPT needs MCP isolation; not available yet');self.assertIn('Claude',result['name'])
+        self.assertEqual(result['reason'],'ChatGPT is not installed on PATH');self.assertIn('Claude',result['name'])
         result=snapshot(self.root,render(load_model(self.root),served=True),r'''return {name:$('chat-model-toggle').textContent};''')
         self.assertIn('Claude',result['name'])
 
