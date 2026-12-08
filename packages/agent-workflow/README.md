@@ -64,6 +64,19 @@ permissions and precedence from a terminal, and check the environment with one c
 Then, in any project, ask “use the Agent Workflow methodology” or invoke
 `$agent-workflow`. Installation and restoration details follow below.
 
+## Side tasks
+
+Run `/side-task <request>` in Claude Code or `$side-task <request>` in Codex to
+move a request to its own session. In plain mode, the
+[command](skills/side-task/SKILL.md) opens a new Herdr tab with a compact private
+handoff, then returns to the current task.
+Without arguments, it uses the user's most recent request that is not the current task.
+Without Herdr, it writes the handoff and provides a command for a new terminal.
+Role workers never spin off; requests without the command follow normal behaviour.
+In a fresh tab, run `/side-task from <tab> <request>` (Claude Code) or
+`$side-task from <tab> <request>` (Codex) to resolve it there using read-only
+context from the named tab, without contacting the busy session.
+
 ## Local installation
 
 Requires Bash and Python 3.9+, available on macOS/Linux. For Herdr, Core 0.1.22
@@ -83,8 +96,8 @@ bash packages/agent-workflow/install.sh --yes --uninstall
 `--only claude|codex|hc` limits installation and removal. Without `--yes` it creates
 or changes no files. With `--yes` it creates these symlinks:
 
-- Claude: `~/.claude/skills/agent-workflow` and five `~/.claude/agents/*.md`.
-- Codex: `~/.codex/skills/agent-workflow` and five TOMLs in
+- Claude: `~/.claude/skills/{agent-workflow,side-task}` and five `~/.claude/agents/*.md`.
+- Codex: `~/.codex/skills/{agent-workflow,side-task}` and five TOMLs in
   `~/.config/agent-workflow/.codex/agents/` (does not change global config).
 - Herdr: five `~/.config/herdr-core/templates/aw-*.md`.
 

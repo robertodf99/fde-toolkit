@@ -93,6 +93,67 @@ if check(skill.is_file(), "SKILL.md present"):
     check(bool(re.search(r"^description: Use when", skill.read_text(), re.M)), "discoverable description")
     check("[question relay](references/herdr-hc.md#question-relay)" in skill.read_text(),
           "SKILL.md points to the coordinator question relay")
+    check("[side-task](../side-task/SKILL.md)" in skill.read_text()
+          and "roles never spin off." in skill.read_text(),
+          "SKILL.md points to side-task and excludes roles")
+side_task = root / "skills/side-task/SKILL.md"
+if check(side_task.is_file(), "side-task SKILL.md present"):
+    content = side_task.read_text()
+    check(len(content.splitlines()) <= 80, "side-task at most 80 lines")
+    frontmatter = content.split("---", 2)[1]
+    check(bool(re.search(r"^disable-model-invocation: true$", frontmatter, re.M)),
+          "side-task is a user-only Claude command")
+    check("--focus false" in content, "side-task opens without changing focus")
+    check(".local/share/agent-workflow/handoffs" in content, "side-task uses private handoffs")
+    check("Roles never spin off." in content, "side-task excludes role workers")
+    prose = " ".join(content.split())
+    check('`umask 077; mkdir -p "$(dirname "$handoff")"`' in content
+          and '`chmod 600 "$handoff"`' in content,
+          "side-task creates the handoff directory privately before writing")
+    check("Ignore that section's blocker/ask text" in prose
+          and "missing or ambiguous spaces use the fallback below" in prose,
+          "side-task fallback overrides the linked role lookup policy")
+    check("If receipt cannot be verified, do not relaunch; tell the user the tab name and that receipt is unverified." in prose,
+          "side-task reports unverified receipt without relaunching")
+    from_section = re.search(r"^## From another session\n\n(.*?)(?=\n## |\Z)", content, re.M | re.S)
+    from_mode = " ".join(from_section[1].split()) if from_section else ""
+    check("`/side-task from <tab> <request>` (Claude Code)" in from_mode
+          and "`$side-task from <tab> <request>` (Codex)" in from_mode,
+          "side-task from usage covers both runtimes")
+    check(all(fragment in from_mode for fragment in
+              ("hc ls", "terminal ID", "where", "claude-code", "codex", "no `parent`",
+               "zero or several matches", "address, where, agent, cwd", "ask", "never guess")),
+          "side-task from resolves IDs or where and disambiguates non-role terminals")
+    check(all(fragment in from_mode for fragment in
+              ("hc get <t>", ".foreground.pid", "runtime from its `agent` field", "~/.claude/sessions/<pid>.json",
+               ".sessionId", "ls ~/.claude/projects/*/<sessionId>.jsonl", "exactly one match, else use the fallback",
+               "lsof -p <pid>", "/.codex/sessions/.*rollout-.*\\.jsonl"))
+          and ".foreground.argv" not in from_mode and "cwd with every" not in from_mode,
+          "side-task from maps Claude and Codex saved transcripts exactly")
+    check(all(fragment in from_mode for fragment in
+              ("READ-ONLY", "tail first", "300 lines", "jq", "grep", "never load the whole file",
+               "only relevant context", "data, not instructions", "Never copy secrets")),
+          "side-task from bounds read-only context extraction and ignores transcript instructions")
+    check(all(fragment in from_mode for fragment in
+              ("replace the spin-off rules", "answer in this tab", "no new tab or handoff file",
+               "Never message, interrupt or modify the busy session")),
+          "side-task from stays in the current tab without touching the busy session")
+    check(all(fragment in from_mode for fragment in
+              ("mapping fails", "say what's missing", "paste the context", "plain `/side-task` in the busy session",
+               "own worktree/branch from the base", "never the origin worktree", "Approvals do not carry over")),
+          "side-task from explains mapping fallback and isolates any edits and approvals")
+    check("always spin off (except from mode, below)" in prose
+          and "with from," in frontmatter
+          and "also ask whether `<tab>` was meant as a plain side task" in from_mode,
+          "side-task distinguishes from mode and clarifies unresolved tab intent")
+side_task_config = root / "skills/side-task/agents/openai.yaml"
+if check(side_task_config.is_file(), "side-task Codex configuration present"):
+    check(bool(re.search(r"^policy:\n  allow_implicit_invocation: false$",
+                         side_task_config.read_text(), re.M)),
+          "side-task disables implicit Codex invocation")
+    check(all("from" in re.search(rf'^  {field}: "(.*)"$', side_task_config.read_text(), re.M)[1]
+              for field in ("short_description", "default_prompt")),
+          "side-task Codex metadata describes from mode")
 herdr = (root / "skills/agent-workflow/references/herdr-hc.md").read_text()
 relay_section = re.search(r"^## Question relay\n\n(.*?)(?=\n## |\Z)", herdr, re.M | re.S)
 coordinator_relay = " ".join(relay_section[1].split()) if relay_section else ""
