@@ -43,7 +43,7 @@
 .chat-shimmer { background: linear-gradient(90deg, #8b8b94 0%, #ededf0 50%, #8b8b94 100%); background-size: 200% 100%; background-clip: text; color: transparent; animation: chat-shimmer 2.4s linear infinite; }
 .chat-timer { margin-left: auto; color: #77777f; font-variant-numeric: tabular-nums; }
 #chat-error { margin: 0; color: #ffb8be; font-size: 13.5px; line-height: 1.55; white-space: pre-wrap; }
-#chat-history { min-height: 0; }
+#chat-history { min-height: 0; display: flex; flex-direction: column; }
 .chat-history-list { padding: 0; margin: 0; list-style: none; }
 .chat-history-answer { width: 100%; text-align: left; border: 0; border-radius: 12px; background: transparent; padding: 10px; font-size: 13px; color: #ededf0; }
 .chat-history-answer span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 4px; font-size: 12px; color: #8b8b94; }

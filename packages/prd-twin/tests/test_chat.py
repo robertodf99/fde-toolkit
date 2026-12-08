@@ -150,6 +150,20 @@ return {chip,step,details,whole:$('flow-status').textContent};
         self.assertEqual(result['step'],'Step 2 of 4');self.assertEqual(result['details'],dict(selected='FR-1',tab='overview'))
         self.assertEqual(result['whole'],'Whole flow · 4 steps')
 
+    def test_long_history_stays_above_multiline_composer_on_narrow_screens(self):
+        script=COMPOSER+'const answer='+json.dumps(self.answer())+';'+r'''
+window.fetch=async()=>({ok:true,json:async()=>answer});
+for(let i=0;i<20;i++)await submit('A previous question '+i);
+await typeQuestion('First line\nSecond line\nThird line\nFourth line');
+$('chat-history-toggle').click();await settle();
+const card=document.querySelector('.chat-card').getBoundingClientRect(),composer=$('chat-form').getBoundingClientRect(),scroll=document.querySelector('.chat-scroll');
+return {width:innerWidth,separate:card.bottom<composer.top,onscreen:card.top>=0&&composer.bottom<=innerHeight,scrolls:scroll.scrollHeight>scroll.clientHeight,fade:scroll.classList.contains('fade-bottom')};
+'''
+        for width in (500,600):
+            with self.subTest(width=width):
+                result=snapshot(self.root,render(load_model(self.root),served=True),script,width=width)
+                self.assertEqual(result,dict(width=width,separate=True,onscreen=True,scrolls=True,fade=True))
+
     def test_synthetic_answer_opens_player_survives_filters_and_keeps_history_literal(self):
         script=COMPOSER+'const answer='+json.dumps(self.answer())+';'+r'''
 let calls=0;
