@@ -24,7 +24,7 @@ With no task in progress yet, just do the request, still respecting rule a).
 - "What does flag X do?" → here, if known or answered by one quick read.
 - "While you're at it, why does CI fail on main?" → spin off.
 - "Draft the release notes for the other package" → spin off.
-- "Investigate that other bug here" → here.
+- "Investigate that other bug in this session" → here.
 
 ## Private handoff
 
@@ -51,8 +51,7 @@ Do not write in the origin worktree. If edits are needed, follow agent-workflow 
 Set `space_name` to `herdr_space` from the profile or the repo name. Resolve it by
 exact name immediately before launch using only the lookup snippet in
 [herdr-hc.md](../agent-workflow/references/herdr-hc.md#before-launching).
-Ignore that section's blocker/ask text: missing or ambiguous spaces use the fallback below.
-If `herdr-app ls` fails or the space is missing/ambiguous, use the fallback below.
+Ignore that section's blocker/ask text: for a failed `herdr-app ls` or missing or ambiguous spaces use the fallback below.
 Use the current agent's runtime, plain interactive: Claude → `command='claude --'`;
 Codex → `command='codex'`. No `HOOK_ME_UP_QUIET` or role template.
 

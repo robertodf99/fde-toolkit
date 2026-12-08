@@ -25,6 +25,6 @@ Apply the [side-task skill](../skills/side-task/SKILL.md) before starting the re
 | "While you're at it, why does CI fail on main?" | Spin off: separate investigation |
 | "Draft the release notes for the other package" | Spin off: separate deliverable, less context |
 | "Investigate that other bug in a new session" | Spin off: explicit new-session request |
-| "Investigate that other bug here/in this session" | Here: explicit override |
+| "Investigate that other bug in this session" | Here: explicit override |
 | "Why does CI fail here for the other package?" | Spin off: "here" inside a question is not an explicit session override |
 | A role worker or unattended run receives any of these requests | Never spin off: role report or out of scope |
