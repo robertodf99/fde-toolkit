@@ -270,6 +270,7 @@ prd-twin view --serve --agent claude --model sonnet --port 8765 --timeout 180
 ```
 
 Open the printed URL and ask how part of the product works in the bottom composer.
+Click the agent icon to choose Claude or ChatGPT.
 Enter sends; Shift+Enter adds a line. Each question is independent and answers from
 the twin graph only: nodes, relations, requirements, flows and descriptions. The
 agent runs in a temporary scratch directory and receives the twin on stdin. Answers use graph entity names in a concise

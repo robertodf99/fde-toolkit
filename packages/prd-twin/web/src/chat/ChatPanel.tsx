@@ -69,12 +69,11 @@ export function ChatPanel({nodes,config=defaultConfig,visibleNodes,reserveBottom
     {!turn&&!historyOpen&&!!history.length&&<ChatCard title="Earlier answers" className="chat-collapsed" action={historyControl}/>}
     <form id="chat-form" className="chat-composer" onSubmit={event=>{event.preventDefault();void submit();}}>
       <div className="chat-composer-row">
-        <AgentIcon agent={agent}/>
+        <ModelPicker agent={agent} options={config.agents} disabled={pending} open={menuOpen} setOpen={setMenuOpen} change={next=>{setAgent(next);try{localStorage.setItem('prd-twin-agent',next);}catch {/* Storage can be blocked. */}}}/>
         <label className="visually-hidden" htmlFor="chat-question">Ask how part of the product works</label>
         <textarea id="chat-question" ref={input} rows={1} maxLength={2000} value={question} onChange={event=>setQuestion(event.target.value)} placeholder={history.length?'Ask another question…':'Ask how part of the product works…'} disabled={pending} aria-keyshortcuts="Enter" onKeyDown={event=>{
           if(event.key==='Enter'&&!event.shiftKey&&!event.nativeEvent.isComposing){event.preventDefault();void submit();}
         }}/>
-        <ModelPicker agent={agent} options={config.agents} disabled={pending} open={menuOpen} setOpen={setMenuOpen} change={next=>{setAgent(next);try{localStorage.setItem('prd-twin-agent',next);}catch {/* Storage can be blocked. */}}}/>
         <button id="chat-send" type="submit" aria-label="Send question" title="Send question (Enter). Shift+Enter for a new line." disabled={pending||!question.trim()}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
       </div>
     </form>
@@ -121,7 +120,7 @@ function ModelPicker({agent,options,disabled,open,setOpen,change}:{agent:AgentId
       buttons[next]?.focus();
     }
   }}>
-    <button id="chat-model-toggle" type="button" ref={toggle} aria-label={'Answer with '+names[agent]} aria-haspopup="menu" aria-expanded={open} aria-controls="chat-model-menu" disabled={disabled} onClick={()=>setOpen(!open)}>{names[agent]}<span className="chat-model-chevron" aria-hidden="true">⌄</span></button>
+    <button id="chat-model-toggle" type="button" ref={toggle} aria-label={'Model: '+names[agent]+' (change)'} title={'Model: '+names[agent]+' (change)'} aria-haspopup="menu" aria-expanded={open} aria-controls="chat-model-menu" disabled={disabled} onClick={()=>setOpen(!open)}><AgentIcon agent={agent}/></button>
     <div id="chat-model-menu" role="menu" aria-label="Answer model" hidden={!open}>{options.map(option=>{
       const reason=option.available?undefined:names[option.id]+' is not installed on PATH';
       return <button type="button" key={option.id} role="menuitemradio" aria-label={names[option.id]} aria-checked={agent===option.id} data-agent-option={option.id} aria-disabled={!option.available} aria-describedby={reason?'chat-model-reason-'+option.id:undefined} title={reason} onClick={()=>{if(!option.available)return;change(option.id);setOpen(false);toggle.current?.focus();}}><AgentIcon agent={option.id}/><span className="chat-model-label">{names[option.id]}{reason&&<span className="chat-model-reason" id={'chat-model-reason-'+option.id}>{reason}</span>}</span>{agent===option.id&&<span className="chat-model-check" aria-hidden="true">✓</span>}</button>;

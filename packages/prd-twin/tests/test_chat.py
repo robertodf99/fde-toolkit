@@ -32,11 +32,11 @@ localStorage.removeItem('prd-twin-agent');
 let sent;
 window.fetch=async(url,init)=>{sent=JSON.parse(init.body);return {ok:true,json:async()=>answer};};
 if(!$('chat-model-toggle'))return {missing:'model picker'};
-const initial={name:$('chat-model-toggle').textContent,icon:document.querySelector('.chat-composer-row svg').getAttribute('data-agent')};
+const initial={name:$('chat-model-toggle').getAttribute('aria-label'),icon:document.querySelector('.chat-composer-row svg').getAttribute('data-agent')};
 $('chat-model-toggle').click();await settle();
 const menu={codexEnabled:document.querySelector('[data-agent-option=codex]').getAttribute('aria-disabled')==='false',reason:document.querySelector('[data-agent-option=codex]').getAttribute('aria-describedby'),open:!$('chat-model-menu').hidden,roles:[...$('chat-model-menu').querySelectorAll('button')].map(b=>b.getAttribute('role'))};
 document.querySelector('[data-agent-option="codex"]').click();await settle();
-const switched={name:$('chat-model-toggle').textContent,icon:document.querySelector('.chat-composer-row svg').getAttribute('data-agent'),stored:localStorage.getItem('prd-twin-agent'),closed:$('chat-model-menu').hidden};
+const switched={name:$('chat-model-toggle').getAttribute('aria-label'),icon:document.querySelector('.chat-composer-row svg').getAttribute('data-agent'),stored:localStorage.getItem('prd-twin-agent'),closed:$('chat-model-menu').hidden};
 await submit('A standalone question');
 return {initial,menu,switched,sent};
 '''
@@ -49,7 +49,7 @@ return {initial,menu,switched,sent};
         self.assertEqual(result['switched']['stored'],'codex');self.assertTrue(result['switched']['closed'])
         self.assertEqual(result['sent'],dict(question='A standalone question',agent='codex'))
         # A fresh document in the same fixture/profile keeps the valid choice.
-        result=snapshot(self.root,render(load_model(self.root),served=True,chat=config),r'''return {name:$('chat-model-toggle').textContent,icon:document.querySelector('.chat-composer-row svg').getAttribute('data-agent')};''')
+        result=snapshot(self.root,render(load_model(self.root),served=True,chat=config),r'''return {name:$('chat-model-toggle').getAttribute('aria-label'),icon:document.querySelector('.chat-composer-row svg').getAttribute('data-agent')};''')
         self.assertIn('ChatGPT',result['name']);self.assertEqual(result['icon'],'codex')
 
     def test_unavailable_model_is_disabled_and_stale_preference_falls_back(self):
@@ -60,14 +60,14 @@ const codex=document.querySelector('[data-agent-option="codex"]');
 document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'End',bubbles:true,cancelable:true}));await settle();
 const reason=document.getElementById(codex.getAttribute('aria-describedby'));
 const result={disabled:codex.getAttribute('aria-disabled'),focusable:!codex.disabled&&document.activeElement===codex,reason:reason?.textContent,visible:!!reason&&reason.getBoundingClientRect().height>0};
-codex.click();await settle();result.name=$('chat-model-toggle').textContent;result.open=!$('chat-model-menu').hidden;
+codex.click();await settle();result.name=$('chat-model-toggle').getAttribute('aria-label');result.open=!$('chat-model-menu').hidden;
 localStorage.setItem('prd-twin-agent','codex');return result;
 '''
         result=snapshot(self.root,render(load_model(self.root),served=True),script)
         self.assertNotIn('missing',result);self.assertEqual(result['disabled'],'true');self.assertTrue(result['focusable'])
         self.assertTrue(result['visible']);self.assertTrue(result['open'])
         self.assertEqual(result['reason'],'ChatGPT is not installed on PATH');self.assertIn('Claude',result['name'])
-        result=snapshot(self.root,render(load_model(self.root),served=True),r'''return {name:$('chat-model-toggle').textContent};''')
+        result=snapshot(self.root,render(load_model(self.root),served=True),r'''return {name:$('chat-model-toggle').getAttribute('aria-label')};''')
         self.assertIn('Claude',result['name'])
 
     def test_enter_sends_shift_enter_and_composition_keep_editing(self):
@@ -133,7 +133,7 @@ $('search').focus();await settle();return {idle,typing,button,blurred:getCompute
         script=COMPOSER+r'''
 const form=$('chat-form'),input=$('chat-question'),picker=$('chat-model-toggle'),send=$('chat-send');
 const row=input.closest('.chat-composer-row'),icon=row.querySelector('svg');
-const idle={height:form.getBoundingClientRect().height,sameRow:row.contains(picker)&&row.contains(send),ordered:!!(input.compareDocumentPosition(picker)&Node.DOCUMENT_POSITION_FOLLOWING)&&!!(picker.compareDocumentPosition(send)&Node.DOCUMENT_POSITION_FOLLOWING),border:getComputedStyle(picker).borderTopWidth,background:getComputedStyle(picker).backgroundColor,icons:picker.querySelectorAll('svg').length};
+const idle={height:form.getBoundingClientRect().height,sameRow:row.contains(picker)&&row.contains(send),ordered:!!(picker.compareDocumentPosition(input)&Node.DOCUMENT_POSITION_FOLLOWING)&&!!(input.compareDocumentPosition(send)&Node.DOCUMENT_POSITION_FOLLOWING),border:getComputedStyle(picker).borderTopWidth,background:getComputedStyle(picker).backgroundColor,icons:picker.querySelectorAll('svg').length,text:picker.textContent.trim(),label:picker.getAttribute('aria-label')};
 await typeQuestion('First line\nSecond line\nThird line\nFourth line');
 const a=input.getBoundingClientRect(),b=picker.getBoundingClientRect(),c=send.getBoundingClientRect(),d=icon.getBoundingClientRect();
 const growing={taller:form.getBoundingClientRect().height>idle.height,aligned:Math.abs(a.bottom-b.bottom)<1&&Math.abs(a.bottom-c.bottom)<1,iconAligned:Math.abs((d.top+d.bottom)/2-(c.top+c.bottom)/2)<1};
@@ -141,12 +141,14 @@ picker.click();await settle();const menu=$('chat-model-menu').getBoundingClientR
 return {idle,growing,menuAbove:menu.bottom<=picker.getBoundingClientRect().top,menuOnscreen:menu.left>=0&&menu.right<=innerWidth};
 '''
         for width in (500,600,1280):
-            with self.subTest(width=width):
-                result=snapshot(self.root,render(load_model(self.root),served=True),script,width=width)
-                self.assertLessEqual(result['idle']['height'],66)
-                self.assertEqual({k:v for k,v in result['idle'].items() if k!='height'},dict(sameRow=True,ordered=True,border='0px',background='rgba(0, 0, 0, 0)',icons=0))
-                self.assertEqual(result['growing'],dict(taller=True,aligned=True,iconAligned=True))
-                self.assertTrue(result['menuAbove']);self.assertTrue(result['menuOnscreen'])
+            for agent,name in (('claude','Claude'),('codex','ChatGPT')):
+                with self.subTest(width=width,agent=agent):
+                    config=dict(defaultAgent=agent,agents=[dict(id='claude',available=True),dict(id='codex',available=True)])
+                    result=snapshot(self.root,render(load_model(self.root),served=True,chat=config),script,width=width)
+                    self.assertLessEqual(result['idle']['height'],66)
+                    self.assertEqual({k:v for k,v in result['idle'].items() if k!='height'},dict(sameRow=True,ordered=True,border='0px',background='rgba(0, 0, 0, 0)',icons=1,text='',label='Model: '+name+' (change)'))
+                    self.assertEqual(result['growing'],dict(taller=True,aligned=True,iconAligned=True))
+                    self.assertTrue(result['menuAbove']);self.assertTrue(result['menuOnscreen'])
 
     def test_history_toggle_restores_answer_and_close_keeps_composer(self):
         script=COMPOSER+'const answer='+json.dumps(self.answer())+';'+r'''
