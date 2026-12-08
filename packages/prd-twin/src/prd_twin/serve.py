@@ -177,7 +177,7 @@ def make_server(model, agent, port=0, timeout=180, agent_model=None):
             if not busy.acquire(blocking=False):
                 return self.reply(409, dict(error='An agent is already answering. Wait and try again.'))
             try:
-                answer = run_agent(model, selected, payload['question'].strip(), timeout, agent_model,
+                answer = run_agent(model, selected, payload['question'].strip(), timeout, agent_model if selected == self.server.agent else None,
                                    start_process=self.server.start_agent, finish_process=self.server.release_agent)
                 self.reply(200, answer)
             except AgentTimeout as error:

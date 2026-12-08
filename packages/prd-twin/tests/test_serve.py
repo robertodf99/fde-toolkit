@@ -155,6 +155,28 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(status,200,body)
         self.assertEqual(json.loads(self.log.read_text())['argv'][0],'-p')
 
+    def test_model_override_is_only_sent_to_its_default_agent(self):
+        calls=[]
+        def answer(_model,selected,_question,_timeout,agent_model,**_kwargs):
+            calls.append((selected,agent_model))
+            return dict(summary='A graph answer.',requirement=None,flow=[],dropped=dict(steps=0))
+        # Simulate a future second available agent without enabling or starting Codex.
+        with patch('prd_twin.serve.agent_availability',return_value=[dict(id='claude',available=True),dict(id='codex',available=True)]):
+            server,url=make_server(load_model(self.root),'claude',0,10,agent_model='claude-model')
+        self.addCleanup(server.server_close);self.addCleanup(server.shutdown)
+        threading.Thread(target=server.serve_forever,daemon=True).start()
+        parsed=urlsplit(url)
+        with patch('prd_twin.serve.run_agent',side_effect=answer):
+            for selected in ('claude','codex'):
+                connection=http.client.HTTPConnection('127.0.0.1',parsed.port,timeout=5)
+                try:
+                    connection.request('POST','/api/ask',json.dumps(dict(question='Question',agent=selected)),
+                        {'Origin':'http://'+parsed.netloc,'Content-Type':'application/json','X-PRD-Twin-Token':parse_qs(parsed.query)['token'][0]})
+                    response=connection.getresponse();body=response.read();self.assertEqual(response.status,200,body)
+                finally:
+                    connection.close()
+        self.assertEqual(calls,[('claude','claude-model'),('codex',None)])
+
     def test_bad_exit_bad_json_and_result_fallback(self):
         for mode in ('exit','bad'):
             os.environ['FAKE_MODE']=mode;self.assertEqual(self.request()[0],502)

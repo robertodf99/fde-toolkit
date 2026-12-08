@@ -60,7 +60,7 @@ def find_agent(name=None):
     raise ValueError('Install and log in to claude or codex, and put the chosen CLI on PATH.')
 
 
-def build_command(agent, root, schema_path, out_path, model=None):
+def build_command(agent, working_directory, schema_path, out_path, model=None):
     if agent == 'claude':
         command = ['claude', '-p', '--output-format', 'json', '--json-schema', json.dumps(ANSWER_SCHEMA),
                    '--tools', '',
@@ -69,7 +69,7 @@ def build_command(agent, root, schema_path, out_path, model=None):
         if model:
             command += ['--model', model]
     elif agent == 'codex':
-        command = ['codex', 'exec', '-s', 'read-only', '--ephemeral', '--color', 'never', '-C', str(root),
+        command = ['codex', 'exec', '-s', 'read-only', '--ephemeral', '--color', 'never', '-C', str(working_directory),
                    '--ignore-user-config', '--ignore-rules', '-c', 'mcp_servers={}', '-c', 'approval_policy="never"',
                    '--output-schema', str(schema_path), '-o', str(out_path)]
         if model:
@@ -123,7 +123,7 @@ def run_agent(model, agent, question, timeout=180, agent_model=None, start_proce
         schema = Path(directory) / 'schema.json'
         output = Path(directory) / 'answer.json'
         schema.write_text(json.dumps(ANSWER_SCHEMA), encoding='utf-8')
-        command = build_command(agent, model.root, schema, output, agent_model)
+        command = build_command(agent, Path(directory), schema, output, agent_model)
         try:
             process = (start_process or subprocess.Popen)(command, cwd=directory, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                        stderr=subprocess.PIPE, text=True, start_new_session=True)

@@ -291,8 +291,8 @@ ChatGPT is disabled until MCP isolation is verified. The picker remembers a vali
 choice in local storage; an unavailable saved choice falls back to `--agent`.
 `--agent` sets the default and optional JSON `agent` on `/api/ask` selects an
 available agent for that question; unknown or unavailable values return 400.
-`--model` passes through to the chosen CLI; omitting
-it uses that CLI's default. `--port 0` (the default) chooses a free port, and
+`--model` applies only to the default agent selected at startup; other picker agents
+use their own model defaults. Omitting it uses the CLI's default. `--port 0` (the default) chooses a free port, and
 `--timeout` defaults to 180 seconds. These options require `--serve`, which cannot
 be combined with `--out`. Ctrl-C stops the server. The twin loads once at startup;
 restart after editing its YAML. One question runs at a time; the panel explains
