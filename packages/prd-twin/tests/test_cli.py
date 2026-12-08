@@ -98,6 +98,37 @@ class CliTests(unittest.TestCase):
         self.assertIn('Unknown node kind missing', result.stderr)
         self.assertEqual(index.read_bytes(), previous)
 
+    def test_serve_only_flags_and_out_combination_are_usage_errors(self):
+        for args in (('--agent','claude'),('--port','0'),('--timeout','1'),('--model','example'),
+                     ('--serve','--out','view.html'),('--serve','--port','-1'),
+                     ('--serve','--port','65536'),('--serve','--timeout','0'),
+                     ('--serve','--timeout','nan'),('--serve','--model','')):
+            with self.subTest(args=args):
+                result=self.run_cli('view',*args)
+                self.assertEqual(result.returncode,2,result.stderr)
+                self.assertIn('error:',result.stderr)
+
+    def test_serve_reports_missing_agent(self):
+        import os
+        env=dict(os.environ,PATH='')
+        result=subprocess.run([sys.executable,'-m','prd_twin.cli','view','--serve','--root',str(self.root)],env=env,capture_output=True,text=True)
+        self.assertEqual(result.returncode,2,result.stderr)
+        self.assertIn('Install and log in',result.stderr)
+
+    def test_serve_prints_one_url_and_control_c_exits_zero(self):
+        import os, signal
+        from test_serve import FAKE
+        binary=self.root.parent/'bin';binary.mkdir()
+        path=binary/'claude';path.write_text('#!'+sys.executable+'\n'+FAKE);path.chmod(0o755)
+        process=subprocess.Popen([sys.executable,'-m','prd_twin.cli','view','--serve','--agent','claude','--port','0','--timeout','1','--model','example','--root',str(self.root)],env=dict(os.environ,PATH=str(binary)),stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
+        self.addCleanup(lambda: process.kill() if process.poll() is None else None)
+        url=process.stdout.readline().strip()
+        self.assertRegex(url,r'^http://127\.0\.0\.1:\d+/\?token=[A-Za-z0-9_-]+$')
+        process.send_signal(signal.SIGINT)
+        stdout,stderr=process.communicate(timeout=5)
+        self.assertEqual(process.returncode,0,stderr)
+        self.assertEqual(stdout,'')
+
     def test_release_version_is_0_8_1(self):
         from prd_twin import __version__
         self.assertEqual(__version__, '0.8.1')

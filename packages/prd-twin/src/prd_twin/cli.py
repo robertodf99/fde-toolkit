@@ -1,6 +1,7 @@
 """Small CI-friendly command line interface."""
 
 import argparse
+import math
 from pathlib import Path
 import sys
 import sqlite3
@@ -24,7 +25,23 @@ def main(argv=None):
     view_parser = commands.add_parser('view', help='Write an interactive HTML architecture graph')
     view_parser.add_argument('--root', type=Path, default=Path.cwd())
     view_parser.add_argument('--out', type=Path)
+    view_parser.add_argument('--serve', action='store_true', help='Serve the graph with read-only flow chat on 127.0.0.1')
+    view_parser.add_argument('--agent', choices=['claude', 'codex'], help='Agent CLI (default: claude first, then codex on PATH)')
+    view_parser.add_argument('--port', type=int, help='Local port (default: a free port)')
+    view_parser.add_argument('--timeout', type=float, help='Agent timeout in seconds (default: 180)')
+    view_parser.add_argument('--model', help='Agent model (default: the agent CLI default)')
     args = parser.parse_args(argv)
+    if args.command == 'view':
+        if not args.serve and any(getattr(args, key) is not None for key in ('agent', 'port', 'timeout', 'model')):
+            parser.error('--agent, --port, --timeout and --model require --serve')
+        if args.serve and args.out is not None:
+            parser.error('--serve cannot be combined with --out')
+        if args.port is not None and not 0 <= args.port <= 65535:
+            parser.error('--port must be between 0 and 65535')
+        if args.timeout is not None and (not math.isfinite(args.timeout) or args.timeout <= 0):
+            parser.error('--timeout must be a positive finite number')
+        if args.model is not None and not args.model.strip():
+            parser.error('--model must not be empty')
     try:
         model = load_model(args.root)
         issues = check(model)
@@ -32,7 +49,18 @@ def main(argv=None):
             print(issue, file=sys.stderr)
         if any(issue.level == 'error' for issue in issues) or (getattr(args, 'strict', False) and issues):
             return 1
-        if args.command == 'view':
+        if args.command == 'view' and args.serve:
+            from .agent import find_agent
+            from .serve import make_server
+            agent = find_agent(args.agent)
+            server, url = make_server(model, agent, args.port or 0, args.timeout or 180, args.model)
+            with server:
+                print(url, flush=True)
+                try:
+                    server.serve_forever()
+                except KeyboardInterrupt:
+                    pass
+        elif args.command == 'view':
             path = args.out if args.out else model.root / '.prd-twin/build/twin.html'
             path.parent.mkdir(parents=True, exist_ok=True)
             if path.parent.resolve() == model.root / '.prd-twin/build':
