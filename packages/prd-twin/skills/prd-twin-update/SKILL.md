@@ -7,7 +7,7 @@ description: Use when a feature PR changes an existing PRD Twin graph, maintaini
 
 Make the smallest evidenced YAML diff for the code change and applicable
 requirements or capabilities. Read the repo instructions, existing `.prd-twin/`, the
-[manifest reference](../../README.md#manifest), and the bootstrap skill's
+[manifest reference](https://github.com/robertodf99/fde-toolkit/blob/main/packages/prd-twin/README.md#manifest), and the bootstrap skill's
 [kind catalog](../prd-twin-index/references/kinds.md). Apply the shared
 [title/name and description rule](../prd-twin-index/references/naming.md#descriptions):
 write descriptions for new documents, modules, requirements/capabilities and
@@ -23,10 +23,14 @@ or reserialize whole YAML files. Do not modify application code or read secrets.
 ## 1. Establish the change
 
 Resolve the repo root with `git rev-parse --show-toplevel`. Require an existing
-`.prd-twin`; otherwise report that bootstrap is needed. Use `prd-twin` on PATH;
-if absent resolve this skill directory's symlink to its physical source and run
-`uv run --project <physical-skill-directory>/../.. --locked prd-twin`. If neither
-CLI nor uv is available, stop with the prerequisite. Pass `--root <repository-root>`.
+`.prd-twin`; otherwise report that bootstrap is needed. Use `prd-twin` on PATH.
+If absent and this skill directory is a symlink into a toolkit checkout, resolve
+its physical source and use
+`uv run --project <physical-skill-directory>/../.. --locked prd-twin` when uv is
+available. For a copied release skill without the CLI, report **PRD Twin CLI is
+missing**, point to the [release installer](https://github.com/robertodf99/fde-toolkit/blob/main/packages/prd-twin/README.md#install-a-release),
+and stop. If uv is missing for a checkout fallback, report that prerequisite and
+stop. Do not silently install software. Pass `--root <repository-root>`.
 
 Use the explicitly supplied base ref when present. Otherwise resolve the local
 default-branch ref using `git symbolic-ref --quiet refs/remotes/origin/HEAD`, then

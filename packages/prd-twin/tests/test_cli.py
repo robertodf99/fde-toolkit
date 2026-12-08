@@ -282,6 +282,15 @@ class CliTests(unittest.TestCase):
     def test_repeated_sigterm_cannot_interrupt_cancellation(self):
         self.assert_sigterm_cleanup_at_barrier('cancel')
 
-    def test_release_version_is_0_9_0(self):
+    def test_version_works_without_a_subcommand_or_manifest(self):
+        result = subprocess.run([sys.executable, '-m', 'prd_twin.cli', '--version'],
+                                cwd=self.root.parent, text=True, capture_output=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, 'prd-twin 0.10.0\n')
+        self.assertEqual(result.stderr, '')
+
+    def test_package_version_matches_cli_version(self):
+        import re
         from prd_twin import __version__
-        self.assertEqual(__version__, '0.9.0')
+        metadata = (Path(__file__).parents[1] / 'pyproject.toml').read_text()
+        self.assertEqual(__version__, re.search(r'^version = "([^"]+)"$', metadata, re.M)[1])

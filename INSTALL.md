@@ -153,31 +153,35 @@ in every command below; never use `/tmp` or a worktree for package symlinks.
    `herdr-app do space.new --name "$(basename "$(git rev-parse --show-toplevel)")" --folder "$(git rev-parse --show-toplevel)"`.
    Optional private `herdr_space` overrides: [Herdr protocol](packages/agent-workflow/skills/agent-workflow/references/herdr-hc.md).
 
-7. **PRD Twin, optional.** Requires Python 3.9+ and [uv](https://docs.astral.sh/uv/).
-   Ask before installing a missing prerequisite. Preview the skill links:
+7. **PRD Twin, optional; no clone needed.** Requires Python 3.9+, Git,
+   [uv](https://docs.astral.sh/uv/), curl and Bash. Ask before installing a missing
+   prerequisite. Preview the latest stable PRD Twin release:
 
    ```sh
-   bash "$HOME/fde-toolkit/packages/prd-twin/install.sh"
+   curl -fsSL https://raw.githubusercontent.com/robertodf99/fde-toolkit/main/packages/prd-twin/install.sh | bash
    ```
 
-   Show the proposed changes; after explicit approval, install the CLI and links:
+   Show the proposed CLI command and skill copies; after explicit approval:
 
    ```sh
-   uv tool install --from "$HOME/fde-toolkit/packages/prd-twin" prd-twin
-   bash "$HOME/fde-toolkit/packages/prd-twin/install.sh" --yes
+   curl -fsSL https://raw.githubusercontent.com/robertodf99/fde-toolkit/main/packages/prd-twin/install.sh | bash -s -- --yes
+   prd-twin --version
    ```
 
-   Links go to `~/.claude/skills/prd-twin-{index,update}` and
-   `~/.codex/skills/prd-twin-{index,update}`; use `--only claude|codex` to select one.
-   Existing non-owned destinations cause refusal before changes; no user files
-   are replaced, so no backup restoration is needed. Symlinked `~/.claude`,
-   `~/.codex` or their `skills/` directories are also refused; configuration
-   parents must be real directories. Keep this stable checkout
-   until uninstall. Restart the runtime to discover the skills, then ask it to
-   use `prd-twin-index` in a clean target repo. For feature PRs with a graph, use
-   `prd-twin-update` with the affected requirement IDs. If the CLI is absent, the
-   skills can run the checkout's locked CLI through uv instead. See
-   [usage and checks](packages/prd-twin/README.md#agent-skills).
+   Use `--version 0.10.0` to pin a release. The CLI installs from that Git tag;
+   both skills are copied to `~/.claude/skills/prd-twin-{index,update}` and
+   `~/.codex/skills/prd-twin-{index,update}`. `--only claude|codex` selects skill
+   destinations; the CLI is always installed. The CLI install replaces an existing
+   PRD Twin tool and resolves dependencies from package requirements, without
+   `uv.lock`. Skill copies carry a tag/hash marker: modified or extra files,
+   foreign destinations and symlinked config parents cause refusal before changes.
+   No user files are replaced. Restart the runtime to discover the skills, then
+   ask it to use `prd-twin-index` in a clean target repo. For feature PRs with a
+   graph, use `prd-twin-update` with the affected requirement IDs. A copied skill
+   without the CLI reports the missing prerequisite and stops.
+   Contributors can still link skills from a stable checkout with its `install.sh`;
+   each mode refuses destinations installed by the other mode. Remove the old mode
+   before switching. See [usage and checks](packages/prd-twin/README.md#agent-skills).
 
 8. **Verify:** `bash "$HOME/fde-toolkit/scripts/check-setup.sh"` (offline, read-only).
    Fix each ✗; confirm `claude plugin list` and `codex plugin list` show Superpowers
@@ -197,9 +201,19 @@ in every command below; never use `/tmp` or a worktree for package symlinks.
    no longer owned are preserved and reported. Missing backups are reported;
    owned links are still removed and unresolved entries stay in the manifest.
    Keep the checkout until its links are removed. [Details](packages/agent-workflow/README.md#local-installation).
-   To remove PRD Twin, preview `bash "$HOME/fde-toolkit/packages/prd-twin/install.sh" --uninstall`;
-   after approval repeat with `--yes`, then run `uv tool uninstall prd-twin`.
-   Only links targeting this checkout, including its previous package location,
-   are owned. Foreign links/files, including ones from a moved checkout, are
-   preserved and reported; resolve the conflict
-   explicitly before retrying. Project `.prd-twin/` manifests remain in their repos.
+   To update PRD Twin release copies, repeat step 7 (latest stable tag by default),
+   including preview and approval. To remove them, preview:
+
+   ```sh
+   curl -fsSL https://raw.githubusercontent.com/robertodf99/fde-toolkit/main/packages/prd-twin/install.sh | bash -s -- --uninstall
+   ```
+
+   After explicit approval, repeat with `--uninstall --yes`. Only unchanged owned
+   copies are removed; the CLI is uninstalled only if `uv tool list` shows it.
+   Conflicts are preserved and reported before changes. Unrelated skills and
+   project `.prd-twin/` manifests remain. Checkout symlink installations still use
+   `bash "$HOME/fde-toolkit/packages/prd-twin/install.sh" --uninstall`, then `--yes`
+   after approval, plus `uv tool uninstall prd-twin` for that CLI. Keep the checkout
+   until its links are removed. Only links targeting that checkout or its previous
+   package location are owned; foreign files/links, including moved checkouts, are
+   preserved and reported. Resolve conflicts explicitly before retrying.

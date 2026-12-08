@@ -7,6 +7,7 @@ from pathlib import Path
 import sys
 import sqlite3
 
+from . import __version__
 from .index import build
 from .view import render as render_view
 
@@ -16,6 +17,7 @@ from .model import load_model, ManifestError
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog='prd-twin', description='Map PRD requirements to architecture from .prd-twin YAML.')
+    parser.add_argument('--version', action='version', version=f'prd-twin {__version__}')
     commands = parser.add_subparsers(dest='command', required=True)
     check_parser = commands.add_parser('check', help='Validate the manifest and evidence paths')
     check_parser.add_argument('--root', type=Path, default=Path.cwd(), help='Repository root (default: current directory)')
