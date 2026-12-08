@@ -42,3 +42,37 @@ jobs:
         run: make test
       - name: Skill installer (fake HOME)
         run: make test-install
+      - name: Wheel contains both prebuilt views
+        run: |
+          uv build --wheel --out-dir "$RUNNER_TEMP/prd-twin-wheel"
+          python - "$RUNNER_TEMP/prd-twin-wheel" <<'PYTHON'
+          from pathlib import Path
+          import sys, zipfile
+          wheel = next(Path(sys.argv[1]).glob('*.whl'))
+          with zipfile.ZipFile(wheel) as archive:
+              for name in ('prd_twin/static/offline.html', 'prd_twin/static/served.html'):
+                  assert name in archive.namelist(), name
+          PYTHON
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: packages/prd-twin/web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+        with:
+          node-version-file: packages/prd-twin/web/.nvmrc
+          cache: npm
+          cache-dependency-path: packages/prd-twin/web/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Committed bundles are current
+        run: |
+          git diff --exit-code -- ../src/prd_twin/static
+          test -z "$(git status --porcelain -- ../src/prd_twin/static)"
