@@ -15,8 +15,8 @@ uv run --project packages/prd-twin --locked prd-twin build --root /path/to/repo
 uv run --project packages/prd-twin --locked prd-twin view --root /path/to/repo
 ```
 
-Open the printed HTML path to explore the offline knowledge graph. Filter by
-name, kind, relation or domain and select nodes for their role and context.
+Open the printed HTML path to explore the offline knowledge graph. Search by
+name, ID or technology, filter kinds and relations, and select nodes for context.
 
 To install the CLI from a stable checkout, after approval:
 
@@ -212,9 +212,12 @@ including its previous package location, are removed; conflicts are preserved/re
 No backup restoration is needed because user files are never replaced.
 Other skills/configuration directories remain.
 
+Version 0.9.0 ships the prebuilt React view and local read-only flow chat. Existing
+YAML and SQLite formats are unchanged.
+
 ## Graph view
 
-The self-contained HTML opens offline with a dark, force-directed canvas. Architecture,
+The prebuilt React app opens as one self-contained offline HTML file with a dark, force-directed canvas. Users do not need Node. Architecture,
 documents, modules and requirements share one graph; dashed links show membership
 and realization. Colours identify core kinds and relation types, and node size
 reflects the visible degree range, with a uniform option.
@@ -258,6 +261,88 @@ Area membership is shown by the canvas clouds and sidebar legend.
 Clouds follow visible nodes when filtering and disappear below two visible members.
 Turning clouds off restores ordinary centring forces. Without declared areas the
 view and layout work as before. Areas do not change SQLite output.
+
+## Flow chat (`view --serve`)
+
+```sh
+prd-twin view --serve --root /path/to/repo
+prd-twin view --serve --agent claude --model sonnet --port 8765 --timeout 180
+```
+
+Open the printed URL and ask how part of the product works in the bottom composer.
+Click the agent icon to choose Claude or ChatGPT.
+Enter sends; Shift+Enter adds a line. Each question is independent and answers from
+the twin graph only: nodes, relations, requirements, flows and descriptions. The
+agent runs in a temporary scratch directory and receives the twin on stdin. Answers use graph entity names in a concise
+summary, without code files, functions, line numbers or citations.
+The card header's **History** button opens earlier answers for this browser session. An answer opens an
+existing requirement's Flow tab when available, or plays its own declared steps
+through the same Whole flow/step player in the inspector.
+**Play flow** fits the whole flow and **Open requirement** opens its details. Close
+the answer card to recover graph space. Fit and step panning reserve the visible
+chat area. Esc clears the highlight. Steps outside declared twin relations are
+dropped and counted; unknown requirement IDs become null. Answers describe what
+the twin declares, and do not verify its implementation in application code.
+
+The agent CLI must already be installed and logged in. Automatic selection prefers
+`claude`, then `codex` on PATH.
+The composer model picker shows **Claude** and **ChatGPT** (Codex). Availability is
+detected at startup and checked again against that allowed set on every request.
+The picker remembers a valid choice in local storage; an unavailable saved choice
+falls back to `--agent`.
+`--agent` sets the default and optional JSON `agent` on `/api/ask` selects an
+available agent for that question; unknown or unavailable values return 400.
+`--model` applies only to the default agent selected at startup; other picker agents
+use their own model defaults. Omitting it uses the CLI's default. `--port 0` (the default) chooses a free port, and
+`--timeout` defaults to 180 seconds. These options require `--serve`, which cannot
+be combined with `--out`. Ctrl-C stops the server. The twin loads once at startup;
+restart after editing its YAML. One question runs at a time; the panel explains
+busy, timeout, invalid answer and access errors.
+
+The server binds only to `127.0.0.1`. Its per-run token remains in the printed URL
+so reload works; API requests send it in a header. Exact Host/Origin checks and
+JSON requests prevent cross-site triggering; no CORS is enabled. Responses use
+`no-referrer`, `no-store`, `nosniff` and a restrictive Content Security Policy.
+Request bodies are limited to 16 KB and questions to 2,000 characters. Timed-out
+agent process groups are killed, and closing the server cancels its active agent.
+This is a local tool, not a remote/shared hosting service.
+
+Claude runs with `--restricted`, `--tools ""` (no built-in tools),
+`--permission-mode dontAsk --permission-prompts none`, `--strict-mcp-config`,
+`--disable-slash-commands`, `--no-session-persistence` and a JSON output schema.
+Codex runs with `exec -s read-only`, `--ephemeral --ignore-user-config --ignore-rules`,
+`-c mcp_servers={}`, `-c approval_policy="never"`, a scratch working directory and
+schema/output files. The question and twin payload go through stdin. No dangerous
+bypass flags are used. Ignoring user configuration also ignores custom model/provider
+defaults. Questions and the twin payload are sent to the selected agent's provider
+under its existing login.
+`--skip-git-repo-check` allows the temporary scratch directory, which is not a Git repository.
+
+No Codex flag that disables MCP servers has been verified here. Connectors configured
+for Codex may be available to the agent despite the read-only sandbox. Answers only
+need the twin in the prompt; the prompt tells both agents to use that payload alone.
+
+## Contributor build
+
+Use Node 22 from `web/.nvmrc` only when changing the frontend:
+
+```sh
+cd packages/prd-twin/web
+npm ci
+npm run typecheck
+npm test
+npm run build
+git diff -- ../src/prd_twin/static
+```
+
+Commit both `src/prd_twin/static/*.html` outputs with their source changes.
+Vite builds separate offline and served entries: the offline bundle contains no
+chat code or network calls and has `connect-src 'none'`. Both keep React's MIT
+and d3's ISC license notices. CI rebuilds and rejects stale or untracked bundles;
+the Python matrix and wheel checks run without Node. To try the app, rebuild,
+then run `prd-twin view` or `prd-twin view --serve`; no Vite data server is needed.
+
+See [third-party notices](THIRD_PARTY_NOTICES.md) for the served chat's agent symbol attributions.
 
 ## Manifest
 
@@ -374,8 +459,8 @@ Tables include nullable module/document membership, requirement source and
 depend on an existing index. Rebuilds are repeatable and do not contain timestamps.
 
 HTML embeds escaped data and uses `textContent` for manifest strings. Its pinned
-d3-force 3.0.0 runtime and dependencies are vendored with ISC notices and inlined; opening the view needs
-no network access. No server, real data or credentials are required. Default build
+d3-force 3.0.0 runtime is bundled from npm with its ISC notices and inlined; opening the view needs
+no network access. The offline view needs no server, real data or credentials. Default build
 outputs get an ignore file; custom output paths are your responsibility to ignore.
 
 From the toolkit root:
@@ -391,11 +476,12 @@ make test test-install
 uv run --locked --python 3.9 python -m unittest discover -s tests -v
 ```
 
-The tests exercise loading and validation, CLI exit codes, interactive graph
-behavior, safe HTML generation and repeatable,
+The tests exercise loading and validation, CLI/server exit and error behavior, read-only
+agent commands, twin-boundary answer validation, interactive graph behavior, safe HTML generation and repeatable,
 atomic SQLite builds. They use a small fictional repository in
 `tests/fixtures/sample`, copied into temporary directories for mutations.
-Card DOM checks run in headless Chrome/Chromium when installed, otherwise skip.
+DOM and chat checks run in headless Chrome/Chromium when installed, otherwise skip.
+Vitest covers graph logic, canvas geometry, answer selection and the chat API.
 The installer tests use a disposable HOME. The package CI runs both test targets
 on Python 3.9 and 3.14 with [path filters](../../.github/workflows/prd-twin.yml).
 

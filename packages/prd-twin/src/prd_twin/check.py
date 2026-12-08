@@ -6,6 +6,19 @@ from pathlib import Path
 from .model import Issue, MOUNT_REFERENCE_ERROR, is_local_document_uri
 
 
+def safe_path(root, path, must_exist=True):
+    """Resolve existing evidence without allowing absolute paths or root escapes."""
+    try:
+        if not isinstance(path, str) or not path or Path(path).is_absolute():
+            return None
+        target = (root / path).resolve()
+        if not target.is_relative_to(root) or (must_exist and not target.exists()):
+            return None
+        return target
+    except (OSError, ValueError, RuntimeError):
+        return None
+
+
 def check(model):
     issues = []
 
@@ -104,8 +117,8 @@ def check(model):
         if hasattr(item, 'flow'):
             paths = paths + [path for step in item.flow for path in step.paths]
         for path in paths:
-            target = (model.root / path).resolve()
-            if Path(path).is_absolute() or not target.is_relative_to(model.root):
+            target = safe_path(model.root, path, must_exist=False)
+            if target is None:
                 issue(item, f'Path must be relative to root and remain inside it: {path}')
             elif not target.exists():
                 issue(item, f'Declared path does not exist: {path}')

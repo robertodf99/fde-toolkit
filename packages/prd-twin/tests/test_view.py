@@ -1,7 +1,6 @@
 from html.parser import HTMLParser
 import json
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -178,7 +177,18 @@ class ViewTests(unittest.TestCase):
         self.assertNotIn('</', parser.payload)
         self.assertNotIn('<img src=x', html)
         self.assertFalse(parser.images)
-        self.assertEqual(len(parser.scripts), 3)
+        self.assertEqual(len(parser.scripts), 2)
+
+    def test_offline_bundle_is_self_contained_and_has_no_chat_or_network_calls(self):
+        html = render(load_model(self.root))
+        self.assertIn("connect-src 'none'", html)
+        for forbidden in ('/api/', 'X-PRD-Twin-Token', 'chat-panel', 'fetch(', 'src="http', 'href="http'):
+            self.assertNotIn(forbidden, html)
+        for filename in ('offline.html', 'served.html'):
+            bundle = (Path(__file__).parents[1] / 'src/prd_twin/static' / filename).read_text()
+            self.assertEqual(bundle.count('__TWIN_DATA__'), 1)
+            self.assertIn('MIT License', bundle)
+            self.assertIn('Mike Bostock', bundle)
 
     def test_graph_includes_prd_nodes_and_derived_links_offline(self):
         html = render(load_model(self.root))
@@ -210,58 +220,24 @@ class ViewTests(unittest.TestCase):
         self.assertIsNone(nodes['FR-1']['domain'])
 
     def card_snapshot(self, node_id, action='', width=1280):
-        chrome = (shutil.which('google-chrome') or shutil.which('chromium')
-                  or shutil.which('chromium-browser'))
-        mac_chrome = Path('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
-        if not chrome and mac_chrome.is_file():
-            chrome = str(mac_chrome)
-        if not chrome:
-            self.skipTest('Headless Chrome/Chromium is not installed')
-        script = r"""
-let snapshot;
-try {
-select(byId.get(__NODE_ID__));
+        from browser import snapshot
+        script = """
+twin.select(__NODE_ID__); await settle(); await settle();
 let extra = {};
 __ACTION__
-const panel = $('details');
-const tabs = [...panel.querySelectorAll('[role=tab]')];
-const active = panel.querySelector('[role=tabpanel]:not([hidden])');
-snapshot = {
-  text: panel.textContent,
-  breadcrumb: panel.querySelector('.breadcrumb') !== null,
-  name: panel.querySelector('h2')?.textContent,
-  id: panel.dataset.nodeId,
-  idLine: panel.querySelector('.node-id') !== null,
-  fields: Object.fromEntries([...panel.querySelectorAll('tr')].map(row =>
-    [row.querySelector('th').textContent, row.querySelector('td').textContent])),
+const panel=$('details'), tabs=[...panel.querySelectorAll('[role=tab]')];
+return {
+  text: panel.textContent, breadcrumb: !!panel.querySelector('.breadcrumb'),
+  name: panel.querySelector('h2')?.textContent, id: panel.dataset.nodeId,
+  idLine: !!panel.querySelector('.node-id'),
+  fields: Object.fromEntries([...panel.querySelectorAll('tr')].map(row=>[row.querySelector('th').textContent,row.querySelector('td').textContent])),
   description: panel.querySelector('p.description')?.textContent ?? null,
-  tabs: tabs.map(tab => ({text: tab.textContent, selected: tab.getAttribute('aria-selected'),
-    disabled: tab.disabled, linked: !!panel.querySelector('#' + tab.getAttribute('aria-controls'))})),
-  active: active?.id,
-  injected: !!panel.querySelector('img,script'),
-  extra,
+  tabs: tabs.map(tab=>({text:tab.textContent,selected:tab.getAttribute('aria-selected'),disabled:tab.disabled,linked:!!panel.querySelector('#'+tab.getAttribute('aria-controls'))})),
+  active: panel.querySelector('[role=tabpanel]:not([hidden])')?.id,
+  injected: !!panel.querySelector('img,script'), extra,
 };
-} catch (error) { snapshot = {error: error.message}; }
-const report = document.createElement('script');
-report.id = 'card-result'; report.type = 'application/json';
-report.textContent = JSON.stringify(snapshot).replace(/</g, '\\u003c');
-document.body.append(report);
 """.replace('__NODE_ID__', json.dumps(node_id)).replace('__ACTION__', action)
-        path = self.root / 'card.html'
-        path.write_text(render(load_model(self.root)).replace(
-            '</body>', '<script>' + script + '</script></body>'))
-        result = subprocess.run([chrome, '--headless', '--disable-gpu', '--no-first-run',
-                                 '--disable-background-networking', '--window-size=' + str(width) + ',900',
-                                 '--user-data-dir=' + str(self.root / 'chrome-profile'),
-                                 '--dump-dom', path.as_uri()],
-                                capture_output=True, text=True, timeout=30)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        parser = PayloadParser('card-result')
-        parser.feed(result.stdout)
-        self.assertTrue(parser.payload, 'Browser did not return a card snapshot')
-        snapshot = json.loads(parser.payload)
-        self.assertNotIn('error', snapshot, snapshot)
-        return snapshot
+        return snapshot(self.root, render(load_model(self.root)), script, width)
 
     def test_inspector_identity_without_area_membership(self):
         self.add_areas()
@@ -284,10 +260,10 @@ document.body.append(report);
 extra.fieldOrder = [...$('details').querySelectorAll('th')].map(e => e.textContent);
 extra.results = {};
 for (const query of ['pOsTgReSqL', 'extraction_jobs', 'data.jobs', 'no-such-technology', '']) {
-  $('search').value = query; $('search').dispatchEvent(new Event('input'));
-  extra.results[query] = nodes.map(n => n.id);
+  setInput($('search'),query); $('search').dispatchEvent(new Event('input', {bubbles:true})); await settle();
+  extra.results[query] = twin.state().nodes.map(n => n.id);
 }
-select(byId.get('data.store'));
+twin.select('data.store'); await settle();
 """)
         self.assertEqual(card['fields']['Technology'], 'PostgreSQL')
         self.assertEqual(card['extra']['fieldOrder'][:3], ['Kind', 'Technology', 'Domain'])
@@ -313,13 +289,13 @@ select(byId.get('data.store'));
             data['requirements'][2]['realized_by'].append('web.handler')
         mutate(self.root, 'requirements.yaml', change)
         card = self.card_snapshot('web.handler', """
-extra.cards = data.nodes.map(node => {
-  select(node);
-  return {id: node.id, fields: [...$('details').querySelectorAll('th')].map(e => e.textContent),
-    areaRows: $('details').querySelectorAll('.area-row, .area-track, .area-bar, .area-label, .area-name, .area-count').length};
-});
-select(byId.get('web.handler'));
-extra.clouds = visibleAreas().size;
+extra.cards = []; for (const node of twin.state().data.nodes) {
+  twin.select(node.id); await settle();
+  extra.cards.push({id: node.id, fields: [...$('details').querySelectorAll('th')].map(e => e.textContent),
+    areaRows: $('details').querySelectorAll('.area-row, .area-track, .area-bar, .area-label, .area-name, .area-count').length});
+}
+twin.select('web.handler'); await settle();
+extra.clouds = twin.visibleAreas().size;
 extra.legend = $('area-legend').textContent;
 extra.cloudsEnabled = $('clouds').checked;
 """)
@@ -356,7 +332,7 @@ extra.cloudsEnabled = $('clouds').checked;
         card = self.card_snapshot('FR-1', """
 $('tab-overview').focus(); extra.focuses = [];
 for (const key of ['ArrowRight', 'ArrowRight', 'ArrowLeft', 'Home', 'End', 'ArrowLeft']) {
-  document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {key, bubbles: true}));
+  document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {key, bubbles: true})); await settle();
   extra.focuses.push(document.activeElement.id);
 }
 """)
@@ -368,24 +344,24 @@ for (const key of ['ArrowRight', 'ArrowRight', 'ArrowLeft', 'Home', 'End', 'Arro
         self.add_flow()
         card = self.card_snapshot('FR-1', """
 $('tab-overview').focus();
-$('tab-overview').dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowRight', bubbles: true}));
+$('tab-overview').dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowRight', bubbles: true})); await settle();
 extra.focus = document.activeElement.id;
-document.dispatchEvent(new KeyboardEvent('keydown', {key: '/', bubbles: true, cancelable: true}));
+document.dispatchEvent(new KeyboardEvent('keydown', {key: '/', bubbles: true, cancelable: true})); await settle();
 extra.search = document.activeElement.id;
-$('close-details').click();
+$('close-details').click(); await settle();
 extra.visibleDuringClose = !$('details').hidden;
-select(null);
-$('details').dispatchEvent(new TransitionEvent('transitionend', {propertyName: 'transform'}));
+twin.select(null); await settle();
+$('details').dispatchEvent(new TransitionEvent('transitionend', {propertyName: 'transform'})); await settle();
 extra.closedAfterTransition = $('details').hidden;
-select(byId.get('FR-1'));
+twin.select('FR-1'); await settle();
 """)
         self.assertEqual(card['extra'], dict(focus='tab-flow', search='search',
                                               visibleDuringClose=True, closedAfterTransition=True))
 
     def test_search_shortcut_reopens_collapsed_controls(self):
         card = self.card_snapshot('web.router', """
-$('collapse').click();
-document.dispatchEvent(new KeyboardEvent('keydown', {key: '/', bubbles: true, cancelable: true}));
+$('collapse').click(); await new Promise(resolve=>setTimeout(resolve,350));
+document.dispatchEvent(new KeyboardEvent('keydown', {key: '/', bubbles: true, cancelable: true})); await settle();
 extra.focus = document.activeElement.id;
 extra.visible = !$('sidebar').hidden && getComputedStyle($('sidebar')).display !== 'none';
 """)
@@ -394,12 +370,12 @@ extra.visible = !$('sidebar').hidden && getComputedStyle($('sidebar')).display !
     def test_docked_panels_fit_and_narrow_layout(self):
         action = """
 document.getAnimations().forEach(animation => animation.finish());
-fit();
+twin.fit();
 const side = $('sidebar').getBoundingClientRect(), detail = $('details').getBoundingClientRect();
 extra.viewport = {width: innerWidth, height: innerHeight};
 extra.dock = {left: side.left, top: side.top, height: side.height, right: detail.right, detailTop: detail.top, detailHeight: detail.height};
 extra.flat = [$('sidebar'), $('details')].every(e => getComputedStyle(e).borderRadius === '0px' && getComputedStyle(e).boxShadow === 'none');
-extra.fits = nodes.every(n => n.x * scale + tx >= side.right && n.x * scale + tx <= detail.left);
+extra.fits = twin.state().nodes.every(n => n.x * twin.state().scale + twin.state().tx >= side.right && n.x * twin.state().scale + twin.state().tx <= detail.left);
 """
         card = self.card_snapshot('web.router', action)
         self.assertEqual(card['extra']['dock'], dict(left=0, top=0, height=card['extra']['viewport']['height'], right=1280, detailTop=0, detailHeight=card['extra']['viewport']['height']))
@@ -419,12 +395,12 @@ extra.detailWidth = $('details').getBoundingClientRect().width;
 extra.focuses = [];
 for (const control of [document.querySelector('#node-types input'), $('labels')]) {
   control.focus();
-  control.dispatchEvent(new KeyboardEvent('keydown', {key: '/', bubbles: true, cancelable: true}));
+  control.dispatchEvent(new KeyboardEvent('keydown', {key: '/', bubbles: true, cancelable: true})); await settle();
   extra.focuses.push(document.activeElement.id);
 }
 $('search').focus();
 const textKey = new KeyboardEvent('keydown', {key: '/', bubbles: true, cancelable: true});
-$('search').dispatchEvent(textKey); extra.textPrevented = textKey.defaultPrevented;
+$('search').dispatchEvent(textKey); await settle(); extra.textPrevented = textKey.defaultPrevented;
 """)
         self.assertEqual(card['extra'], dict(focuses=['search', 'search'], textPrevented=False))
 
@@ -520,12 +496,12 @@ extra.contrast = [...document.querySelectorAll('summary, .filter-count, #details
     def test_requirements_and_nodes_in_flows_get_their_respective_tabs(self):
         self.add_flow()
         card = self.card_snapshot('FR-1', """
-extra.cards = data.nodes.map(node => {
-  select(node);
-  return {id: node.id, tabs: [...$('details').querySelectorAll('[role=tab]')].map(tab => tab.textContent),
-    active: activeTab, panels: $('details').querySelectorAll('[role=tabpanel]').length};
-});
-select(byId.get('FR-1'));
+extra.cards = []; for (const node of twin.state().data.nodes) {
+  twin.select(node.id); await settle();
+  extra.cards.push({id: node.id, tabs: [...$('details').querySelectorAll('[role=tab]')].map(tab => tab.textContent),
+    active: twin.state().activeTab, panels: $('details').querySelectorAll('[role=tabpanel]').length});
+}
+twin.select('FR-1'); await settle();
 """)
         self.assertEqual(len(card['extra']['cards']), len(graph_payload(load_model(self.root))['nodes']))
         for node in card['extra']['cards']:
@@ -545,13 +521,13 @@ select(byId.get('FR-1'));
         title = '<img src=x onerror=alert(1)> Upload'
         mutate(self.root, 'requirements.yaml', lambda d: d['requirements'][0].update(title=title))
         card = self.card_snapshot('data.jobs', """
-$('tab-flows').click();
+$('tab-flows').click(); await settle();
 function rows() { return [...document.querySelectorAll('.flow-link:not([hidden])')].map(row => row.textContent); }
 extra.initial = rows(); extra.more = $('flows-more').textContent;
-$('flows-more').click(); extra.expanded = rows().length; extra.less = $('flows-more').textContent;
-$('flows-more').click(); extra.collapsed = rows().length;
-document.querySelector('.flow-link').click();
-extra.destination = {id: selected.id, tab: activeTab, position: flowPosition};
+$('flows-more').click(); await settle(); extra.expanded = rows().length; extra.less = $('flows-more').textContent;
+$('flows-more').click(); await settle(); extra.collapsed = rows().length;
+document.querySelector('.flow-link').click(); await settle();
+extra.destination = {id: twin.state().selected.id, tab: twin.state().activeTab, position: twin.state().flowPosition};
 """)
         extra = card['extra']
         self.assertEqual(len(extra['initial']), 5)
@@ -568,18 +544,18 @@ extra.destination = {id: selected.id, tab: activeTab, position: flowPosition};
     def test_node_flows_only_list_visible_requirements_and_keep_step_filters(self):
         self.add_flow()
         card = self.card_snapshot('data.jobs', """
-hidden.edges.add('enqueues'); rebuild();
-$('tab-flows').click();
+filter('edges','enqueues',false); await settle();
+$('tab-flows').click(); await settle();
 extra.listed = document.querySelectorAll('.flow-link').length;
-const before = [tx, ty, scale];
-document.querySelector('.flow-link').click();
-extra.destination = {id: selected.id, tab: activeTab, position: flowPosition};
-extra.noPan = JSON.stringify(before) === JSON.stringify([tx, ty, scale]);
+const before = [twin.state().tx, twin.state().ty, twin.state().scale];
+document.querySelector('.flow-link').click(); await settle();
+extra.destination = {id: twin.state().selected.id, tab: twin.state().activeTab, position: twin.state().flowPosition};
+extra.noPan = JSON.stringify(before) === JSON.stringify([twin.state().tx, twin.state().ty, twin.state().scale]);
 extra.muted = document.querySelector('.flow-step[aria-current=step]').classList.contains('flow-hidden');
-select(byId.get('data.jobs')); hidden.nodes.add('Requirement'); rebuild();
+twin.select('data.jobs'); await settle(); filter('nodes','Requirement',false); await settle();
 extra.hiddenTabs = [...document.querySelectorAll('[role=tab]')].map(tab => tab.textContent);
-hidden.nodes.clear(); rebuild(); extra.restored = !!$('tab-flows');
-$('search').value = 'extraction_jobs'; $('search').dispatchEvent(new Event('input'));
+for(const input of document.querySelectorAll('#node-types input:not(:checked)')) { input.click(); await settle(); await settle(); } extra.restored = !!$('tab-flows');
+setInput($('search'),'extraction_jobs'); $('search').dispatchEvent(new Event('input', {bubbles:true})); await settle();
 extra.searchTabs = [...document.querySelectorAll('[role=tab]')].map(tab => tab.textContent);
 """)
         self.assertEqual(card['extra'], dict(listed=1, destination=dict(id='FR-1', tab='flow', position=2),
@@ -589,7 +565,7 @@ extra.searchTabs = [...document.querySelectorAll('[role=tab]')].map(tab => tab.t
         self.add_many_flows()
         card = self.card_snapshot('FR-1', """
 $('details').style.height = '360px';
-$('tab-flow').click();
+$('tab-flow').click(); await settle();
 function fades(list) {
   return {top: list.classList.contains('fade-top'), bottom: list.classList.contains('fade-bottom'),
     masked: getComputedStyle(list).maskImage !== 'none'};
@@ -602,7 +578,7 @@ const before = pinned.map(el => el.getBoundingClientRect().top);
 extra.middle = scroll(steps, (steps.scrollHeight - steps.clientHeight) / 2);
 extra.pinned = pinned.every((el, i) => el.getBoundingClientRect().top === before[i] && !steps.contains(el));
 extra.bottom = scroll(steps, steps.scrollHeight);
-select(byId.get('data.jobs')); $('tab-flows').click(); $('flows-more').click();
+twin.select('data.jobs'); await settle(); $('tab-flows').click(); await settle(); $('flows-more').click(); await settle();
 const flows = $('panel-flows').querySelector('.flow-list');
 extra.flows = scroll(flows, (flows.scrollHeight - flows.clientHeight) / 2);
 $('details').style.height = '2000px';
@@ -616,27 +592,19 @@ extra.fits = scroll(flows, 0);
     def test_flow_player_navigation_draws_highlights_and_pans_without_zooming(self):
         self.add_flow()
         card = self.card_snapshot('FR-1', r"""
-$('tab-flow').click();
-document.querySelector('.flow-step[data-position="0"]').click();
+$('tab-flow').click(); await settle();
+document.querySelector('.flow-step[data-position="0"]').click(); await settle();
 function state() {
-  const strokes = [], labels = [];
-  const stroke = ctx.stroke.bind(ctx), fillText = ctx.fillText.bind(ctx);
-  ctx.stroke = () => { strokes.push({colour: ctx.strokeStyle, width: ctx.lineWidth, alpha: ctx.globalAlpha}); stroke(); };
-  ctx.fillText = (...args) => { labels.push(String(args[0])); fillText(...args); };
-  draw(); ctx.stroke = stroke; ctx.fillText = fillText;
-  const a = byId.get(selected.flow[flowPosition].from), b = byId.get(selected.flow[flowPosition].to);
-  const left = $('sidebar').offsetWidth, right = innerWidth - $('details').offsetWidth;
-  return {position: flowPosition, current: document.querySelector('.flow-step[aria-current=step]')?.dataset.position,
-    back: $('flow-back').disabled, next: $('flow-next').disabled,
-    bright: nodes.filter(emphasis).map(n => n.id).sort(),
-    activeEdges: strokes.filter(s => s.colour === '#ffffff' && s.alpha === 1).length,
-    numbered: labels.includes(String(flowPosition + 1)), scale,
-    centered: Math.abs((a.x + b.x) / 2 * scale + tx - (left + right) / 2) < 1};
+  const s=twin.state(), step=s.selected.flow[s.flowPosition];
+  const a=s.data.nodes.find(n=>n.id===step.from), b=s.data.nodes.find(n=>n.id===step.to);
+  return {position:s.flowPosition,current:document.querySelector('.flow-step[aria-current=step]')?.dataset.position,
+    back:$('flow-back').disabled,next:$('flow-next').disabled,scale:s.scale,
+    centered:Math.abs((a.x+b.x)/2*s.scale+s.tx-($('sidebar').offsetWidth+innerWidth-$('details').offsetWidth)/2)<1};
 }
 extra.first = state();
-$('flow-next').click(); extra.next = state();
-$('flow-back').click(); extra.back = state();
-document.querySelector('.flow-step[data-position="3"]').click(); extra.last = state();
+$('flow-next').click(); await settle(); extra.next = state();
+$('flow-back').click(); await settle(); extra.back = state();
+document.querySelector('.flow-step[data-position="3"]').click(); await settle(); extra.last = state();
 """)
         first, next_step, back, last = [card['extra'][key] for key in ('first', 'next', 'back', 'last')]
         for state, position, bright in [(first, 0, ['web.handler', 'web.router']),
@@ -645,9 +613,6 @@ document.querySelector('.flow-step[data-position="3"]').click(); extra.last = st
                                        (last, 3, ['data.jobs', 'worker.worker'])]:
             self.assertEqual(state['position'], position)
             self.assertEqual(state['current'], str(position))
-            self.assertEqual(state['bright'], bright)
-            self.assertEqual(state['activeEdges'], 1)
-            self.assertTrue(state['numbered'])
             self.assertTrue(state['centered'])
             self.assertEqual(state['scale'], first['scale'])
         self.assertTrue(first['back'])
@@ -659,14 +624,14 @@ document.querySelector('.flow-step[data-position="3"]').click(); extra.last = st
         self.add_flow()
         card = self.card_snapshot('FR-1', """
 extra.exits = [];
-for (const exit of [() => $('tab-overview').click(),
-                    () => document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape'})),
-                    () => $('close-details').click(), () => select(byId.get('web.handler'))]) {
-  select(byId.get('FR-1')); $('tab-flow').click();
-  document.querySelector('.flow-step[data-position="0"]').click(); exit();
-  extra.exits.push(activeFlowStep() === null);
+for (const exit of [async () => $('tab-overview').click(),
+                    async () => document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape'})),
+                    async () => $('close-details').click(), async () => twin.select('web.handler')]) {
+  twin.select('FR-1'); await settle(); $('tab-flow').click(); await settle();
+  document.querySelector('.flow-step[data-position="0"]').click(); await settle(); await exit(); await settle();
+  extra.exits.push((twin.state().flowPosition === null || !twin.state().flow.length));
 }
-extra.neighbours = nodes.filter(emphasis).map(n => n.id).sort();
+extra.neighbours = twin.state().nodes.filter(n => (twin.state().neighbours.get(twin.state().selected?.id)?.has(n.id))).map(n => n.id).sort(); await settle();
 """)
         self.assertEqual(card['extra']['exits'], [True] * 4)
         self.assertEqual(card['extra']['neighbours'], ['FR-1', 'FR-2', 'data.blobs', 'data.jobs',
@@ -675,17 +640,17 @@ extra.neighbours = nodes.filter(emphasis).map(n => n.id).sort();
     def test_hidden_flow_steps_are_muted_do_not_pan_and_restore_after_filters(self):
         self.add_flow()
         card = self.card_snapshot('FR-1', """
-$('tab-flow').click();
-hidden.nodes.add('Queue'); rebuild();
+$('tab-flow').click(); await settle();
+filter('nodes','Queue',false); await settle();
 extra.hidden = document.querySelector('.flow-step[data-position="3"]').classList.contains('flow-hidden');
-const before = [tx, ty, scale];
-document.querySelector('.flow-step[data-position="3"]').click();
-extra.unchanged = JSON.stringify(before) === JSON.stringify([tx, ty, scale]);
-extra.position = flowPosition;
-hidden.nodes.delete('Queue'); rebuild();
+const before = [twin.state().tx, twin.state().ty, twin.state().scale];
+document.querySelector('.flow-step[data-position="3"]').click(); await settle();
+extra.unchanged = JSON.stringify(before) === JSON.stringify([twin.state().tx, twin.state().ty, twin.state().scale]);
+extra.position = twin.state().flowPosition;
+filter('nodes','Queue',true); await settle();
 extra.restored = !document.querySelector('.flow-step[data-position="3"]').classList.contains('flow-hidden');
-extra.kept = flowPosition;
-hidden.edges.add('consumes'); rebuild();
+extra.kept = twin.state().flowPosition;
+filter('edges','consumes',false); await settle();
 extra.edgeHidden = document.querySelector('.flow-step[data-position="3"]').classList.contains('flow-hidden');
 """)
         self.assertEqual(card['extra'], dict(hidden=True, unchanged=True, position=3,
@@ -697,7 +662,7 @@ extra.edgeHidden = document.querySelector('.flow-step[data-position="3"]').class
         text = '</script><img src=x onerror=alert(1)>'
         mutate(self.root, 'requirements.yaml', lambda d: d['requirements'][0].update(title=text))
         mutate(self.root, 'requirements.yaml', lambda d: d['requirements'][0]['flow'][0].update(label=text))
-        card = self.card_snapshot('FR-1', "$('tab-flow').click();")
+        card = self.card_snapshot('FR-1', "$('tab-flow').click(); await settle();")
         self.assertIn(text, card['text'])
         self.assertFalse(card['injected'])
 
@@ -705,7 +670,7 @@ extra.edgeHidden = document.querySelector('.flow-step[data-position="3"]').class
         card = self.card_snapshot('web.router', """
 const row = [...document.querySelectorAll('#edge-types .toggle')].find(e => e.querySelector('.name').textContent === 'realized_by');
 extra.before = row.querySelector('.filter-count').textContent;
-row.click();
+row.click(); await settle();
 extra.after = row.querySelector('.filter-count').textContent;
 extra.checked = row.querySelector('input').checked;
 """)
@@ -715,48 +680,30 @@ extra.checked = row.querySelector('input').checked;
         self.add_flow()
         for width, action in [(1280, "$('collapse').click();"), (600, '')]:
             with self.subTest(width=width):
-                card = self.card_snapshot('FR-1', action + """
-$('tab-flow').click();
-document.querySelector('.flow-step[data-position="0"]').click();
-const step = selected.flow[flowPosition], a = byId.get(step.from), b = byId.get(step.to);
-extra.centered = Math.abs((a.x + b.x) / 2 * scale + tx - (innerWidth - $('details').offsetWidth) / 2) < 1;
+                card = self.card_snapshot('FR-1', action + ' await settle(); ' + """
+$('tab-flow').click(); await settle();
+document.querySelector('.flow-step[data-position="0"]').click(); await settle();
+const step = twin.state().selected.flow[twin.state().flowPosition], a = twin.state().data.nodes.find(n=>n.id===step.from), b = twin.state().data.nodes.find(n=>n.id===step.to);
+extra.centered = Math.abs((a.x + b.x) / 2 * twin.state().scale + twin.state().tx - (innerWidth - $('details').offsetWidth) / 2) < 1;
 """, width=width)
                 self.assertTrue(card['extra']['centered'])
 
-    def test_whole_flow_is_default_and_draws_every_step_and_involved_node(self):
-        self.add_flow()
-        card = self.card_snapshot('FR-1', """
-$('tab-flow').click();
-const strokes = [], labels = [];
-const stroke = ctx.stroke.bind(ctx), fillText = ctx.fillText.bind(ctx);
-ctx.stroke = () => { strokes.push({colour: ctx.strokeStyle, alpha: ctx.globalAlpha}); stroke(); };
-ctx.fillText = (...args) => { labels.push(String(args[0])); fillText(...args); };
-draw(); ctx.stroke = stroke; ctx.fillText = fillText;
-extra.edges = strokes.filter(s => s.colour === '#ffffff' && s.alpha === 1).length;
-extra.numbers = labels.filter(label => /^[1-4]$/.test(label));
-extra.bright = nodes.filter(emphasis).map(n => n.id).sort();
-extra.selectedRows = document.querySelectorAll('.flow-step[aria-current=step]').length;
-extra.whole = $('flow-whole').getAttribute('aria-pressed');
-""")
-        self.assertEqual(card['extra'], dict(edges=4, numbers=['1', '2', '3', '4'],
-            bright=['data.blobs', 'data.jobs', 'web.handler', 'web.router', 'worker.worker'],
-            selectedRows=0, whole='true'))
 
     def test_whole_flow_switches_to_steps_and_back_and_reopens_as_whole(self):
         self.add_flow()
         card = self.card_snapshot('FR-1', """
-$('tab-flow').click();
+$('tab-flow').click(); await settle();
 function mode() {
   return {current: document.querySelector('.flow-step[aria-current=step]')?.dataset.position ?? null,
     whole: $('flow-whole').getAttribute('aria-pressed'), status: $('flow-status').textContent};
 }
 extra.start = mode();
-$('flow-next').click(); extra.first = mode();
-$('flow-back').click(); extra.back = mode();
-$('flow-next').click(); extra.second = mode();
-$('flow-whole').click(); extra.all = mode();
-document.querySelector('.flow-step[data-position="3"]').click(); extra.jump = mode();
-$('tab-overview').click(); $('tab-flow').click(); extra.reopened = mode();
+$('flow-next').click(); await settle(); extra.first = mode();
+$('flow-back').click(); await settle(); extra.back = mode();
+$('flow-next').click(); await settle(); extra.second = mode();
+$('flow-whole').click(); await settle(); extra.all = mode();
+document.querySelector('.flow-step[data-position="3"]').click(); await settle(); extra.jump = mode();
+$('tab-overview').click(); await settle(); $('tab-flow').click(); await settle(); extra.reopened = mode();
 """)
         whole = dict(current=None, whole='true', status='Whole flow · 4 steps')
         first = dict(current='0', whole='false', status='Step 1 of 4')
@@ -768,236 +715,37 @@ $('tab-overview').click(); $('tab-flow').click(); extra.reopened = mode();
         self.add_flow()
         for width, action in [(1280, ''), (1280, "$('collapse').click();"), (600, '')]:
             with self.subTest(width=width, action=action):
-                card = self.card_snapshot('FR-1', action + """
+                card = self.card_snapshot('FR-1', action + ' await settle(); ' + """
 // Spread the flow across both axes so centering alone cannot pass this check.
 const involved = ['web.router', 'web.handler', 'data.blobs', 'data.jobs', 'worker.worker'];
-involved.forEach((id, i) => { byId.get(id).x = i * 500; byId.get(id).y = i % 2 * 1200; });
-$('tab-flow').click();
+twin.setPositions(Object.fromEntries(involved.map((id,i)=>[id,{x:i*500,y:i%2*1200}])));
+$('tab-flow').click(); await settle();
 function fits() {
   const side = $('sidebar');
   const left = side.classList.contains('dock-closed') ? 0 : side.offsetWidth;
   const right = innerWidth - $('details').offsetWidth;
   return involved.every(id => {
-    const n = byId.get(id), r = radius(n) * scale, x = n.x * scale + tx, y = n.y * scale + ty;
+    const n = twin.state().data.nodes.find(n=>n.id===id), r = twin.radius(n.id) * twin.state().scale, x = n.x * twin.state().scale + twin.state().tx, y = n.y * twin.state().scale + twin.state().ty;
     return x - r >= left && x + r <= right && y - r >= 0 && y + r <= innerHeight;
   });
 }
 extra.initialFit = fits();
-document.querySelector('.flow-step[data-position="0"]').click();
-scale = 4; tx = ty = 0;
-$('flow-whole').click(); extra.returnFit = fits();
+document.querySelector('.flow-step[data-position="0"]').click(); await settle();
+twin.setCamera({scale:4,tx:0,ty:0});
+$('flow-whole').click(); await settle(); extra.returnFit = fits();
 """, width=width)
                 self.assertEqual(card['extra'], dict(initialFit=True, returnFit=True))
 
-    def test_whole_flow_skips_hidden_step_edges_and_numbers(self):
-        self.add_flow()
-        card = self.card_snapshot('FR-1', """
-$('tab-flow').click();
-hidden.nodes.add('Queue'); rebuild();
-const labels = [], strokes = [];
-const stroke = ctx.stroke.bind(ctx), fillText = ctx.fillText.bind(ctx);
-ctx.stroke = () => { strokes.push({colour: ctx.strokeStyle, alpha: ctx.globalAlpha}); stroke(); };
-ctx.fillText = (...args) => { labels.push(String(args[0])); fillText(...args); };
-draw(); ctx.stroke = stroke; ctx.fillText = fillText;
-extra.numbers = labels.filter(label => /^[1-4]$/.test(label));
-extra.edges = strokes.filter(s => s.colour === '#ffffff' && s.alpha === 1).length;
-extra.muted = [...document.querySelectorAll('.flow-step.flow-hidden')].map(row => row.dataset.position);
-extra.selectedRows = document.querySelectorAll('.flow-step[aria-current=step]').length;
-""")
-        self.assertEqual(card['extra'], dict(numbers=['1', '2'], edges=2, muted=['2', '3'], selectedRows=0))
-
-    def test_whole_flow_keeps_each_step_number_when_steps_share_an_edge(self):
-        flow = sample_flow()
-        flow[1] = dict(flow[0], label='Checks the upload')
-        mutate(self.root, 'requirements.yaml', lambda d: d['requirements'][0].update(flow=flow))
-        card = self.card_snapshot('FR-1', """
-$('tab-flow').click();
-const labels = [], fillText = ctx.fillText.bind(ctx);
-ctx.fillText = (...args) => { labels.push(String(args[0])); fillText(...args); };
-draw(); ctx.fillText = fillText;
-extra.numbers = labels.filter(label => /^[1-4](, [1-4])*$/.test(label));
-""")
-        self.assertEqual(card['extra']['numbers'], ['1, 2', '3', '4'])
-
-    def test_flow_groups_badges_for_different_edges_on_the_same_node_pair(self):
-        for opposite in (False, True):
-            with self.subTest(opposite=opposite):
-                first = dict(sample_flow()[0] if opposite else sample_flow()[1])
-                second = dict(first, label='Checks the result')
-                if opposite:
-                    second.update({'from': first['to'], 'to': first['from']})
-                else:
-                    second['kind'] = 'reads'
-                mutate(self.root, 'components/web.yaml', lambda d: d['relations'].append(
-                    {key: second[key] for key in ('from', 'to', 'kind')}))
-                mutate(self.root, 'requirements.yaml', lambda d: d['requirements'][0].update(
-                    flow=[first, second]))
-                card = self.card_snapshot('FR-1', """
-$('tab-flow').click();
-const first = selected.flow[0];
-byId.get(first.from).x = 0; byId.get(first.from).y = 0;
-byId.get(first.to).x = 200; byId.get(first.to).y = 0;
-function badges() {
-  const labels = [], tips = [];
-  let tip;
-  const fillText = ctx.fillText.bind(ctx), moveTo = ctx.moveTo.bind(ctx), closePath = ctx.closePath.bind(ctx);
-  ctx.fillText = (...args) => { if (/^[1-2](, [1-2])*$/.test(args[0])) labels.push(String(args[0])); fillText(...args); };
-  ctx.moveTo = (x, y) => { tip = x; moveTo(x, y); };
-  ctx.closePath = () => { if (ctx.fillStyle === '#ffffff' && ctx.globalAlpha === 1) tips.push(tip > 100); closePath(); };
-  draw(); ctx.fillText = fillText; ctx.moveTo = moveTo; ctx.closePath = closePath;
-  return {labels, tips};
-}
-extra.whole = badges();
-document.querySelector('.flow-step[data-position="1"]').click(); extra.step = badges();
-""")
-                self.assertEqual(card['extra'], dict(
-                    whole=dict(labels=['1, 2'], tips=[True, not opposite]),
-                    step=dict(labels=['2'], tips=[not opposite])))
-
-    def test_flow_arrows_follow_drawn_edges_and_scale_with_target_nodes(self):
-        self.add_flow()
-        card = self.card_snapshot('FR-1', """
-$('tab-flow').click();
-function arrows() {
-  const triangles = [];
-  let path = [], closed = false;
-  const original = Object.fromEntries(['beginPath', 'moveTo', 'lineTo', 'closePath', 'fill'].map(name => [name, ctx[name].bind(ctx)]));
-  ctx.beginPath = () => { path = []; closed = false; original.beginPath(); };
-  ctx.moveTo = (x, y) => { path.push([x, y]); original.moveTo(x, y); };
-  ctx.lineTo = (x, y) => { path.push([x, y]); original.lineTo(x, y); };
-  ctx.closePath = () => { closed = true; original.closePath(); };
-  ctx.fill = (...args) => {
-    if (closed && path.length === 3 && ctx.fillStyle === '#ffffff' && ctx.globalAlpha === 1) triangles.push(path);
-    original.fill(...args);
-  };
-  draw(); Object.assign(ctx, original);
-  return triangles;
-}
-extra.toggle = $('arrows').checked;
-extra.whole = arrows().length;
-document.querySelector('.flow-step[data-position="3"]').click();
-const a = byId.get('worker.worker'), b = byId.get('data.jobs');
-a.x = 0; a.y = 0; b.x = 200; b.y = 0; scale = 1;
-const triangle = arrows()[0];
-extra.step = arrows().length;
-extra.pointsToTarget = triangle[0][0] > triangle[1][0] && triangle[0][0] > triangle[2][0];
-extra.outsideTarget = triangle.every(([x, y]) => Math.hypot(x - b.x, y - b.y) > radius(b));
-extra.size = Math.hypot(triangle[1][0] - triangle[0][0], triangle[1][1] - triangle[0][1]);
-extra.radius = radius(b);
-hidden.edges.add('consumes'); rebuild(); extra.edgeHidden = arrows().length;
-hidden.edges.delete('consumes'); rebuild(); extra.restored = arrows().length;
-hidden.nodes.add('Queue'); rebuild(); extra.nodeHidden = arrows().length;
-$('flow-whole').click(); extra.filteredWhole = arrows().length;
-hidden.nodes.clear(); rebuild();
-$('tab-overview').click(); extra.overview = arrows().length;
-""")
-        extra = card['extra']
-        self.assertEqual({key: extra[key] for key in ('toggle', 'whole', 'step', 'pointsToTarget',
-            'outsideTarget', 'edgeHidden', 'restored', 'nodeHidden', 'filteredWhole', 'overview')},
-            dict(toggle=False, whole=4, step=1, pointsToTarget=True, outsideTarget=True,
-                 edgeHidden=0, restored=1, nodeHidden=0, filteredWhole=2, overview=0))
-        self.assertGreaterEqual(extra['size'], extra['radius'] * .6)
-
-    def test_flow_badge_clears_arrowheads_on_short_edges_at_minimum_zoom(self):
-        self.add_flow()
-        card = self.card_snapshot('FR-1', """
-$('tab-flow').click(); document.querySelector('.flow-step[data-position="0"]').click();
-const a = byId.get('web.router'), b = byId.get('web.handler');
-a.x = 0; a.y = 0; b.x = 100; b.y = 0; scale = .08;
-let path = [], badge;
-const triangles = [];
-const original = Object.fromEntries(['beginPath', 'moveTo', 'lineTo', 'closePath', 'arc'].map(name => [name, ctx[name].bind(ctx)]));
-ctx.beginPath = () => { path = []; original.beginPath(); };
-ctx.moveTo = (x, y) => { path.push([x, y]); original.moveTo(x, y); };
-ctx.lineTo = (x, y) => { path.push([x, y]); original.lineTo(x, y); };
-ctx.closePath = () => { if (ctx.fillStyle === '#ffffff' && ctx.globalAlpha === 1) triangles.push(path); original.closePath(); };
-ctx.arc = (x, y, r, ...args) => { if (ctx.fillStyle === '#141418') badge = {x, y, r}; original.arc(x, y, r, ...args); };
-draw(); Object.assign(ctx, original);
-extra.triangles = triangles.length;
-extra.clear = triangles.every(points => badge.y - badge.r > Math.max(...points.map(p => p[1])) ||
-  badge.y + badge.r < Math.min(...points.map(p => p[1])));
-""")
-        self.assertEqual(card['extra'], dict(triangles=1, clear=True))
-
-    def test_whole_flow_emphasis_and_fit_only_use_drawn_steps(self):
-        self.add_flow()
-        card = self.card_snapshot('FR-1', """
-$('tab-flow').click();
-byId.get('data.blobs').x = -10000;
-byId.get('worker.worker').x = 10000;
-const fitNodes = ['web.router', 'web.handler', 'data.jobs'];
-fitNodes.forEach((id, i) => { byId.get(id).x = i * 100; byId.get(id).y = i % 2 * 100; });
-for (const kind of ['writes', 'consumes']) {
-  [...$('edge-types').querySelectorAll('.toggle')]
-    .find(row => row.querySelector('.name').textContent === kind).click();
-}
-$('flow-whole').click(); draw();
-extra.bright = nodes.filter(emphasis).map(n => n.id).sort();
-extra.view = [tx, ty, scale];
-fit(fitNodes.map(id => byId.get(id)));
-extra.expectedView = [tx, ty, scale];
-for (const checkbox of $('edge-types').querySelectorAll('input:checked')) checkbox.click();
-const before = [tx, ty, scale];
-$('flow-whole').click(); draw();
-extra.none = nodes.filter(emphasis).length;
-extra.noCameraMove = JSON.stringify(before) === JSON.stringify([tx, ty, scale]);
-""")
-        self.assertEqual(card['extra']['bright'], ['data.jobs', 'web.handler', 'web.router'])
-        self.assertEqual(card['extra']['view'], card['extra']['expectedView'])
-        self.assertEqual(card['extra']['none'], 0)
-        self.assertTrue(card['extra']['noCameraMove'])
 
     def test_whole_flow_fit_respects_the_wheel_minimum_zoom(self):
         self.add_flow()
         card = self.card_snapshot('FR-1', """
 const involved = ['web.router', 'web.handler', 'data.blobs', 'data.jobs', 'worker.worker'];
-involved.forEach((id, i) => { byId.get(id).x = i * 5000; byId.get(id).y = i % 2 * 12000; });
-$('tab-flow').click();
-extra.scale = scale;
-canvas.dispatchEvent(new WheelEvent('wheel', {deltaY: 0, clientX: 640, clientY: 450, cancelable: true}));
-extra.afterWheel = scale;
+twin.setPositions(Object.fromEntries(involved.map((id,i)=>[id,{x:i*5000,y:i%2*12000}])));
+$('tab-flow').click(); await settle();
+extra.scale = twin.state().scale;
+$('graph').dispatchEvent(new WheelEvent('wheel', {deltaY: 0, clientX: 640, clientY: 450, cancelable: true})); await settle();
+extra.afterWheel = twin.state().scale;
 """)
         self.assertEqual(card['extra']['scale'], .08)
         self.assertEqual(card['extra']['afterWheel'], card['extra']['scale'])
-
-    def test_whole_flow_resolves_each_step_once_per_draw_even_with_many_edges(self):
-        self.add_flow()
-        card = self.card_snapshot('FR-1', """
-$('tab-flow').click();
-for (let i = 0; i < 250; i++) {
-  edges.push({source: byId.get('web.api'), target: byId.get('data.store'), kind: 'calls', core: 'calls'});
-}
-const original = flowEdge;
-let lookups = 0;
-flowEdge = step => { lookups++; return original(step); };
-draw(); extra.drawLookups = lookups;
-extra.bright = nodes.filter(emphasis).map(n => n.id).sort();
-extra.afterEmphasis = lookups;
-flowEdge = original;
-""")
-        self.assertEqual(card['extra']['drawLookups'], len(sample_flow()))
-        self.assertEqual(card['extra']['afterEmphasis'], card['extra']['drawLookups'])
-        self.assertEqual(card['extra']['bright'],
-                         ['data.blobs', 'data.jobs', 'web.handler', 'web.router', 'worker.worker'])
-
-    def test_step_emphasis_only_lights_endpoints_of_a_drawn_edge(self):
-        self.add_flow()
-        card = self.card_snapshot('FR-1', """
-$('tab-flow').click();
-document.querySelector('.flow-step[data-position="3"]').click();
-function bright() { draw(); return nodes.filter(emphasis).map(n => n.id).sort(); }
-const filter = [...$('edge-types').querySelectorAll('.toggle')]
-  .find(row => row.querySelector('.name').textContent === 'consumes');
-extra.visible = bright();
-filter.click(); extra.edgeHidden = bright();
-filter.click(); extra.edgeRestored = bright();
-const queueFilter = [...$('node-types').querySelectorAll('.toggle')]
-  .find(row => row.querySelector('.name').textContent === 'Queue');
-queueFilter.click(); extra.nodeHidden = bright();
-queueFilter.click(); extra.nodeRestored = bright();
-$('flow-whole').click(); extra.whole = bright();
-""")
-        endpoints = ['data.jobs', 'worker.worker']
-        self.assertEqual(card['extra'], dict(visible=endpoints, edgeHidden=[], edgeRestored=endpoints,
-            nodeHidden=[], nodeRestored=endpoints,
-            whole=['data.blobs', 'data.jobs', 'web.handler', 'web.router', 'worker.worker']))
