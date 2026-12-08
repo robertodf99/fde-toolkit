@@ -42,10 +42,17 @@ def make_server(model, agent, port=0, timeout=180, agent_model=None):
                 except ProcessLookupError:
                     pass
 
-        def server_close(self):
+        def cancel_agent(self):
             with self.lifecycle:
                 self.closing = True
                 self.kill_agent()
+
+        def shutdown(self):
+            self.cancel_agent()
+            super().shutdown()
+
+        def server_close(self):
+            self.cancel_agent()
             super().server_close()
 
     class Handler(BaseHTTPRequestHandler):

@@ -2,6 +2,7 @@
 
 import argparse
 import math
+import signal
 from pathlib import Path
 import sys
 import sqlite3
@@ -54,12 +55,18 @@ def main(argv=None):
             from .serve import make_server
             agent = find_agent(args.agent)
             server, url = make_server(model, agent, args.port or 0, args.timeout or 180, args.model)
-            with server:
+            def stop_server(_signum, _frame):
+                raise KeyboardInterrupt
+            previous_sigterm = signal.getsignal(signal.SIGTERM)
+            try:
+                signal.signal(signal.SIGTERM, stop_server)
                 print(url, flush=True)
-                try:
-                    server.serve_forever()
-                except KeyboardInterrupt:
-                    pass
+                server.serve_forever()
+            except KeyboardInterrupt:
+                pass
+            finally:
+                server.server_close()
+                signal.signal(signal.SIGTERM, previous_sigterm)
         elif args.command == 'view':
             path = args.out if args.out else model.root / '.prd-twin/build/twin.html'
             path.parent.mkdir(parents=True, exist_ok=True)

@@ -128,6 +128,29 @@ class ServerTests(unittest.TestCase):
         for pid in (record['pid'],record['child']):
             with self.assertRaises(ProcessLookupError):os.kill(pid,0)
 
+    def test_shutdown_kills_the_running_agent_process_group(self):
+        os.environ['FAKE_MODE']='sleep'
+        server,url=make_server(load_model(self.root),'claude',0,10)
+        self.addCleanup(server.server_close);self.addCleanup(server.shutdown)
+        threading.Thread(target=server.serve_forever,daemon=True).start()
+        parsed=urlsplit(url)
+        def ask():
+            connection=http.client.HTTPConnection('127.0.0.1',parsed.port,timeout=5)
+            try:
+                connection.request('POST','/api/ask',json.dumps({'question':'Question'}),
+                    {'Origin':'http://'+parsed.netloc,'Content-Type':'application/json','X-PRD-Twin-Token':parse_qs(parsed.query)['token'][0]})
+                connection.getresponse().read()
+            except (OSError,http.client.HTTPException):
+                pass
+            finally:
+                connection.close()
+        request=threading.Thread(target=ask,daemon=True);request.start()
+        record=self.wait_for_agent()
+        server.shutdown();request.join(.25)
+        self.assertFalse(request.is_alive(),'shutdown must cancel the agent before returning')
+        for pid in (record['pid'],record['child']):
+            with self.assertRaises(ProcessLookupError):os.kill(pid,0)
+
     def test_busy_and_timeout_kill_entire_process_group(self):
         os.environ['FAKE_MODE']='sleep';result=[]
         thread=threading.Thread(target=lambda:result.append(self.request()));thread.start()

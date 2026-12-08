@@ -142,6 +142,40 @@ class CliTests(unittest.TestCase):
         self.assertEqual(process.returncode,0,stderr)
         self.assertEqual(stdout,'')
 
+    def test_sigterm_kills_the_running_agent_process_group(self):
+        import http.client, json, os, signal, threading, time
+        from urllib.parse import urlsplit, parse_qs
+        from test_serve import FAKE
+        binary=self.root.parent/'bin';binary.mkdir()
+        path=binary/'claude';path.write_text('#!'+sys.executable+'\n'+FAKE);path.chmod(0o755)
+        log=self.root.parent/'agent.json'
+        process=subprocess.Popen([sys.executable,'-m','prd_twin.cli','view','--serve','--agent','claude','--timeout','30','--root',str(self.root)],
+            env=dict(os.environ,PATH=str(binary),FAKE_MODE='sleep',FAKE_LOG=str(log)),stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
+        self.addCleanup(lambda: process.kill() if process.poll() is None else None)
+        parsed=urlsplit(process.stdout.readline().strip());self.assertIsNotNone(parsed.port)
+        def ask():
+            connection=http.client.HTTPConnection('127.0.0.1',parsed.port,timeout=5)
+            try:
+                connection.request('POST','/api/ask',json.dumps({'question':'Question'}),
+                    {'Origin':'http://'+parsed.netloc,'Content-Type':'application/json','X-PRD-Twin-Token':parse_qs(parsed.query)['token'][0]})
+                connection.getresponse().read()
+            except (OSError,http.client.HTTPException):
+                pass  # The connection may close when the server exits.
+            finally:
+                connection.close()
+        request=threading.Thread(target=ask,daemon=True);request.start()
+        deadline=time.monotonic()+3
+        while not log.exists() and time.monotonic()<deadline:time.sleep(.01)
+        self.assertTrue(log.exists(),'Agent did not start')
+        record=json.loads(log.read_text())
+        def kill_group():
+            try:os.killpg(record['pid'],signal.SIGKILL)
+            except ProcessLookupError:pass
+        self.addCleanup(kill_group)
+        process.send_signal(signal.SIGTERM);process.communicate(timeout=5);request.join(1)
+        for pid in (record['pid'],record['child']):
+            with self.assertRaises(ProcessLookupError):os.kill(pid,0)
+
     def test_release_version_is_0_9_0(self):
         from prd_twin import __version__
         self.assertEqual(__version__, '0.9.0')
