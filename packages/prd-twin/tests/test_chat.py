@@ -114,21 +114,25 @@ return {initial,multiline,after,question:document.querySelector('.chat-bubble').
     def test_history_toggle_restores_answer_and_close_keeps_composer(self):
         script=COMPOSER+'const answer='+json.dumps(self.answer())+';'+r'''
 window.fetch=async()=>({ok:true,json:async()=>answer});
-await submit('First question');await submit('Second question');
+const empty=$('chat-history-toggle').getBoundingClientRect().height===0;
+await submit('First question');const first=$('chat-history-toggle').getBoundingClientRect().height===0;
+await submit('Second question');
 const toggle=$('chat-history-toggle'),before={text:toggle.textContent,expanded:toggle.getAttribute('aria-expanded'),hidden:$('chat-history').hidden};
 toggle.click();await settle();
 const opened={expanded:toggle.getAttribute('aria-expanded'),count:document.querySelectorAll('.chat-history-answer').length,visible:$('chat-history').getBoundingClientRect().height>0};
 document.querySelector('.chat-history-answer').click();await settle();
 const restored={question:document.querySelector('.chat-bubble').textContent,selected:twin.state().selected.id,hidden:$('chat-history').hidden};
 $('chat-close').click();await settle();
-return {before,opened,restored,closed:!document.querySelector('.chat-card:not([hidden])'),composer:!!$('chat-question'),focused:document.activeElement===$('chat-question')};
+return {empty,first,before,opened,restored,afterClose:toggle.textContent,closed:!document.querySelector('.chat-card:not([hidden])'),composer:!!$('chat-question'),focused:document.activeElement===$('chat-question')};
 '''
         result=snapshot(self.root,render(load_model(self.root),served=True),script)
-        self.assertIn('2 earlier answers',result['before']['text'])
+        self.assertTrue(result['empty']);self.assertTrue(result['first'])
+        self.assertIn('1 earlier answer',result['before']['text'])
         self.assertEqual(result['before']['expanded'],'false');self.assertTrue(result['before']['hidden'])
-        self.assertEqual(result['opened'],dict(expanded='true',count=2,visible=True))
+        self.assertEqual(result['opened'],dict(expanded='true',count=1,visible=True))
         self.assertEqual(result['restored'],dict(question='First question',selected='answer-1',hidden=True))
         self.assertTrue(result['closed']);self.assertTrue(result['composer']);self.assertTrue(result['focused'])
+        self.assertIn('2 earlier answers',result['afterClose'])
 
     def test_step_chips_use_the_played_flow_and_open_requirement_details(self):
         answer=self.answer('FR-1');answer['flow']=[]
@@ -197,7 +201,7 @@ return {whole,synthetic,step,kept,cleared,history,calls,text:$('chat-panel').tex
         result=snapshot(self.root,render(load_model(self.root),served=True),script)
         self.assertEqual(result['whole'],'Whole flow · 4 steps');self.assertTrue(result['synthetic'])
         self.assertEqual(result['step'],'Step 2 of 4');self.assertEqual(result['kept'],'answer-1');self.assertTrue(result['cleared'])
-        self.assertIn('2 earlier answers',result['history']);self.assertEqual(result['calls'],2)
+        self.assertIn('1 earlier answer',result['history']);self.assertEqual(result['calls'],2)
         self.assertIn('<img src=x onerror=alert(1)> Literal summary',result['text'])
         self.assertIn('1 step',result['text']);self.assertNotIn('citation',result['text'])
         self.assertFalse(result['injected'])

@@ -20,6 +20,7 @@ export function ChatPanel({nodes,colours,config=defaultConfig,visibleNodes,reser
     return config.defaultAgent;
   });
   const panel=useRef<HTMLElement>(null),input=useRef<HTMLTextAreaElement>(null);
+  const earlier=history.filter(entry=>entry.id!==turn?.entry?.id);
   useLayoutEffect(()=>{
     const update=()=>{
       const menu=panel.current!.querySelector<HTMLElement>('#chat-model-menu')!;
@@ -57,7 +58,7 @@ export function ChatPanel({nodes,colours,config=defaultConfig,visibleNodes,reser
     </ChatCard>}
     <div id="chat-history" hidden={!historyOpen}>
       {historyOpen&&<ChatCard title="Earlier answers" close={close}>
-        <ul className="chat-history-list">{history.map(entry=><li key={entry.id}><button type="button" className="chat-history-answer" onClick={()=>{setTurn({question:entry.question,entry});setHistoryOpen(false);show(answerSelection(entry.question,entry.answer,nodes,entry.id));}}>{entry.question}<span>{entry.answer.summary}</span></button></li>)}</ul>
+        <ul className="chat-history-list">{earlier.map(entry=><li key={entry.id}><button type="button" className="chat-history-answer" onClick={()=>{setTurn({question:entry.question,entry});setHistoryOpen(false);show(answerSelection(entry.question,entry.answer,nodes,entry.id));}}>{entry.question}<span>{entry.answer.summary}</span></button></li>)}</ul>
         {!history.length&&<p className="chat-empty">Your answers will appear here for this browser session.</p>}
       </ChatCard>}
     </div>
@@ -71,7 +72,7 @@ export function ChatPanel({nodes,colours,config=defaultConfig,visibleNodes,reser
         <button id="chat-send" type="submit" aria-label="Send question" title="Send question (Enter). Shift+Enter for a new line." disabled={pending||!question.trim()}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
       </div>
       <div className="chat-composer-tools">
-        <button id="chat-history-toggle" className="chat-chip" type="button" aria-expanded={historyOpen} aria-controls="chat-history" onClick={()=>setHistoryOpen(!historyOpen)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/></svg>{history.length} earlier {history.length===1?'answer':'answers'}</button>
+        <button id="chat-history-toggle" className="chat-chip" type="button" hidden={!earlier.length} aria-expanded={historyOpen} aria-controls="chat-history" onClick={()=>setHistoryOpen(!historyOpen)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/></svg>{earlier.length} earlier {earlier.length===1?'answer':'answers'}</button>
         <ModelPicker agent={agent} options={config.agents} disabled={pending} open={menuOpen} setOpen={setMenuOpen} change={next=>{setAgent(next);try{localStorage.setItem('prd-twin-agent',next);}catch {/* Storage can be blocked. */}}}/>
       </div>
     </form>
