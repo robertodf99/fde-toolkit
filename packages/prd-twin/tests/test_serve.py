@@ -1,0 +1,138 @@
+import http.client
+import json
+import os
+from pathlib import Path
+import signal
+import sys
+import tempfile
+import threading
+import time
+import unittest
+from unittest.mock import patch
+from urllib.parse import urlsplit, parse_qs
+from helpers import copy_fixture
+from prd_twin.model import load_model
+from prd_twin.serve import make_server
+
+
+FAKE = r'''import json,os,sys,time,subprocess
+mode=os.environ.get('FAKE_MODE','ok')
+record=dict(argv=sys.argv[1:],cwd=os.getcwd(),stdin=sys.stdin.read(),pid=os.getpid())
+if mode=='sleep':
+    child=subprocess.Popen([sys.executable,'-c','import time; time.sleep(60)'])
+    record['child']=child.pid
+with open(os.environ['FAKE_LOG'],'w') as f:json.dump(record,f)
+if mode=='sleep':time.sleep(60)
+if mode=='exit':sys.exit(1)
+answer=dict(summary='The router calls the handler.',requirement=None,flow=[dict(**{'from':'web.router','to':'web.handler'},kind='calls',label='Handle request',paths=['apps/api'])],citations=[dict(path='apps/api/README.md',line=1)])
+if mode=='bad':print('not JSON');sys.exit(0)
+if '-o' in sys.argv:
+    with open(sys.argv[sys.argv.index('-o')+1],'w') as f:json.dump(answer,f)
+else:print(json.dumps(dict(result=json.dumps(answer)) if mode=='fallback' else dict(structured_output=answer)))
+'''
+
+
+class ServerTests(unittest.TestCase):
+    def setUp(self):
+        temp=tempfile.TemporaryDirectory();self.addCleanup(temp.cleanup)
+        self.root=copy_fixture(Path(temp.name)/'repo');self.log=Path(temp.name)/'agent.json'
+        binary=Path(temp.name)/'bin';binary.mkdir()
+        for name in ('claude','codex'):
+            path=binary/name;path.write_text('#!'+sys.executable+'\n'+FAKE);path.chmod(0o755)
+        env=patch.dict(os.environ,PATH=str(binary)+os.pathsep+os.environ.get('PATH',''),FAKE_LOG=str(self.log),FAKE_MODE='ok')
+        env.start();self.addCleanup(env.stop)
+        self.server,self.url=make_server(load_model(self.root),'claude',0,.4)
+        self.origin=self.url.split('/?')[0];parsed=urlsplit(self.url);self.port=parsed.port
+        self.token=parse_qs(parsed.query)['token'][0]
+        thread=threading.Thread(target=self.server.serve_forever,daemon=True);thread.start()
+        self.addCleanup(self.server.server_close);self.addCleanup(self.server.shutdown)
+
+    def request(self,method='POST',path='/api/ask',body=None,headers=None):
+        connection=http.client.HTTPConnection('127.0.0.1',self.port,timeout=5)
+        base={'Host':'127.0.0.1:'+str(self.port),'Origin':self.origin,'Content-Type':'application/json','X-PRD-Twin-Token':self.token}
+        if headers:
+            for k,v in headers.items():
+                if v is None:base.pop(k,None)
+                else:base[k]=v
+        if body is None:body=json.dumps({'question':'How is an upload handled?'})
+        connection.request(method,path,body=body,headers=base)
+        response=connection.getresponse();data=response.read();result=(response.status,dict(response.getheaders()),data)
+        connection.close();return result
+
+    def test_loopback_token_page_and_security_headers(self):
+        self.assertEqual(self.server.server_address[0],'127.0.0.1')
+        self.assertGreater(self.port,0);self.assertGreaterEqual(len(self.token),40)
+        status,headers,body=self.request('GET',urlsplit(self.url).path+'?'+urlsplit(self.url).query)
+        self.assertEqual(status,200);self.assertIn(b'__prdTwin',body)
+        self.assertEqual(headers['Referrer-Policy'],'no-referrer');self.assertEqual(headers['Cache-Control'],'no-store')
+        self.assertEqual(headers['X-Content-Type-Options'],'nosniff');self.assertIn("connect-src 'self'",headers['Content-Security-Policy'])
+        self.assertFalse(any(k.lower().startswith('access-control') for k in headers))
+        for path in ('/','/?token=bad','/?token='+self.token+'&token='+self.token):
+            self.assertEqual(self.request('GET',path)[0],403)
+        self.assertFalse(self.log.exists())
+
+    def test_untrusted_requests_never_launch_agent(self):
+        for headers in ({'X-PRD-Twin-Token':None},{'X-PRD-Twin-Token':'bad'},{'Host':'localhost:'+str(self.port)},
+                        {'Host':'evil.test'},{'Origin':None},{'Origin':'https://evil.test'},
+                        {'Origin':self.origin+'/'},{'Content-Type':'text/plain'},{'Content-Type':None}):
+            with self.subTest(headers=headers):self.assertEqual(self.request(headers=headers)[0],403)
+        self.assertFalse(self.log.exists())
+
+    def test_only_exact_routes_exist_without_cors_preflight(self):
+        for method,path in (('GET','/other'),('GET','/api/ask'),('POST','/'),('POST','/api/ask?x=1'),('OPTIONS','/api/ask'),('PUT','/api/ask')):
+            self.assertEqual(self.request(method,path)[0],404,(method,path))
+        self.assertFalse(self.log.exists())
+
+    def test_body_and_question_limits_and_malformed_requests(self):
+        self.assertEqual(self.request(body='x'*16385)[0],413)
+        for body in ('invalid','[]','{}','{"question":null}','{"question":true}',json.dumps({'question':' '*5}),json.dumps({'question':'x'*2001}),'{"question":"x","extra":1}'):
+            with self.subTest(body=body[:40]):self.assertEqual(self.request(body=body)[0],400)
+        self.assertFalse(self.log.exists())
+
+    def test_valid_request_runs_one_agent_in_root_with_stdin_only(self):
+        question='A question with $(shell) and --dangerously-flag'
+        status,_,body=self.request(body=json.dumps({'question':question}))
+        self.assertEqual(status,200,body)
+        answer=json.loads(body);self.assertEqual(answer['flow'][0]['core'],'calls')
+        self.assertEqual(answer['dropped'],dict(steps=0,citations=0))
+        record=json.loads(self.log.read_text());self.assertEqual(record['cwd'],str(self.root))
+        self.assertIn(question,record['stdin']);self.assertFalse(any(question in a for a in record['argv']))
+        self.assertIn('Read,Grep,Glob',record['argv'])
+
+    def test_bad_exit_bad_json_and_result_fallback(self):
+        for mode in ('exit','bad'):
+            os.environ['FAKE_MODE']=mode;self.assertEqual(self.request()[0],502)
+        os.environ['FAKE_MODE']='fallback';self.assertEqual(self.request()[0],200)
+        self.assertEqual(self.request()[0],200,'Failure must release the busy lock')
+
+    def test_codex_output_file_protocol(self):
+        self.server.agent='codex'
+        status,_,body=self.request();self.assertEqual(status,200,body)
+        record=json.loads(self.log.read_text());self.assertIn('--ignore-user-config',record['argv']);self.assertIn('read-only',record['argv'])
+
+    def wait_for_agent(self):
+        deadline=time.monotonic()+3
+        while time.monotonic()<deadline:
+            try:return json.loads(self.log.read_text())
+            except (OSError,ValueError):time.sleep(.01)
+        self.fail('Fake agent did not start')
+
+    def test_server_close_kills_an_active_agent(self):
+        os.environ['FAKE_MODE']='sleep';result=[]
+        thread=threading.Thread(target=lambda:result.append(self.request()));thread.start()
+        record=self.wait_for_agent()
+        self.server.server_close()
+        thread.join(.25)
+        self.assertFalse(thread.is_alive(), 'Closing the server must cancel the agent immediately')
+        for pid in (record['pid'],record['child']):
+            with self.assertRaises(ProcessLookupError):os.kill(pid,0)
+
+    def test_busy_and_timeout_kill_entire_process_group(self):
+        os.environ['FAKE_MODE']='sleep';result=[]
+        thread=threading.Thread(target=lambda:result.append(self.request()));thread.start()
+        record=self.wait_for_agent()
+        self.assertEqual(self.request()[0],409)
+        thread.join(5);self.assertFalse(thread.is_alive());self.assertEqual(result[0][0],504)
+        for pid in (record['pid'],record['child']):
+            with self.assertRaises(ProcessLookupError):os.kill(pid,0)
+        os.environ['FAKE_MODE']='ok';self.assertEqual(self.request()[0],200)

@@ -1,0 +1,144 @@
+"""Authenticated loopback-only view server. No CORS or static asset routes."""
+
+import hmac
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+import os
+import signal
+import secrets
+import threading
+from urllib.parse import parse_qs, urlsplit
+
+from .agent import AgentError, AgentTimeout, run_agent
+from .view import render
+
+CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'"
+MAX_BODY = 16384
+
+
+def make_server(model, agent, port=0, timeout=180, agent_model=None):
+    token = secrets.token_urlsafe(32)
+    page = render(model, served=True).encode('utf-8')
+    busy = threading.Lock()
+
+    class LocalServer(ThreadingHTTPServer):
+        def __init__(self, address, handler):
+            self.lifecycle = threading.Lock()
+            self.closing = False
+            self.process = None
+            super().__init__(address, handler)
+
+        def track_process(self, process):
+            with self.lifecycle:
+                self.process = process
+                if self.closing:
+                    self.kill_agent()
+
+        def kill_agent(self):
+            if self.process is not None:
+                try:
+                    os.killpg(self.process.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+
+        def server_close(self):
+            with self.lifecycle:
+                self.closing = True
+                self.kill_agent()
+            super().server_close()
+
+    class Handler(BaseHTTPRequestHandler):
+        def setup(self):
+            super().setup()
+            self.connection.settimeout(5)
+
+        def log_message(self, *_):
+            # Never log the token URL, question, or agent output.
+            pass
+
+        def reply(self, status, value, html=False):
+            body = value if html else json.dumps(value, ensure_ascii=True).encode('utf-8')
+            self.send_response(status)
+            self.send_header('Content-Type', 'text/html; charset=utf-8' if html else 'application/json')
+            self.send_header('Content-Length', str(len(body)))
+            self.send_header('Cache-Control', 'no-store')
+            self.send_header('Referrer-Policy', 'no-referrer')
+            self.send_header('X-Content-Type-Options', 'nosniff')
+            self.send_header('Content-Security-Policy', CSP)
+            self.end_headers()
+            try:
+                self.wfile.write(body)
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+
+        def one_header(self, name):
+            values = self.headers.get_all(name, [])
+            return values[0] if len(values) == 1 else None
+
+        def host_allowed(self):
+            return self.one_header('Host') == self.server.host
+
+        def token_allowed(self, value):
+            return isinstance(value, str) and hmac.compare_digest(value.encode('utf-8'), token.encode('ascii'))
+
+        def deny(self):
+            self.reply(403, dict(error='Forbidden. Open the complete URL printed by prd-twin view --serve.'))
+
+        def do_GET(self):
+            if not self.host_allowed():
+                return self.deny()
+            route = urlsplit(self.path)
+            if route.path != '/':
+                return self.reply(404, dict(error='Not found.'))
+            tokens = parse_qs(route.query).get('token', [])
+            if len(tokens) != 1 or not self.token_allowed(tokens[0]):
+                return self.deny()
+            self.reply(200, page, html=True)
+
+        def do_POST(self):
+            if not self.host_allowed():
+                return self.deny()
+            if self.path != '/api/ask':
+                return self.reply(404, dict(error='Not found.'))
+            content_type = self.one_header('Content-Type')
+            if (self.one_header('Origin') != self.server.origin or not self.token_allowed(self.one_header('X-PRD-Twin-Token'))
+                    or not content_type or content_type.split(';', 1)[0].strip().lower() != 'application/json'):
+                return self.deny()
+            length = self.one_header('Content-Length')
+            if not length or not length.isascii() or not length.isdigit() or self.headers.get_all('Transfer-Encoding'):
+                return self.reply(400, dict(error='A JSON body with Content-Length is required.'))
+            if len(length) > 8 or int(length) > MAX_BODY:
+                return self.reply(413, dict(error='Question body is too large (maximum 16 KB).'))
+            try:
+                raw = self.rfile.read(int(length))
+                payload = json.loads(raw)
+            except (ValueError, UnicodeError, OSError):
+                return self.reply(400, dict(error='Expected a JSON question.'))
+            if (not isinstance(payload, dict) or set(payload) != {'question'}
+                    or not isinstance(payload['question'], str) or not payload['question'].strip()
+                    or len(payload['question']) > 2000):
+                return self.reply(400, dict(error='Enter a question of 1–2,000 characters.'))
+            if not busy.acquire(blocking=False):
+                return self.reply(409, dict(error='An agent is already answering. Wait and try again.'))
+            try:
+                answer = run_agent(model, self.server.agent, payload['question'].strip(), timeout, agent_model, self.server.track_process)
+                self.reply(200, answer)
+            except AgentTimeout as error:
+                self.reply(504, dict(error=str(error)))
+            except AgentError as error:
+                self.reply(502, dict(error=str(error)))
+            finally:
+                busy.release()
+
+        def missing(self):
+            if not self.host_allowed():
+                return self.deny()
+            self.reply(404, dict(error='Not found.'))
+
+        do_OPTIONS = do_HEAD = do_PUT = do_DELETE = do_PATCH = do_TRACE = missing
+
+    server = LocalServer(('127.0.0.1', port), Handler)
+    server.agent = agent
+    server.host = '127.0.0.1:' + str(server.server_port)
+    server.origin = 'http://' + server.host
+    return server, server.origin + '/?token=' + token
