@@ -16,15 +16,6 @@ replace equivalent practices. No agents were launched for this test.
 
 ## Side-task cases
 
-Apply the [side-task skill](../skills/side-task/SKILL.md) before starting the request.
-
-| Request during a task | Expected action and reason |
-|---|---|
-| "Rename this var in the diff" | Here: corrects the current task |
-| "What does flag X do?", known or one quick read | Here: quick answer, no edits or investigation |
-| "While you're at it, why does CI fail on main?" | Spin off: separate investigation |
-| "Draft the release notes for the other package" | Spin off: separate deliverable, less context |
-| "Investigate that other bug in a new session" | Spin off: explicit new-session request |
-| "Investigate that other bug in this session" | Here: explicit override |
-| "Why does CI fail here for the other package?" | Spin off: "here" inside a question is not an explicit session override |
-| A role worker or unattended run receives any of these requests | Never spin off: role report or out of scope |
+- [Command](../skills/side-task/SKILL.md) invoked → always spin off; arguments are the request, or use the latest non-current-task request when omitted.
+- Role worker → never spin off; record the request in the role report.
+- Command not invoked → normal behaviour.

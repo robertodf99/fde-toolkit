@@ -100,24 +100,26 @@ side_task = root / "skills/side-task/SKILL.md"
 if check(side_task.is_file(), "side-task SKILL.md present"):
     content = side_task.read_text()
     check(len(content.splitlines()) <= 80, "side-task at most 80 lines")
-    check(bool(re.search(r"^description: Use when", content, re.M)), "side-task discoverable description")
+    frontmatter = content.split("---", 2)[1]
+    check(bool(re.search(r"^disable-model-invocation: true$", frontmatter, re.M)),
+          "side-task is a user-only Claude command")
     check("--focus false" in content, "side-task opens without changing focus")
     check(".local/share/agent-workflow/handoffs" in content, "side-task uses private handoffs")
     check("Roles never spin off." in content, "side-task excludes role workers")
     prose = " ".join(content.split())
-    check(bool(re.search(r"^description: Use when, .*\(related or not\), before starting it\.$", content, re.M)),
-          "side-task trigger includes unrelated requests")
     check('`umask 077; mkdir -p "$(dirname "$handoff")"`' in content
           and '`chmod 600 "$handoff"`' in content,
           "side-task creates the handoff directory privately before writing")
     check("Ignore that section's blocker/ask text" in prose
           and "missing or ambiguous spaces use the fallback below" in prose,
           "side-task fallback overrides the linked role lookup policy")
-    check('Only an explicit request to do it "here"/"in this session"' in prose
-          and 'A "here" inside a question does not override.' in prose,
-          "side-task here override requires an explicit instruction")
     check("If receipt cannot be verified, do not relaunch; tell the user the tab name and that receipt is unverified." in prose,
           "side-task reports unverified receipt without relaunching")
+side_task_config = root / "skills/side-task/agents/openai.yaml"
+if check(side_task_config.is_file(), "side-task Codex configuration present"):
+    check(bool(re.search(r"^policy:\n  allow_implicit_invocation: false$",
+                         side_task_config.read_text(), re.M)),
+          "side-task disables implicit Codex invocation")
 herdr = (root / "skills/agent-workflow/references/herdr-hc.md").read_text()
 relay_section = re.search(r"^## Question relay\n\n(.*?)(?=\n## |\Z)", herdr, re.M | re.S)
 coordinator_relay = " ".join(relay_section[1].split()) if relay_section else ""

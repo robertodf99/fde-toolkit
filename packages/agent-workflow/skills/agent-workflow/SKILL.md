@@ -81,8 +81,8 @@ to bypass the limit. When exhausted, escalate outstanding findings with evidence
 Roles do not create agents, publish, change the tracker or merge. The coordinator must not initiate merge,
 deploy, release or closure either. Do not select tickets or queues automatically. Do not invent approvals: a
 pending gate requires an artifact and blocked status. Do not copy .env or use real data or credentials.
-Escalate new scope and sensitive areas before editing. Keep each session on one task:
-side tasks follow the [side-task](../side-task/SKILL.md) skill; roles never spin off.
+Escalate new scope and sensitive areas before editing. To move a side request to its own session,
+the user runs the [side-task](../side-task/SKILL.md) command; roles never spin off.
 
 ## Context and dispatch
 

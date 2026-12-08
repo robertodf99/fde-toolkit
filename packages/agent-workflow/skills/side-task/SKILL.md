@@ -1,30 +1,16 @@
 ---
 name: side-task
-description: Use when, during a working session, the user asks for something that is not the task in progress (related or not), before starting it.
+description: Spin the given request off into a new Herdr tab with a compact handoff of this session's context, keeping this session on its task.
+disable-model-invocation: true
 ---
 
 # Side task
 
-Keep the current task moving. Decide in order, before starting the new request:
+User-only command: `/side-task <request>` (Claude Code) or `$side-task <request>` (Codex).
+The arguments are the request. With no arguments, use the user's most recent request
+that is not the current task. When invoked, always spin off, without judgement or confirmation.
 
-a) Roles never spin off. If the first message assigned an agent-workflow role or the
-terminal is labelled `role=*`, put the request in the role report or record it as
-out of scope. Unattended/non-interactive runs (`claude -p`, `codex exec`) do the same.
-b) Only an explicit request to do it "here"/"in this session" (e.g. "do it here") overrides: answer here.
-A "here" inside a question does not override. An explicit "in a new session" request means spin off.
-c) If it advances, corrects, clarifies or verifies the current task or its PR, answer here.
-d) A quick answer needs no work: one reply from what is known or one quick read,
-with no edits or investigation. Answer here.
-e) Anything else needing its own work (edits, investigation, a deliverable) spins off,
-related or unrelated; unrelated requests just carry less context.
-
-With no task in progress yet, just do the request, still respecting rule a).
-
-- "Rename this var in the diff" → here.
-- "What does flag X do?" → here, if known or answered by one quick read.
-- "While you're at it, why does CI fail on main?" → spin off.
-- "Draft the release notes for the other package" → spin off.
-- "Investigate that other bug in this session" → here.
+Roles never spin off. If this session is an agent-workflow role worker, record the request in the role report.
 
 ## Private handoff
 

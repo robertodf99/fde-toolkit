@@ -1,4 +1,6 @@
 interface:
   display_name: "Side task"
-  short_description: "Handle requests alongside the current task"
-  default_prompt: "Use $side-task to handle a request outside the task in progress, related or not."
+  short_description: "Spin a request off into a new Herdr tab"
+  default_prompt: "Use $side-task <request> to spin the request off into a new Herdr tab with a compact handoff of this session's context."
+policy:
+  allow_implicit_invocation: false
