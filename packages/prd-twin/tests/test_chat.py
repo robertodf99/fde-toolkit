@@ -129,28 +129,51 @@ $('search').focus();await settle();return {idle,typing,button,blurred:getCompute
         self.assertEqual(result['button'],dict(outline='solid',width='2px'))
         self.assertEqual(result['blurred'],result['idle'])
 
+    def test_composer_is_one_row_and_keeps_actions_at_the_bottom_when_input_grows(self):
+        script=COMPOSER+r'''
+const form=$('chat-form'),input=$('chat-question'),picker=$('chat-model-toggle'),send=$('chat-send');
+const row=input.closest('.chat-composer-row'),icon=row.querySelector('svg');
+const idle={height:form.getBoundingClientRect().height,sameRow:row.contains(picker)&&row.contains(send),ordered:!!(input.compareDocumentPosition(picker)&Node.DOCUMENT_POSITION_FOLLOWING)&&!!(picker.compareDocumentPosition(send)&Node.DOCUMENT_POSITION_FOLLOWING),border:getComputedStyle(picker).borderTopWidth,background:getComputedStyle(picker).backgroundColor,icons:picker.querySelectorAll('svg').length};
+await typeQuestion('First line\nSecond line\nThird line\nFourth line');
+const a=input.getBoundingClientRect(),b=picker.getBoundingClientRect(),c=send.getBoundingClientRect(),d=icon.getBoundingClientRect();
+const growing={taller:form.getBoundingClientRect().height>idle.height,aligned:Math.abs(a.bottom-b.bottom)<1&&Math.abs(a.bottom-c.bottom)<1,iconAligned:Math.abs((d.top+d.bottom)/2-(c.top+c.bottom)/2)<1};
+picker.click();await settle();const menu=$('chat-model-menu').getBoundingClientRect();
+return {idle,growing,menuAbove:menu.bottom<=picker.getBoundingClientRect().top,menuOnscreen:menu.left>=0&&menu.right<=innerWidth};
+'''
+        for width in (500,600,1280):
+            with self.subTest(width=width):
+                result=snapshot(self.root,render(load_model(self.root),served=True),script,width=width)
+                self.assertLessEqual(result['idle']['height'],66)
+                self.assertEqual({k:v for k,v in result['idle'].items() if k!='height'},dict(sameRow=True,ordered=True,border='0px',background='rgba(0, 0, 0, 0)',icons=0))
+                self.assertEqual(result['growing'],dict(taller=True,aligned=True,iconAligned=True))
+                self.assertTrue(result['menuAbove']);self.assertTrue(result['menuOnscreen'])
+
     def test_history_toggle_restores_answer_and_close_keeps_composer(self):
         script=COMPOSER+'const answer='+json.dumps(self.answer())+';'+r'''
 window.fetch=async()=>({ok:true,json:async()=>answer});
-const empty=$('chat-history-toggle').getBoundingClientRect().height===0;
-await submit('First question');const first=$('chat-history-toggle').getBoundingClientRect().height===0;
+const visibleHistory=()=>!!$('chat-history-toggle')&&$('chat-history-toggle').getBoundingClientRect().height>0;
+const empty=!visibleHistory();
+await submit('First question');const first=!visibleHistory();
 await submit('Second question');
-const toggle=$('chat-history-toggle'),before={text:toggle.textContent,expanded:toggle.getAttribute('aria-expanded'),hidden:$('chat-history').hidden};
-toggle.click();await settle();
-const opened={expanded:toggle.getAttribute('aria-expanded'),count:document.querySelectorAll('.chat-history-answer').length,visible:$('chat-history').getBoundingClientRect().height>0};
+const toggle=$('chat-history-toggle'),before={text:toggle.getAttribute('aria-label')||toggle.textContent,expanded:toggle.getAttribute('aria-expanded'),hidden:$('chat-history').hidden,inHeader:!!toggle.closest('.chat-card-header'),outsideComposer:!$('chat-form').contains(toggle)};
+toggle.focus();toggle.click();await settle();
+const opened={expanded:$('chat-history-toggle').getAttribute('aria-expanded'),count:document.querySelectorAll('.chat-history-answer').length,visible:$('chat-history').getBoundingClientRect().height>0,focused:document.activeElement===$('chat-history-toggle')};
 document.querySelector('.chat-history-answer').click();await settle();
 const restored={question:document.querySelector('.chat-bubble').textContent,selected:twin.state().selected.id,hidden:$('chat-history').hidden};
 $('chat-close').click();await settle();
-return {empty,first,before,opened,restored,afterClose:toggle.textContent,closed:!document.querySelector('.chat-card:not([hidden])'),composer:!!$('chat-question'),focused:document.activeElement===$('chat-question')};
+const closed=!document.querySelector('.chat-answer-content,.chat-bubble'),focused=document.activeElement===$('chat-question'),afterClose=$('chat-history-toggle').getAttribute('aria-label');
+$('chat-history-toggle').click();await settle();
+return {empty,first,before,opened,restored,afterClose,closed,composer:!!$('chat-question'),focused,reopenedCount:document.querySelectorAll('.chat-history-answer').length};
 '''
         result=snapshot(self.root,render(load_model(self.root),served=True),script)
         self.assertTrue(result['empty']);self.assertTrue(result['first'])
         self.assertIn('1 earlier answer',result['before']['text'])
+        self.assertTrue(result['before']['inHeader']);self.assertTrue(result['before']['outsideComposer'])
         self.assertEqual(result['before']['expanded'],'false');self.assertTrue(result['before']['hidden'])
-        self.assertEqual(result['opened'],dict(expanded='true',count=1,visible=True))
+        self.assertEqual(result['opened'],dict(expanded='true',count=1,visible=True,focused=True))
         self.assertEqual(result['restored'],dict(question='First question',selected='answer-1',hidden=True))
         self.assertTrue(result['closed']);self.assertTrue(result['composer']);self.assertTrue(result['focused'])
-        self.assertIn('2 earlier answers',result['afterClose'])
+        self.assertIn('2 earlier answers',result['afterClose']);self.assertEqual(result['reopenedCount'],2)
 
     def test_answer_actions_keep_requirement_flow_and_details_available(self):
         answer=self.answer('FR-1');answer['flow']=[]
@@ -199,7 +222,7 @@ document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));await settle
 const cleared=twin.state().selected===null;
 setInput($('chat-question'),'Another question');$('chat-question').dispatchEvent(new Event('input',{bubbles:true}));await settle();
 $('chat-form').requestSubmit();await settle();
-const history=$('chat-history-toggle').textContent;
+const history=$('chat-history-toggle').getAttribute('aria-label');
 return {whole,synthetic,step,kept,cleared,history,calls,text:$('chat-panel').textContent,injected:!!$('chat-panel').querySelector('img,script')};
 '''
         result=snapshot(self.root,render(load_model(self.root),served=True),script)
@@ -241,14 +264,15 @@ const escaped={selected:!!twin.state().selected,closed:$('chat-model-menu').hidd
 $('chat-history-toggle').click();await settle();document.querySelector('.chat-history-answer').click();await settle();
 document.querySelector('.flow-step[data-position="1"]').click();await settle();
 const reopened={centered:centered(),tools:reachable()};
-return {whole,all,tools,step,sameZoom,scrolls,collapsed,menu,escaped,reopened};
+await typeQuestion('First line\nSecond line\nThird line\nFourth line');const expanded={centered:centered(),tools:reachable()};
+return {whole,all,tools,step,sameZoom,scrolls,collapsed,menu,escaped,reopened,expanded};
 '''
         for width in (1280,600):
             with self.subTest(width=width):
                 result=snapshot(self.root,render(load_model(self.root),served=True),script,width=width)
                 self.assertEqual(result,dict(whole=True,all=True,tools=True,step=True,sameZoom=True,scrolls=True,
                     collapsed=dict(centered=True,tools=True),menu=dict(centered=True,tools=True,focused=True),
-                    escaped=dict(selected=True,closed=True,focused=True),reopened=dict(centered=True,tools=True)))
+                    escaped=dict(selected=True,closed=True,focused=True),reopened=dict(centered=True,tools=True),expanded=dict(centered=True,tools=True)))
 
     def test_requirement_hidden_by_kind_or_search_has_a_visible_history_notice(self):
         script=COMPOSER+'const answer='+json.dumps(self.answer('FR-1'))+';'+r'''
@@ -279,7 +303,7 @@ await submit();const selected=twin.state().selected.id;
 const messages=[];
 for(const status of [409,504,403]){window.fetch=async()=>({ok:false,status});await submit();messages.push($('chat-error').textContent);}
 const rect=$('chat-panel').getBoundingClientRect();
-return {selected,messages,width:rect.width,left:rect.left,history:$('chat-history-toggle').textContent,token:location.search,card:!!$('chat-error').closest('.chat-card')};
+return {selected,messages,width:rect.width,left:rect.left,history:$('chat-history-toggle').getAttribute('aria-label'),token:location.search,card:!!$('chat-error').closest('.chat-card')};
 '''
         result=snapshot(self.root,render(load_model(self.root),served=True),script,width=600)
         self.assertEqual(result['selected'],'FR-1');self.assertIn('1 earlier answer',result['history']);self.assertTrue(result['card'])

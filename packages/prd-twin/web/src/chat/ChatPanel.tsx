@@ -19,8 +19,12 @@ export function ChatPanel({nodes,config=defaultConfig,visibleNodes,reserveBottom
     try {const saved=localStorage.getItem('prd-twin-agent');if(config.agents.some(a=>a.id===saved&&a.available))return saved as AgentId;}catch {/* Storage can be blocked. */}
     return config.defaultAgent;
   });
-  const panel=useRef<HTMLElement>(null),input=useRef<HTMLTextAreaElement>(null);
+  const panel=useRef<HTMLElement>(null),input=useRef<HTMLTextAreaElement>(null),historyFocus=useRef(false);
   const earlier=history.filter(entry=>entry.id!==turn?.entry?.id);
+  const historyControl=<button id="chat-history-toggle" type="button" hidden={!earlier.length} aria-label={`${earlier.length} earlier ${earlier.length===1?'answer':'answers'}`} aria-expanded={historyOpen} aria-controls="chat-history" onClick={()=>{historyFocus.current=true;setHistoryOpen(open=>!open);}}>History ({earlier.length})</button>;
+  useLayoutEffect(()=>{
+    const element=input.current!;element.style.height='auto';element.style.height=Math.min(element.scrollHeight,108)+'px';
+  },[question]);
   useLayoutEffect(()=>{
     const update=()=>{
       const menu=panel.current!.querySelector<HTMLElement>('#chat-model-menu')!;
@@ -32,14 +36,14 @@ export function ChatPanel({nodes,config=defaultConfig,visibleNodes,reserveBottom
     return ()=>{observer.disconnect();window.removeEventListener('resize',update);};
   },[reserveBottom,turn,historyOpen,question,menuOpen]);
   useLayoutEffect(()=>{
-    const element=input.current!;element.style.height='auto';element.style.height=Math.min(element.scrollHeight,108)+'px';
-  },[question]);
+    if(historyFocus.current){historyFocus.current=false;document.getElementById('chat-history-toggle')?.focus();}
+  },[historyOpen]);
   useEffect(()=>{
     if(!pending)return;
     const started=Date.now(),timer=setInterval(()=>setElapsed(Math.floor((Date.now()-started)/1000)),1000);
     return ()=>clearInterval(timer);
   },[pending]);
-  function close(){setTurn(null);setHistoryOpen(false);input.current?.focus();}
+  function close(){historyFocus.current=false;setTurn(null);setHistoryOpen(false);input.current?.focus();}
   async function submit(){
     const text=question.trim();if(pending||!text)return;
     setPending(true);setElapsed(0);setTurn({question:text});setHistoryOpen(false);setQuestion('');
@@ -51,17 +55,18 @@ export function ChatPanel({nodes,config=defaultConfig,visibleNodes,reserveBottom
     finally{setPending(false);}
   }
   return <section id="chat-panel" aria-label="Flow chat" ref={panel}>
-    {turn&&!historyOpen&&<ChatCard title={turn.entry?'Answer':turn.error?'Could not answer':undefined} close={close} className={turn.entry?'chat-answer':''}>
+    {turn&&!historyOpen&&<ChatCard title={turn.entry?'Answer':turn.error?'Could not answer':undefined} close={close} className={turn.entry?'chat-answer':''} action={historyControl}>
       <div className="chat-question"><div className="chat-bubble">{turn.question}</div></div>
       {turn.entry?<AnswerContent entry={turn.entry} nodes={nodes} visibleNodes={visibleNodes} show={show} inspect={inspect}/>:turn.error?<p id="chat-error" role="alert">{turn.error}</p>:
         <div className="chat-thinking" role="status"><span className="chat-pulse" aria-hidden="true"/><span className="chat-shimmer">Reading the twin…</span><span className="chat-timer" aria-label="Elapsed time">{Math.floor(elapsed/60)}:{String(elapsed%60).padStart(2,'0')}</span></div>}
     </ChatCard>}
     <div id="chat-history" hidden={!historyOpen}>
-      {historyOpen&&<ChatCard title="Earlier answers" close={close}>
+      {historyOpen&&<ChatCard title="Earlier answers" close={close} action={historyControl}>
         <ul className="chat-history-list">{earlier.map(entry=><li key={entry.id}><button type="button" className="chat-history-answer" onClick={()=>{setTurn({question:entry.question,entry});setHistoryOpen(false);show(answerSelection(entry.question,entry.answer,nodes,entry.id));}}>{entry.question}<span>{entry.answer.summary}</span></button></li>)}</ul>
         {!history.length&&<p className="chat-empty">Your answers will appear here for this browser session.</p>}
       </ChatCard>}
     </div>
+    {!turn&&!historyOpen&&!!history.length&&<ChatCard title="Earlier answers" className="chat-collapsed" action={historyControl}/>}
     <form id="chat-form" className="chat-composer" onSubmit={event=>{event.preventDefault();void submit();}}>
       <div className="chat-composer-row">
         <AgentIcon agent={agent}/>
@@ -69,21 +74,18 @@ export function ChatPanel({nodes,config=defaultConfig,visibleNodes,reserveBottom
         <textarea id="chat-question" ref={input} rows={1} maxLength={2000} value={question} onChange={event=>setQuestion(event.target.value)} placeholder={history.length?'Ask another question…':'Ask how part of the product works…'} disabled={pending} aria-keyshortcuts="Enter" onKeyDown={event=>{
           if(event.key==='Enter'&&!event.shiftKey&&!event.nativeEvent.isComposing){event.preventDefault();void submit();}
         }}/>
-        <button id="chat-send" type="submit" aria-label="Send question" title="Send question (Enter). Shift+Enter for a new line." disabled={pending||!question.trim()}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
-      </div>
-      <div className="chat-composer-tools">
-        <button id="chat-history-toggle" className="chat-chip" type="button" hidden={!earlier.length} aria-expanded={historyOpen} aria-controls="chat-history" onClick={()=>setHistoryOpen(!historyOpen)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/></svg>{earlier.length} earlier {earlier.length===1?'answer':'answers'}</button>
         <ModelPicker agent={agent} options={config.agents} disabled={pending} open={menuOpen} setOpen={setMenuOpen} change={next=>{setAgent(next);try{localStorage.setItem('prd-twin-agent',next);}catch {/* Storage can be blocked. */}}}/>
+        <button id="chat-send" type="submit" aria-label="Send question" title="Send question (Enter). Shift+Enter for a new line." disabled={pending||!question.trim()}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
       </div>
     </form>
   </section>;
 }
 
-function ChatCard({title,close,className='',children}:{title?:string;close:()=>void;className?:string;children:ReactNode}) {
+function ChatCard({title,close,className='',action,children}:{title?:string;close?:()=>void;className?:string;action?:ReactNode;children?:ReactNode}) {
   const scroll=useListFade();
   return <article className={'chat-card '+className} aria-label={title||'Answer in progress'}>
-    <div className="chat-card-header"><span>{title}</span><button id="chat-close" type="button" aria-label="Close chat card" onClick={close}>✕</button></div>
-    <div className="chat-scroll" ref={scroll} role="region" tabIndex={0} aria-label={title||'Answer in progress'}>{children}</div>
+    <div className="chat-card-header"><span>{title}</span><div className="chat-card-tools">{action}{close&&<button id="chat-close" type="button" aria-label="Close chat card" onClick={close}>✕</button>}</div></div>
+    <div className="chat-scroll" hidden={children===undefined} ref={scroll} role="region" tabIndex={0} aria-label={title||'Answer in progress'}>{children}</div>
   </article>;
 }
 
@@ -119,7 +121,7 @@ function ModelPicker({agent,options,disabled,open,setOpen,change}:{agent:AgentId
       buttons[next]?.focus();
     }
   }}>
-    <button id="chat-model-toggle" className="chat-chip" type="button" ref={toggle} aria-label={'Answer with '+names[agent]} aria-haspopup="menu" aria-expanded={open} aria-controls="chat-model-menu" disabled={disabled} onClick={()=>setOpen(!open)}><AgentIcon agent={agent}/>{names[agent]}<span aria-hidden="true">⌄</span></button>
+    <button id="chat-model-toggle" type="button" ref={toggle} aria-label={'Answer with '+names[agent]} aria-haspopup="menu" aria-expanded={open} aria-controls="chat-model-menu" disabled={disabled} onClick={()=>setOpen(!open)}>{names[agent]}<span className="chat-model-chevron" aria-hidden="true">⌄</span></button>
     <div id="chat-model-menu" role="menu" aria-label="Answer model" hidden={!open}>{options.map(option=>{
       const reason=option.available?undefined:names[option.id]+' is not installed on PATH';
       return <button type="button" key={option.id} role="menuitemradio" aria-label={names[option.id]} aria-checked={agent===option.id} data-agent-option={option.id} aria-disabled={!option.available} aria-describedby={reason?'chat-model-reason-'+option.id:undefined} title={reason} onClick={()=>{if(!option.available)return;change(option.id);setOpen(false);toggle.current?.focus();}}><AgentIcon agent={option.id}/><span className="chat-model-label">{names[option.id]}{reason&&<span className="chat-model-reason" id={'chat-model-reason-'+option.id}>{reason}</span>}</span>{agent===option.id&&<span className="chat-model-check" aria-hidden="true">✓</span>}</button>;

@@ -274,7 +274,7 @@ Enter sends; Shift+Enter adds a line. Each question is independent and answers f
 the twin graph only: nodes, relations, requirements, flows and descriptions. The
 agent runs in a temporary scratch directory and receives the twin on stdin. Answers use graph entity names in a concise
 summary, without code files, functions, line numbers or citations.
-The **earlier answers** chip opens history for this browser session. An answer opens an
+The card header's **History** button opens earlier answers for this browser session. An answer opens an
 existing requirement's Flow tab when available, or plays its own declared steps
 through the same Whole flow/step player in the inspector.
 **Play flow** fits the whole flow and **Open requirement** opens its details. Close
