@@ -6,11 +6,13 @@ on:
     paths:
       - 'packages/prd-twin/**'
       - '.github/workflows/prd-twin.yml'
+      - '.github/workflows/prd-twin-release.yml'
       - 'Makefile'
   pull_request:
     paths:
       - 'packages/prd-twin/**'
       - '.github/workflows/prd-twin.yml'
+      - '.github/workflows/prd-twin-release.yml'
       - 'Makefile'
 
 permissions:

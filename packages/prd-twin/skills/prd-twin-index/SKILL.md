@@ -13,7 +13,7 @@ before writing; apply [naming.md](references/naming.md) to names and collisions
 and its [title/name and description rule](references/naming.md#descriptions) to every
 document, module, requirement/capability and architecture node. Document/module
 descriptions require PRD Twin 0.4.0 or a compatible schema; keep `version: 1`.
-The [manifest reference](../../README.md#manifest) defines fields. Apply the
+The [manifest reference](https://github.com/robertodf99/fde-toolkit/blob/main/packages/prd-twin/README.md#manifest) defines fields. Apply the
 per-package eligibility, service areas and soft count target in
 [kinds.md](references/kinds.md#component-service-areas), then report counts and
 any owners above the target.
@@ -26,11 +26,14 @@ never bootstrap over it. Require a clean `git status --porcelain` before startin
 report dirty paths and stop. Read the whole repository, not just the current app.
 Do not install software, read secrets or runtime data, or modify application code.
 
-Use `prd-twin` on PATH. If absent, resolve this skill directory's symlink to its
-physical source, then use `uv run --project <physical-skill-directory>/../..
---locked prd-twin`. This is the toolkit checkout, not the target repo. If neither
-CLI nor uv is available, report the prerequisite and stop. Always pass `--root
-<repository-root>` to commands. Do not silently run an unlocked dependency install.
+Use `prd-twin` on PATH. If absent and this skill directory is a symlink into a
+toolkit checkout, resolve its physical source and use
+`uv run --project <physical-skill-directory>/../.. --locked prd-twin` when uv is
+available. For a copied release skill without the CLI, report **PRD Twin CLI is
+missing**, point to the [release installer](https://github.com/robertodf99/fde-toolkit/blob/main/packages/prd-twin/README.md#install-a-release),
+and stop. If uv is missing for a checkout fallback, report that prerequisite and
+stop. Always pass `--root <repository-root>` to commands. Do not silently install
+software or run an unlocked dependency install.
 
 ## 1. Select the mode and documents
 

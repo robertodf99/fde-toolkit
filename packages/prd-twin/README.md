@@ -7,7 +7,52 @@ The agent skills analyze repository evidence. The CLI is not a code-discovery en
 
 ## Run
 
-Requires Python 3.9+ and [uv](https://docs.astral.sh/uv/). From a toolkit checkout:
+### Install a release
+
+Requires Python 3.9+ with `python3` on PATH to extract the archive,
+[uv](https://docs.astral.sh/uv/), Git, curl and Bash.
+No toolkit clone is needed. Preview the latest stable `prd-twin-vX.Y.Z` tag:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/robertodf99/fde-toolkit/main/packages/prd-twin/install.sh | bash
+```
+
+Review the CLI command and skill destinations. After approval, repeat with `--yes`:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/robertodf99/fde-toolkit/main/packages/prd-twin/install.sh | bash -s -- --yes
+prd-twin --version
+prd-twin check --root /path/to/repo --strict
+prd-twin build --root /path/to/repo
+prd-twin view --root /path/to/repo
+```
+
+The installer resolves package tags independently of GitHub's Latest release.
+It installs the CLI with `uv tool install --force
+"git+https://github.com/robertodf99/fde-toolkit@prd-twin-vX.Y.Z#subdirectory=packages/prd-twin"`
+and copies both skills from that tag. `--force` replaces an existing PRD Twin CLI,
+including a checkout installation. Git installs resolve dependencies from the
+package requirements; they do not use `uv.lock`.
+
+Pass `--version 0.10.0` (or `PRD_TWIN_VERSION=0.10.0` on the Bash invocation) to
+pin a release. `--only claude` or `--only codex` limits skill copies; the CLI is
+always installed. Re-run the installer to upgrade. Preview removal, then repeat
+with `--yes` after approval:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/robertodf99/fde-toolkit/main/packages/prd-twin/install.sh | bash -s -- --uninstall
+```
+
+Removal deletes unchanged owned copies. Without `--only`, it also uninstalls the
+CLI when uv is on PATH and `uv tool list` shows `prd-twin`. With `--only`, the
+shared CLI is retained. If uv is absent, the CLI step is reported as skipped and
+the owned copies are still removed. Project `.prd-twin/` manifests remain in
+their repositories.
+See [CHANGELOG.md](CHANGELOG.md) for version changes and compatibility notes.
+
+### From a checkout
+
+Contributors can use the locked CLI directly:
 
 ```sh
 uv run --project packages/prd-twin --locked prd-twin check --root /path/to/repo --strict
@@ -17,6 +62,7 @@ uv run --project packages/prd-twin --locked prd-twin view --root /path/to/repo
 
 Open the printed HTML path to explore the offline knowledge graph. Search by
 name, ID or technology, filter kinds and relations, and select nodes for context.
+The generated SQLite schema is version 4 and is rebuilt, not migrated.
 
 To install the CLI from a stable checkout, after approval:
 
@@ -24,27 +70,7 @@ To install the CLI from a stable checkout, after approval:
 uv tool install --from /path/to/fde-toolkit/packages/prd-twin prd-twin
 ```
 
-Remove it with `uv tool uninstall prd-twin`. The project-local `.venv/` is separate.
-Version 0.2.0 adds requirement source/evidence and optional membership. Pin a reviewed
-0.2.0-or-newer toolkit commit in CI when using these fields; older CLIs reject them.
-The generated SQLite schema is version 4 and is rebuilt, not migrated.
-Version 0.3.0 adds optional product areas for HTML clouds. Pin a reviewed
-0.3.0-or-newer toolkit commit when using `areas`/`area`; older CLIs reject them.
-Version 0.4.0 adds optional document/module descriptions and warns when missing.
-Pin a reviewed 0.4.0-or-newer toolkit commit when using these fields; older CLIs reject them.
-For existing twins, bump the pinned toolkit to 0.4.0 and backfill document/module
-descriptions in the same change; until backfilled, `check` warns and `--strict` fails.
-Version 0.5.0 warns for each `realized_by` target whose core is not Component or
-Entrypoint, including inferred capabilities. Existing twins should link the
-realizing logic and retain resource interactions in component relations;
-`check --strict` fails until invalid links are corrected.
-Version 0.6.0 removes the `export` command and its flags. Use `prd-twin view`
-for the interactive HTML graph, the only diagram output; update scripts that ran `export`.
-Version 0.7.0 adds optional node `technology`. Pin a reviewed 0.7.0-or-newer
-toolkit commit when using this field; older CLIs reject it.
-Version 0.8.0 adds optional requirement `flow` steps and a requirement Flow tab.
-Pin a reviewed 0.8.0-or-newer toolkit commit when using `flow`; older CLIs reject it.
-Rebuild existing SQLite indexes with 0.8.0 for schema 4 and its flow tables.
+Remove that CLI with `uv tool uninstall prd-twin`. The project-local `.venv/` is separate.
 
 ## Without a PRD
 
@@ -176,20 +202,28 @@ Both skills run in Claude Code and Codex:
   Document mode uses touched IDs; code-only mode derives affected capabilities from
   requirement/node evidence overlap with the diff. Pure maps have no requirement edits.
 
-Preview skill installation from a **stable clone**, then repeat after approval:
+Release installation copies both skills to `~/.claude/skills/prd-twin-{index,update}`
+and the corresponding `~/.codex/skills/` directories. Use `--only claude` or
+`--only codex` for one runtime. Restart the runtime to discover them.
+Each copy has a `.prd-twin-install` marker containing the release tag and SHA-256
+hashes of all installed files. Re-running the installer preserves identical copies
+and stages upgrades beside the destination, restoring the previous copy if the
+replacement fails. Edited or extra files make a copy non-owned: the whole run is
+refused before changes. Foreign destinations and symlinked runtime/skills parent
+directories are also refused. User files are never replaced.
+
+For contributors, preview skill links from a **stable checkout**, then repeat
+after approval (add `--release` to this script to select release copies instead):
 
 ```sh
 bash /path/to/fde-toolkit/packages/prd-twin/install.sh
 bash /path/to/fde-toolkit/packages/prd-twin/install.sh --yes
 ```
 
-Links target `~/.claude/skills/prd-twin-{index,update}` and the corresponding
-`~/.codex/skills/` directories. Use `--only claude` or `--only codex` for one runtime.
-Restart the runtime to discover them. The installer refuses foreign destinations
-and symlinked runtime/skills parent directories. It never replaces originals.
-Re-running it repairs owned links into this checkout's previous package location.
-Keep the checkout at that path; without a CLI on PATH the skills resolve their
-physical symlink source and use the checkout's locked CLI through uv.
+Keep the checkout at that path. Without a CLI on PATH, symlink installs can use
+the checkout's locked CLI through uv. Copied release skills stop and report a
+missing CLI. The two installation modes refuse each other's destinations;
+remove the previous mode with its own `--uninstall` before switching.
 
 Example requests:
 
@@ -211,9 +245,6 @@ after approval repeat with `--yes`. Only links exactly owned by that checkout,
 including its previous package location, are removed; conflicts are preserved/reported.
 No backup restoration is needed because user files are never replaced.
 Other skills/configuration directories remain.
-
-Version 0.9.0 ships the prebuilt React view and local read-only flow chat. Existing
-YAML and SQLite formats are unchanged.
 
 ## Graph view
 

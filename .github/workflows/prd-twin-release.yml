@@ -1,0 +1,92 @@
+name: PRD Twin Release
+
+on:
+  push:
+    tags: ['prd-twin-v*']
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: '0.12.19'
+          python-version: '3.14'
+      - name: Verify release version
+        run: |
+          python3 - <<'PYTHON'
+          from pathlib import Path
+          import os, re
+          tag = os.environ['GITHUB_REF_NAME']
+          match = re.fullmatch(r'prd-twin-v([0-9]+\.[0-9]+\.[0-9]+)', tag)
+          if not match:
+              raise SystemExit('Expected a stable prd-twin-vX.Y.Z tag')
+          version = match[1]
+          package = Path('packages/prd-twin')
+          for file, field in (('pyproject.toml', 'version'), ('src/prd_twin/__init__.py', '__version__')):
+              value = re.search(r'^' + field + r' = "([^"]+)"$', (package / file).read_text(), re.M)
+              if not value or value[1] != version:
+                  raise SystemExit(f'{file}: version does not match {tag}')
+          if not re.search(r'^## ' + re.escape(version) + r'$', (package / 'CHANGELOG.md').read_text(), re.M):
+              raise SystemExit(f'CHANGELOG.md: missing ## {version}')
+          print(f'Verified {tag}')
+          PYTHON
+      - name: Behavior and installer tests
+        run: make prd-twin-test prd-twin-test-install
+      - name: Tagged tree installer smoke (fake HOME)
+        run: |
+          scratch=$(mktemp -d)
+          trap 'rm -rf "$scratch"' EXIT
+          git archive --format=tar.gz --prefix=fde-toolkit/ "$GITHUB_SHA" > "$scratch/release.tgz"
+          mkdir -p "$scratch/bin" "$scratch/home"
+          cat > "$scratch/bin/uv" <<'BASH'
+          #!/usr/bin/env bash
+          printf '%s\n' "$*" >> "$TOOL_LOG"
+          BASH
+          chmod +x "$scratch/bin/uv"
+          export HOME="$scratch/home" PATH="$scratch/bin:$PATH" TOOL_LOG="$scratch/uv.log"
+          export PRD_TWIN_ARCHIVE="$scratch/release.tgz" PRD_TWIN_VERSION="${GITHUB_REF_NAME#prd-twin-v}"
+          bash < packages/prd-twin/install.sh
+          test ! -e "$HOME/.claude"
+          test ! -e "$HOME/.codex"
+          test ! -e "$TOOL_LOG"
+          bash -s -- --yes < packages/prd-twin/install.sh
+          grep -Fx "tool install --force git+https://github.com/robertodf99/fde-toolkit@$GITHUB_REF_NAME#subdirectory=packages/prd-twin" "$TOOL_LOG"
+          for runtime in claude codex; do
+            for skill in prd-twin-index prd-twin-update; do
+              test -f "$HOME/.$runtime/skills/$skill/.prd-twin-install"
+              cmp "packages/prd-twin/skills/$skill/SKILL.md" "$HOME/.$runtime/skills/$skill/SKILL.md"
+            done
+          done
+
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          previous=$(git tag --list 'prd-twin-v*' |
+            grep -E '^prd-twin-v[0-9]+\.[0-9]+\.[0-9]+$' |
+            sort -V | awk -v tag="$GITHUB_REF_NAME" '$0 == tag {print previous; exit} {previous=$0}')
+          set --
+          if [ -n "$previous" ]; then set -- --notes-start-tag "$previous"; fi
+          # Hook Me Up's installer depends on GitHub Latest in this shared repository.
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --title "PRD Twin v${GITHUB_REF_NAME#prd-twin-v}" \
+            --generate-notes --latest=false "$@"
