@@ -27,7 +27,7 @@ def main(argv=None):
     view_parser.add_argument('--root', type=Path, default=Path.cwd())
     view_parser.add_argument('--out', type=Path)
     view_parser.add_argument('--serve', action='store_true', help='Serve the graph with read-only flow chat on 127.0.0.1')
-    view_parser.add_argument('--agent', choices=['claude', 'codex'], help='Agent CLI (default: claude first, then codex on PATH)')
+    view_parser.add_argument('--agent', choices=['claude', 'codex'], metavar='{claude}', help='Agent CLI (default: claude on PATH). Codex is disabled until MCP isolation is verified.')
     view_parser.add_argument('--port', type=int, help='Local port (default: a free port)')
     view_parser.add_argument('--timeout', type=float, help='Agent timeout in seconds (default: 180)')
     view_parser.add_argument('--model', help='Agent model (default: the agent CLI default)')

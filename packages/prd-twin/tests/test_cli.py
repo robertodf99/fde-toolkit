@@ -115,6 +115,15 @@ class CliTests(unittest.TestCase):
         self.assertEqual(result.returncode,2,result.stderr)
         self.assertIn('Install and log in',result.stderr)
 
+    def test_view_help_advertises_claude_and_explains_codex_refusal(self):
+        result=self.run_cli('view','--help')
+        self.assertEqual(result.returncode,0,result.stderr)
+        help_text=' '.join(result.stdout.split())
+        self.assertIn('--agent {claude}',help_text)
+        self.assertIn('Codex is disabled',help_text)
+        self.assertIn('MCP isolation',help_text)
+        self.assertNotIn('then codex',help_text)
+
     def test_codex_refusal_is_clear_and_exits_two(self):
         import os
         from unittest.mock import patch
