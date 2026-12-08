@@ -282,3 +282,11 @@ return {selected,messages,width:rect.width,left:rect.left,history:$('chat-histor
         for message,part in zip(result['messages'],('already answering','timed out','complete URL')):self.assertIn(part,message)
         self.assertEqual(result['width'],600);self.assertEqual(result['left'],0)
         self.assertIn('token=',result['token'])
+
+    def test_server_400_reason_is_visible_as_literal_text(self):
+        script=COMPOSER+r'''
+window.fetch=async()=>({ok:false,status:400,json:async()=>({error:'<img src=x onerror=alert(1)> Choose an available agent.'})});
+await submit();return {text:$('chat-error').textContent,injected:!!$('chat-error').querySelector('img,script')};
+'''
+        result=snapshot(self.root,render(load_model(self.root),served=True),script)
+        self.assertEqual(result,dict(text='<img src=x onerror=alert(1)> Choose an available agent.',injected=False))
