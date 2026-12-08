@@ -2,9 +2,10 @@ import type { TwinNode } from './data';
 import type { GraphEngine } from './graph/engine';
 import type { Camera } from './graph/logic';
 export function exposeTestApi(engine:GraphEngine, select:(n:TwinNode|null)=>void, activeTab:string) {
+  Object.assign(engine.state,{activeTab});
   const api={
     select:(id:string|null)=>select(id?engine.byId.get(id)||null:null),
-    state:()=>({...engine.state,activeTab}),
+    state:()=>engine.state as typeof engine.state & {activeTab:string},
     setPositions:(positions:Record<string,{x:number;y:number}>)=>{
       engine.initialFit=false;
       for(const [id,p] of Object.entries(positions)){const n=engine.byId.get(id);if(n)Object.assign(n,p,{fx:p.x,fy:p.y});}

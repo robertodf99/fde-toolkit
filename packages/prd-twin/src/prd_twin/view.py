@@ -14,11 +14,6 @@ NODE_COLOURS = {
 # Cool, soft hues distinguish product areas from the stronger node colours.
 AREA_COLOURS = ('#8B9EFF', '#5ED9C0', '#D6A0F2', '#A8CE7A', '#E4BA87', '#79CBE8')
 
-# Load dependencies before d3-force's UMD bundle. Keep versions and ISC notices.
-VENDOR_FILES = (
-    'd3-dispatch-3.0.1.min.js', 'd3-quadtree-3.0.1.min.js',
-    'd3-timer-3.0.1.min.js', 'd3-force-3.0.0.min.js',
-)
 # Tableau 10 categorical hues, brightened for legibility on the dark canvas.
 EDGE_COLOURS = {
     'calls': '#72A1D1', 'enqueues': '#FF9D3A', 'consumes': '#78BD68',
@@ -76,12 +71,10 @@ def graph_payload(model):
                 colours=NODE_COLOURS, edgeColours=EDGE_COLOURS)
 
 
-def render(model):
-    # Escape markup before embedding JSON in a script raw-text element. The UI uses textContent.
+def render(model, served=False):
+    # Escape markup before embedding JSON in a script raw-text element.
     data = json.dumps(graph_payload(model), ensure_ascii=True).replace('&', r'\u0026').replace('<', r'\u003c').replace('>', r'\u003e')
-    directory = Path(__file__).parent / 'templates'
-    runtime = '\n'.join((directory / 'vendor' / filename).read_text(encoding='utf-8')
-                        for filename in VENDOR_FILES)
-    template = (directory / 'view.html').read_text(encoding='utf-8')
-    # Insert data last so manifest text cannot be interpreted as a template marker.
-    return template.replace('__TWIN_RUNTIME__', runtime).replace('__TWIN_DATA__', data)
+    template = (Path(__file__).parent / 'static' / ('served.html' if served else 'offline.html')).read_text(encoding='utf-8')
+    if template.count('__TWIN_DATA__') != 1:
+        raise ValueError('The frontend bundle must contain exactly one twin data marker; rebuild web/')
+    return template.replace('__TWIN_DATA__', data)
