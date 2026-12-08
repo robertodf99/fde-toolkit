@@ -275,7 +275,8 @@ never turn missing inferred evidence into a gap record.
 
 For each architecture-scope requirement or inferred capability with an evidenced
 trigger, trace one happy path from its Entrypoint through the realizing Components
-to stores, queues and externals, including the producer/consumer hop across a queue.
+to stores, queues, prompts and externals, including the producer/consumer hop across
+a queue and the prompt load before an LLM call.
 Record at most one ordered `flow` per requirement, using only already-declared
 component relations in their declared direction and matching their profile core.
 Use 10 steps or fewer and a short behavioral `label` for each step. Cite repo-relative

@@ -108,8 +108,8 @@ Relations use their core names one-to-one: `calls`, `enqueues`, `consumes`,
 `reads`, `writes`, `runs_in`, `triggers`, `transitions`, `realized_by`, `part_of`.
 The last two are derived from requirements; do not author them in components.
 Direction: caller → callee, producer → queue, consumer → queue, reader/writer →
-store, entrypoint/component → deployable. Use triggers/transitions only when the
-corresponding architectural interaction is observed, not for incidental code flow.
+store, loader → prompt (`reads`), entrypoint/component → deployable. Use
+triggers/transitions only when the corresponding architectural interaction is observed, not for incidental code flow.
 
 ## Stack guidance
 
