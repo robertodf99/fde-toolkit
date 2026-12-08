@@ -254,7 +254,9 @@ profile relation kinds, undeclared relations and missing/absolute/escaping evide
 paths are errors. Adjacent steps sharing no node, a flow touching no `realized_by`
 node (including gaps), and flows longer than 10 steps warn and fail strict checks.
 Queue consumption keeps its declared direction: consumer → queue; its label carries
-the story. Branches, parallel steps and standalone flows are unsupported.
+the story. Include the prompt load as a `reads` step (loader → prompt) before the
+LLM call it feeds, so Prompt nodes show their flows. Branches, parallel steps and
+standalone flows are unsupported.
 
 The SQLite index stores steps in `flow_step` and evidence in `flow_step_path`;
 positions start at 1. Schema 4 is rebuilt rather than migrated. The HTML payload
