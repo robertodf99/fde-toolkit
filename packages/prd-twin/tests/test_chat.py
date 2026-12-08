@@ -56,12 +56,16 @@ return {initial,menu,switched,sent};
         script=r'''
 if(!$('chat-model-toggle'))return {missing:'model picker'};
 $('chat-model-toggle').click();await settle();
-const codex=document.querySelector('[data-agent-option="codex"]');codex.click();await settle();
-const result={disabled:codex.disabled,reason:codex.title,name:$('chat-model-toggle').textContent};
+const codex=document.querySelector('[data-agent-option="codex"]');
+document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'End',bubbles:true,cancelable:true}));await settle();
+const reason=document.getElementById(codex.getAttribute('aria-describedby'));
+const result={disabled:codex.getAttribute('aria-disabled'),focusable:!codex.disabled&&document.activeElement===codex,reason:reason?.textContent,visible:!!reason&&reason.getBoundingClientRect().height>0};
+codex.click();await settle();result.name=$('chat-model-toggle').textContent;result.open=!$('chat-model-menu').hidden;
 localStorage.setItem('prd-twin-agent','codex');return result;
 '''
         result=snapshot(self.root,render(load_model(self.root),served=True),script)
-        self.assertNotIn('missing',result);self.assertTrue(result['disabled'])
+        self.assertNotIn('missing',result);self.assertEqual(result['disabled'],'true');self.assertTrue(result['focusable'])
+        self.assertTrue(result['visible']);self.assertTrue(result['open'])
         self.assertEqual(result['reason'],'ChatGPT needs MCP isolation; not available yet');self.assertIn('Claude',result['name'])
         result=snapshot(self.root,render(load_model(self.root),served=True),r'''return {name:$('chat-model-toggle').textContent};''')
         self.assertIn('Claude',result['name'])

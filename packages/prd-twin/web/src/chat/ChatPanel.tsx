@@ -114,7 +114,7 @@ function ModelPicker({agent,options,disabled,open,setOpen,change}:{agent:AgentId
   const picker=useRef<HTMLDivElement>(null),toggle=useRef<HTMLButtonElement>(null);
   useEffect(()=>{
     if(!open)return;
-    picker.current?.querySelector<HTMLButtonElement>('[role="menuitemradio"]:not(:disabled)')?.focus();
+    picker.current?.querySelector<HTMLButtonElement>('[role="menuitemradio"]')?.focus();
     const outside=(event:PointerEvent)=>{if(!picker.current?.contains(event.target as Node))setOpen(false);};
     document.addEventListener('pointerdown',outside);return ()=>document.removeEventListener('pointerdown',outside);
   },[open,setOpen]);
@@ -122,13 +122,16 @@ function ModelPicker({agent,options,disabled,open,setOpen,change}:{agent:AgentId
     if(event.key==='Escape'&&open){event.preventDefault();event.stopPropagation();setOpen(false);toggle.current?.focus();}
     if(['ArrowDown','ArrowUp','Home','End'].includes(event.key)){
       event.preventDefault();if(!open){setOpen(true);return;}
-      const buttons=[...picker.current!.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]:not(:disabled)')],index=buttons.indexOf(document.activeElement as HTMLButtonElement);
+      const buttons=[...picker.current!.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]')],index=buttons.indexOf(document.activeElement as HTMLButtonElement);
       const next=event.key==='Home'?0:event.key==='End'?buttons.length-1:(index+(event.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length;
       buttons[next]?.focus();
     }
   }}>
     <button id="chat-model-toggle" className="chat-chip" type="button" ref={toggle} aria-label={'Answer with '+names[agent]} aria-haspopup="menu" aria-expanded={open} aria-controls="chat-model-menu" disabled={disabled} onClick={()=>setOpen(!open)}><AgentIcon agent={agent}/>{names[agent]}<span aria-hidden="true">⌄</span></button>
-    <div id="chat-model-menu" role="menu" aria-label="Answer model" hidden={!open}>{options.map(option=><button type="button" key={option.id} role="menuitemradio" aria-checked={agent===option.id} data-agent-option={option.id} disabled={!option.available} title={!option.available?(option.id==='codex'?'ChatGPT needs MCP isolation; not available yet':'Claude is not installed on PATH'):undefined} onClick={()=>{change(option.id);setOpen(false);toggle.current?.focus();}}><AgentIcon agent={option.id}/>{names[option.id]}{agent===option.id&&<span className="chat-model-check" aria-hidden="true">✓</span>}</button>)}</div>
+    <div id="chat-model-menu" role="menu" aria-label="Answer model" hidden={!open}>{options.map(option=>{
+      const reason=option.available?undefined:option.id==='codex'?'ChatGPT needs MCP isolation; not available yet':'Claude is not installed on PATH';
+      return <button type="button" key={option.id} role="menuitemradio" aria-label={names[option.id]} aria-checked={agent===option.id} data-agent-option={option.id} aria-disabled={!option.available} aria-describedby={reason?'chat-model-reason-'+option.id:undefined} title={reason} onClick={()=>{if(!option.available)return;change(option.id);setOpen(false);toggle.current?.focus();}}><AgentIcon agent={option.id}/><span className="chat-model-label">{names[option.id]}{reason&&<span className="chat-model-reason" id={'chat-model-reason-'+option.id}>{reason}</span>}</span>{agent===option.id&&<span className="chat-model-check" aria-hidden="true">✓</span>}</button>;
+    })}</div>
   </div>;
 }
 
