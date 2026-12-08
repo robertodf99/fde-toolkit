@@ -7,6 +7,43 @@ import unittest
 from helpers import copy_fixture, mutate
 
 
+RACE_AGENT = r'''import json,os,subprocess,sys,time
+from pathlib import Path
+child=subprocess.Popen([sys.executable,'-c','import time; time.sleep(60)'])
+Path(os.environ['FAKE_LOG']).write_text(json.dumps(dict(pid=os.getpid(),child=child.pid)))
+sys.stdin.read()
+time.sleep(60)
+'''
+
+RACE_SERVER = r'''import sys,time
+from pathlib import Path
+from prd_twin import agent,cli,serve
+stage,root,barrier,release=sys.argv[1:]
+barrier,release=Path(barrier),Path(release)
+original_popen=agent.subprocess.Popen
+if stage=='launch':
+    def delayed_popen(*args,**kwargs):
+        process=original_popen(*args,**kwargs)
+        barrier.write_text(str(process.pid))
+        while not release.exists():time.sleep(.01)
+        return process
+    agent.subprocess.Popen=delayed_popen
+original_make=serve.make_server
+def controlled_server(*args,**kwargs):
+    server,url=original_make(*args,**kwargs)
+    cancel=server.cancel_agent
+    def controlled_cancel():
+        barrier.with_suffix('.cancel').write_text('started')
+        if stage=='cancel':
+            while not release.exists():time.sleep(.01)
+        cancel()
+    server.cancel_agent=controlled_cancel
+    return server,url
+serve.make_server=controlled_server
+sys.exit(cli.main(['view','--serve','--agent','claude','--timeout','30','--root',root]))
+'''
+
+
 class CliTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
@@ -184,6 +221,67 @@ class CliTests(unittest.TestCase):
         process.send_signal(signal.SIGTERM);process.communicate(timeout=5);request.join(1)
         for pid in (record['pid'],record['child']):
             with self.assertRaises(ProcessLookupError):os.kill(pid,0)
+
+    def assert_sigterm_cleanup_at_barrier(self, stage):
+        import http.client, json, os, signal, threading, time
+        from urllib.parse import urlsplit, parse_qs
+        binary=self.root.parent/'bin';binary.mkdir()
+        path=binary/'claude';path.write_text('#!'+sys.executable+'\n'+RACE_AGENT);path.chmod(0o755)
+        log=self.root.parent/'agent.json';barrier=self.root.parent/'barrier';release=self.root.parent/'release'
+        process=subprocess.Popen([sys.executable,'-c',RACE_SERVER,stage,str(self.root),str(barrier),str(release)],
+            env=dict(os.environ,PATH=str(binary),FAKE_LOG=str(log)),stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
+        record=None;request=None
+        try:
+            parsed=urlsplit(process.stdout.readline().strip());self.assertIsNotNone(parsed.port)
+            def ask():
+                connection=http.client.HTTPConnection('127.0.0.1',parsed.port,timeout=5)
+                try:
+                    connection.request('POST','/api/ask',json.dumps({'question':'Question'}),
+                        {'Origin':'http://'+parsed.netloc,'Content-Type':'application/json','X-PRD-Twin-Token':parse_qs(parsed.query)['token'][0]})
+                    connection.getresponse().read()
+                except (OSError,http.client.HTTPException):
+                    pass
+                finally:
+                    connection.close()
+            request=threading.Thread(target=ask,daemon=True);request.start()
+            deadline=time.monotonic()+3
+            while time.monotonic()<deadline:
+                try:
+                    record=json.loads(log.read_text());break
+                except (OSError,ValueError):time.sleep(.01)
+            self.assertIsNotNone(record,'Agent did not start')
+            process.send_signal(signal.SIGTERM)
+            deadline=time.monotonic()+3
+            while not barrier.with_suffix('.cancel').exists() and time.monotonic()<deadline:time.sleep(.01)
+            self.assertTrue(barrier.with_suffix('.cancel').exists(),'Cleanup did not reach its barrier')
+            if stage=='cancel':process.send_signal(signal.SIGTERM)
+            time.sleep(.2)
+            self.assertIsNone(process.poll(),'Shutdown must finish cleanup before the server exits')
+            release.touch()
+            _,stderr=process.communicate(timeout=5)
+            self.assertEqual(process.returncode,0,stderr)
+            for pid in (record['pid'],record['child']):
+                deadline=time.monotonic()+2
+                while time.monotonic()<deadline:
+                    try:os.kill(pid,0)
+                    except ProcessLookupError:break
+                    time.sleep(.01)
+                with self.assertRaises(ProcessLookupError):os.kill(pid,0)
+        finally:
+            release.touch()
+            pid=record['pid'] if record else (int(barrier.read_text()) if stage=='launch' and barrier.exists() else None)
+            if pid:
+                try:os.killpg(pid,signal.SIGKILL)
+                except ProcessLookupError:pass
+            if process.poll() is None:process.kill()
+            process.communicate(timeout=5)
+            if request:request.join(1)
+
+    def test_sigterm_waits_for_an_inflight_launch_to_be_registered(self):
+        self.assert_sigterm_cleanup_at_barrier('launch')
+
+    def test_repeated_sigterm_cannot_interrupt_cancellation(self):
+        self.assert_sigterm_cleanup_at_barrier('cancel')
 
     def test_release_version_is_0_9_0(self):
         from prd_twin import __version__

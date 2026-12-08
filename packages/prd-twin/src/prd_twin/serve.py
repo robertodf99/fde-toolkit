@@ -6,6 +6,7 @@ import json
 import os
 import signal
 import secrets
+import subprocess
 import threading
 from urllib.parse import parse_qs, urlsplit
 
@@ -29,11 +30,19 @@ def make_server(model, agent, port=0, timeout=180, agent_model=None):
             self.process = None
             super().__init__(address, handler)
 
-        def track_process(self, process):
+        def start_agent(self, *args, **kwargs):
+            # Shutdown must wait for Popen's exec handshake and process-group registration.
             with self.lifecycle:
-                self.process = process
                 if self.closing:
-                    self.kill_agent()
+                    raise AgentError('Server is shutting down.')
+                process = subprocess.Popen(*args, **kwargs)
+                self.process = process
+                return process
+
+        def release_agent(self, process):
+            with self.lifecycle:
+                if self.process is process:
+                    self.process = None
 
         def kill_agent(self):
             if self.process is not None:
@@ -159,7 +168,8 @@ def make_server(model, agent, port=0, timeout=180, agent_model=None):
             if not busy.acquire(blocking=False):
                 return self.reply(409, dict(error='An agent is already answering. Wait and try again.'))
             try:
-                answer = run_agent(model, self.server.agent, payload['question'].strip(), timeout, agent_model, self.server.track_process)
+                answer = run_agent(model, self.server.agent, payload['question'].strip(), timeout, agent_model,
+                                   start_process=self.server.start_agent, finish_process=self.server.release_agent)
                 self.reply(200, answer)
             except AgentTimeout as error:
                 self.reply(504, dict(error=str(error)))

@@ -185,6 +185,14 @@ class ServerTests(unittest.TestCase):
         for pid in (record['pid'],record['child']):
             with self.assertRaises(ProcessLookupError):os.kill(pid,0)
 
+    def test_shutdown_refuses_new_launches_and_is_idempotent(self):
+        import subprocess
+        self.server.cancel_agent();self.server.cancel_agent()
+        with patch('subprocess.Popen',wraps=subprocess.Popen) as launch:
+            self.assertEqual(self.request()[0],502)
+        launch.assert_not_called()
+        self.assertFalse(self.log.exists())
+
     def test_busy_and_timeout_kill_entire_process_group(self):
         os.environ['FAKE_MODE']='sleep';result=[]
         thread=threading.Thread(target=lambda:result.append(self.request()));thread.start()

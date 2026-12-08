@@ -135,7 +135,7 @@ def validate_answer(model, raw):
     return result
 
 
-def run_agent(model, agent, question, timeout=180, agent_model=None, on_process=None):
+def run_agent(model, agent, question, timeout=180, agent_model=None, start_process=None, finish_process=None):
     ensure_agent_supported(agent)
     with tempfile.TemporaryDirectory(prefix='prd-twin-agent-') as directory:
         schema = Path(directory) / 'schema.json'
@@ -143,12 +143,10 @@ def run_agent(model, agent, question, timeout=180, agent_model=None, on_process=
         schema.write_text(json.dumps(ANSWER_SCHEMA), encoding='utf-8')
         command = build_command(agent, model.root, schema, output, agent_model)
         try:
-            process = subprocess.Popen(command, cwd=model.root, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            process = (start_process or subprocess.Popen)(command, cwd=model.root, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                        stderr=subprocess.PIPE, text=True, start_new_session=True)
         except OSError as error:
             raise AgentError('Could not start the agent CLI. Check that it is installed on PATH.') from error
-        if on_process:
-            on_process(process)
         try:
             stdout, _ = process.communicate(build_prompt(model, question), timeout=timeout)
         except BaseException as error:
@@ -162,8 +160,8 @@ def run_agent(model, agent, question, timeout=180, agent_model=None, on_process=
                 raise AgentTimeout('Agent timed out. Try a narrower question or increase --timeout.') from error
             raise
         finally:
-            if on_process:
-                on_process(None)
+            if finish_process:
+                finish_process(process)
         if process.returncode:
             raise AgentError('Agent exited unsuccessfully. Check its login and selected model in your terminal.')
         try:
