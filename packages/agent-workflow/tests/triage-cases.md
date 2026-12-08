@@ -16,6 +16,7 @@ replace equivalent practices. No agents were launched for this test.
 
 ## Side-task cases
 
-- [Command](../skills/side-task/SKILL.md) invoked → always spin off; arguments are the request, or use the latest non-current-task request when omitted.
+- Plain [command](../skills/side-task/SKILL.md) invoked → always spin off; arguments are the request, or use the latest non-current-task request when omitted.
+- `from <tab> <request>` in a fresh tab → resolve ID or exact `where` among non-role terminals, ask on zero/many matches, read mapped Claude/Codex transcripts read-only (tail first), answer here without messaging/modifying the busy session or creating a tab/handoff; mapping failure → ask for pasted context or plain command in the busy session.
 - Role worker → never spin off; record the request in the role report.
 - Command not invoked → normal behaviour.

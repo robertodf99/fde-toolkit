@@ -72,6 +72,7 @@ opens a new Herdr tab with a compact private handoff, then returns to the curren
 Without arguments, it uses the user's most recent request that is not the current task.
 Without Herdr, it writes the handoff and provides a command for a new terminal.
 Role workers never spin off; requests without the command follow normal behaviour.
+In a fresh tab, run `/side-task from <tab> <request>` (Claude Code) or `$side-task from <tab> <request>` (Codex) to resolve it there using read-only context from the named tab, without contacting the busy session.
 
 ## Local installation
 

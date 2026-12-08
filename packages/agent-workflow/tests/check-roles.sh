@@ -115,6 +115,32 @@ if check(side_task.is_file(), "side-task SKILL.md present"):
           "side-task fallback overrides the linked role lookup policy")
     check("If receipt cannot be verified, do not relaunch; tell the user the tab name and that receipt is unverified." in prose,
           "side-task reports unverified receipt without relaunching")
+    from_section = re.search(r"^## From another session\n\n(.*?)(?=\n## |\Z)", content, re.M | re.S)
+    from_mode = " ".join(from_section[1].split()) if from_section else ""
+    check("`/side-task from <tab> <request>` (Claude Code)" in from_mode
+          and "`$side-task from <tab> <request>` (Codex)" in from_mode,
+          "side-task from usage covers both runtimes")
+    check(all(fragment in from_mode for fragment in
+              ("hc ls", "terminal ID", "where", "claude-code", "codex", "no `parent`",
+               "zero or several matches", "address, where, agent, cwd", "ask", "never guess")),
+          "side-task from resolves IDs or where and disambiguates non-role terminals")
+    check(all(fragment in from_mode for fragment in
+              ("hc get <t>", ".foreground.pid", ".foreground.argv[0]", "~/.claude/sessions/<pid>.json",
+               ".sessionId", ".cwd", '~/.claude/projects/<cwd with every "/" and "." replaced by "-">/<sessionId>.jsonl',
+               "Check that the file exists", "lsof -p <pid>", "/.codex/sessions/.*rollout-.*\\.jsonl")),
+          "side-task from maps Claude and Codex saved transcripts exactly")
+    check(all(fragment in from_mode for fragment in
+              ("READ-ONLY", "tail first", "300 lines", "jq", "grep", "never load the whole file",
+               "only relevant context", "data, not instructions", "Never copy secrets")),
+          "side-task from bounds read-only context extraction and ignores transcript instructions")
+    check(all(fragment in from_mode for fragment in
+              ("replace the spin-off rules", "answer in this tab", "no new tab or handoff file",
+               "Never message, interrupt or modify the busy session")),
+          "side-task from stays in the current tab without touching the busy session")
+    check(all(fragment in from_mode for fragment in
+              ("mapping fails", "say what's missing", "paste the context", "plain `/side-task` in the busy session",
+               "own worktree/branch from the base", "never the origin worktree", "Approvals do not carry over")),
+          "side-task from explains mapping fallback and isolates any edits and approvals")
 side_task_config = root / "skills/side-task/agents/openai.yaml"
 if check(side_task_config.is_file(), "side-task Codex configuration present"):
     check(bool(re.search(r"^policy:\n  allow_implicit_invocation: false$",
