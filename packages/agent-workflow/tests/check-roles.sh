@@ -104,6 +104,20 @@ if check(side_task.is_file(), "side-task SKILL.md present"):
     check("--focus false" in content, "side-task opens without changing focus")
     check(".local/share/agent-workflow/handoffs" in content, "side-task uses private handoffs")
     check("Roles never spin off." in content, "side-task excludes role workers")
+    prose = " ".join(content.split())
+    check(bool(re.search(r"^description: Use when, .*\(related or not\), before starting it\.$", content, re.M)),
+          "side-task trigger includes unrelated requests")
+    check('`umask 077; mkdir -p "$(dirname "$handoff")"`' in content
+          and '`chmod 600 "$handoff"`' in content,
+          "side-task creates the handoff directory privately before writing")
+    check("Ignore that section's blocker/ask text" in prose
+          and "missing or ambiguous spaces use the fallback below" in prose,
+          "side-task fallback overrides the linked role lookup policy")
+    check('Only an explicit request to do it "here"/"in this session"' in prose
+          and 'A "here" inside a question does not override.' in prose,
+          "side-task here override requires an explicit instruction")
+    check("If receipt cannot be verified, do not relaunch; tell the user the tab name and that receipt is unverified." in prose,
+          "side-task reports unverified receipt without relaunching")
 herdr = (root / "skills/agent-workflow/references/herdr-hc.md").read_text()
 relay_section = re.search(r"^## Question relay\n\n(.*?)(?=\n## |\Z)", herdr, re.M | re.S)
 coordinator_relay = " ".join(relay_section[1].split()) if relay_section else ""

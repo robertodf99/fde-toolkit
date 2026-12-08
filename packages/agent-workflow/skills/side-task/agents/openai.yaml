@@ -1,4 +1,4 @@
 interface:
   display_name: "Side task"
   short_description: "Handle requests alongside the current task"
-  default_prompt: "Use $side-task to handle a request that needs this session's context."
+  default_prompt: "Use $side-task to handle a request outside the task in progress, related or not."
