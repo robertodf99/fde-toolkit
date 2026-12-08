@@ -500,6 +500,14 @@ extra.contrast = [...document.querySelectorAll('summary, .filter-count, #details
     def add_flow(self):
         mutate(self.root, 'requirements.yaml', lambda d: d['requirements'][0].update(flow=sample_flow()))
 
+    def add_many_flows(self):
+        self.add_flow()
+        def change(data):
+            first = data['requirements'][0]
+            data['requirements'].extend(dict(first, id='FR-' + str(i + 4),
+                title='Flow example ' + str(i)) for i in range(2, 9))
+        mutate(self.root, 'requirements.yaml', change)
+
     def test_flow_payload_preserves_order_core_labels_and_omits_paths(self):
         self.add_flow()
         payload = graph_payload(load_model(self.root))
@@ -509,7 +517,7 @@ extra.contrast = [...document.querySelectorAll('summary, .filter-count, #details
             for step in sample_flow()])
         self.assertFalse(any('flow' in n for n in payload['nodes'] if n['id'] != 'FR-1'))
 
-    def test_only_requirements_with_flows_get_a_second_tab(self):
+    def test_requirements_and_nodes_in_flows_get_their_respective_tabs(self):
         self.add_flow()
         card = self.card_snapshot('FR-1', """
 extra.cards = data.nodes.map(node => {
@@ -522,14 +530,88 @@ select(byId.get('FR-1'));
         self.assertEqual(len(card['extra']['cards']), len(graph_payload(load_model(self.root))['nodes']))
         for node in card['extra']['cards']:
             with self.subTest(node=node['id']):
-                labels = ['Overview', 'Flow'] if node['id'] == 'FR-1' else ['Overview']
+                involved = ['web.router', 'web.handler', 'data.blobs', 'data.jobs', 'worker.worker']
+                labels = (['Overview', 'Flow'] if node['id'] == 'FR-1' else
+                          ['Overview', 'Flows'] if node['id'] in involved else ['Overview'])
                 self.assertEqual(node['tabs'], labels)
                 self.assertEqual(node['panels'], len(labels))
                 self.assertEqual(node['active'], 'overview')
         html = render(load_model(self.root))
-        for dead in ('tab-relations', 'appendRelations', 'nodeRelations', '.relation-group', '.relation-id',
-                     'flowsThrough', 'appendFlows', '.flow-link', '.flow-positions', 'tab-flows'):
+        for dead in ('tab-relations', 'appendRelations', 'nodeRelations', '.relation-group', '.relation-id'):
             self.assertFalse(dead in html, dead + ' should be removed')
+
+    def test_node_flows_show_five_expand_collapse_and_open_first_touching_step(self):
+        self.add_many_flows()
+        title = '<img src=x onerror=alert(1)> Upload'
+        mutate(self.root, 'requirements.yaml', lambda d: d['requirements'][0].update(title=title))
+        card = self.card_snapshot('data.jobs', """
+$('tab-flows').click();
+function rows() { return [...document.querySelectorAll('.flow-link:not([hidden])')].map(row => row.textContent); }
+extra.initial = rows(); extra.more = $('flows-more').textContent;
+$('flows-more').click(); extra.expanded = rows().length; extra.less = $('flows-more').textContent;
+$('flows-more').click(); extra.collapsed = rows().length;
+document.querySelector('.flow-link').click();
+extra.destination = {id: selected.id, tab: activeTab, position: flowPosition};
+""")
+        extra = card['extra']
+        self.assertEqual(len(extra['initial']), 5)
+        self.assertIn('FR-1', extra['initial'][0])
+        self.assertIn(title, extra['initial'][0])
+        self.assertIn('Steps 3, 4', extra['initial'][0])
+        self.assertEqual(extra['more'], 'Show more (3)')
+        self.assertEqual(extra['expanded'], 8)
+        self.assertEqual(extra['less'], 'Show less')
+        self.assertEqual(extra['collapsed'], 5)
+        self.assertEqual(extra['destination'], dict(id='FR-1', tab='flow', position=2))
+        self.assertFalse(card['injected'])
+
+    def test_node_flows_only_list_visible_requirements_and_keep_step_filters(self):
+        self.add_flow()
+        card = self.card_snapshot('data.jobs', """
+hidden.edges.add('enqueues'); rebuild();
+$('tab-flows').click();
+extra.listed = document.querySelectorAll('.flow-link').length;
+const before = [tx, ty, scale];
+document.querySelector('.flow-link').click();
+extra.destination = {id: selected.id, tab: activeTab, position: flowPosition};
+extra.noPan = JSON.stringify(before) === JSON.stringify([tx, ty, scale]);
+extra.muted = document.querySelector('.flow-step[aria-current=step]').classList.contains('flow-hidden');
+select(byId.get('data.jobs')); hidden.nodes.add('Requirement'); rebuild();
+extra.hiddenTabs = [...document.querySelectorAll('[role=tab]')].map(tab => tab.textContent);
+hidden.nodes.clear(); rebuild(); extra.restored = !!$('tab-flows');
+$('search').value = 'extraction_jobs'; $('search').dispatchEvent(new Event('input'));
+extra.searchTabs = [...document.querySelectorAll('[role=tab]')].map(tab => tab.textContent);
+""")
+        self.assertEqual(card['extra'], dict(listed=1, destination=dict(id='FR-1', tab='flow', position=2),
+            noPan=True, muted=True, hiddenTabs=['Overview'], restored=True, searchTabs=['Overview']))
+
+    def test_flow_lists_fade_only_overflowing_sides_and_keep_player_controls_pinned(self):
+        self.add_many_flows()
+        card = self.card_snapshot('FR-1', """
+$('details').style.height = '360px';
+$('tab-flow').click();
+function fades(list) {
+  return {top: list.classList.contains('fade-top'), bottom: list.classList.contains('fade-bottom'),
+    masked: getComputedStyle(list).maskImage !== 'none'};
+}
+function scroll(list, y) { list.scrollTop = y; list.dispatchEvent(new Event('scroll')); return fades(list); }
+const steps = $('panel-flow').querySelector('.flow-list');
+extra.top = scroll(steps, 0);
+const pinned = [document.querySelector('.flow-controls'), $('flow-status')];
+const before = pinned.map(el => el.getBoundingClientRect().top);
+extra.middle = scroll(steps, (steps.scrollHeight - steps.clientHeight) / 2);
+extra.pinned = pinned.every((el, i) => el.getBoundingClientRect().top === before[i] && !steps.contains(el));
+extra.bottom = scroll(steps, steps.scrollHeight);
+select(byId.get('data.jobs')); $('tab-flows').click(); $('flows-more').click();
+const flows = $('panel-flows').querySelector('.flow-list');
+extra.flows = scroll(flows, (flows.scrollHeight - flows.clientHeight) / 2);
+$('details').style.height = '2000px';
+extra.fits = scroll(flows, 0);
+""")
+        self.assertEqual(card['extra'], dict(top=dict(top=False, bottom=True, masked=True),
+            middle=dict(top=True, bottom=True, masked=True), pinned=True,
+            bottom=dict(top=True, bottom=False, masked=True),
+            flows=dict(top=True, bottom=True, masked=True), fits=dict(top=False, bottom=False, masked=False)))
 
     def test_flow_player_navigation_draws_highlights_and_pans_without_zooming(self):
         self.add_flow()
@@ -736,6 +818,106 @@ draw(); ctx.fillText = fillText;
 extra.numbers = labels.filter(label => /^[1-4](, [1-4])*$/.test(label));
 """)
         self.assertEqual(card['extra']['numbers'], ['1, 2', '3', '4'])
+
+    def test_flow_groups_badges_for_different_edges_on_the_same_node_pair(self):
+        for opposite in (False, True):
+            with self.subTest(opposite=opposite):
+                first = dict(sample_flow()[0] if opposite else sample_flow()[1])
+                second = dict(first, label='Checks the result')
+                if opposite:
+                    second.update({'from': first['to'], 'to': first['from']})
+                else:
+                    second['kind'] = 'reads'
+                mutate(self.root, 'components/web.yaml', lambda d: d['relations'].append(
+                    {key: second[key] for key in ('from', 'to', 'kind')}))
+                mutate(self.root, 'requirements.yaml', lambda d: d['requirements'][0].update(
+                    flow=[first, second]))
+                card = self.card_snapshot('FR-1', """
+$('tab-flow').click();
+const first = selected.flow[0];
+byId.get(first.from).x = 0; byId.get(first.from).y = 0;
+byId.get(first.to).x = 200; byId.get(first.to).y = 0;
+function badges() {
+  const labels = [], tips = [];
+  let tip;
+  const fillText = ctx.fillText.bind(ctx), moveTo = ctx.moveTo.bind(ctx), closePath = ctx.closePath.bind(ctx);
+  ctx.fillText = (...args) => { if (/^[1-2](, [1-2])*$/.test(args[0])) labels.push(String(args[0])); fillText(...args); };
+  ctx.moveTo = (x, y) => { tip = x; moveTo(x, y); };
+  ctx.closePath = () => { if (ctx.fillStyle === '#ffffff' && ctx.globalAlpha === 1) tips.push(tip > 100); closePath(); };
+  draw(); ctx.fillText = fillText; ctx.moveTo = moveTo; ctx.closePath = closePath;
+  return {labels, tips};
+}
+extra.whole = badges();
+document.querySelector('.flow-step[data-position="1"]').click(); extra.step = badges();
+""")
+                self.assertEqual(card['extra'], dict(
+                    whole=dict(labels=['1, 2'], tips=[True, not opposite]),
+                    step=dict(labels=['2'], tips=[not opposite])))
+
+    def test_flow_arrows_follow_drawn_edges_and_scale_with_target_nodes(self):
+        self.add_flow()
+        card = self.card_snapshot('FR-1', """
+$('tab-flow').click();
+function arrows() {
+  const triangles = [];
+  let path = [], closed = false;
+  const original = Object.fromEntries(['beginPath', 'moveTo', 'lineTo', 'closePath', 'fill'].map(name => [name, ctx[name].bind(ctx)]));
+  ctx.beginPath = () => { path = []; closed = false; original.beginPath(); };
+  ctx.moveTo = (x, y) => { path.push([x, y]); original.moveTo(x, y); };
+  ctx.lineTo = (x, y) => { path.push([x, y]); original.lineTo(x, y); };
+  ctx.closePath = () => { closed = true; original.closePath(); };
+  ctx.fill = (...args) => {
+    if (closed && path.length === 3 && ctx.fillStyle === '#ffffff' && ctx.globalAlpha === 1) triangles.push(path);
+    original.fill(...args);
+  };
+  draw(); Object.assign(ctx, original);
+  return triangles;
+}
+extra.toggle = $('arrows').checked;
+extra.whole = arrows().length;
+document.querySelector('.flow-step[data-position="3"]').click();
+const a = byId.get('worker.worker'), b = byId.get('data.jobs');
+a.x = 0; a.y = 0; b.x = 200; b.y = 0; scale = 1;
+const triangle = arrows()[0];
+extra.step = arrows().length;
+extra.pointsToTarget = triangle[0][0] > triangle[1][0] && triangle[0][0] > triangle[2][0];
+extra.outsideTarget = triangle.every(([x, y]) => Math.hypot(x - b.x, y - b.y) > radius(b));
+extra.size = Math.hypot(triangle[1][0] - triangle[0][0], triangle[1][1] - triangle[0][1]);
+extra.radius = radius(b);
+hidden.edges.add('consumes'); rebuild(); extra.edgeHidden = arrows().length;
+hidden.edges.delete('consumes'); rebuild(); extra.restored = arrows().length;
+hidden.nodes.add('Queue'); rebuild(); extra.nodeHidden = arrows().length;
+$('flow-whole').click(); extra.filteredWhole = arrows().length;
+hidden.nodes.clear(); rebuild();
+$('tab-overview').click(); extra.overview = arrows().length;
+""")
+        extra = card['extra']
+        self.assertEqual({key: extra[key] for key in ('toggle', 'whole', 'step', 'pointsToTarget',
+            'outsideTarget', 'edgeHidden', 'restored', 'nodeHidden', 'filteredWhole', 'overview')},
+            dict(toggle=False, whole=4, step=1, pointsToTarget=True, outsideTarget=True,
+                 edgeHidden=0, restored=1, nodeHidden=0, filteredWhole=2, overview=0))
+        self.assertGreaterEqual(extra['size'], extra['radius'] * .6)
+
+    def test_flow_badge_clears_arrowheads_on_short_edges_at_minimum_zoom(self):
+        self.add_flow()
+        card = self.card_snapshot('FR-1', """
+$('tab-flow').click(); document.querySelector('.flow-step[data-position="0"]').click();
+const a = byId.get('web.router'), b = byId.get('web.handler');
+a.x = 0; a.y = 0; b.x = 100; b.y = 0; scale = .08;
+let path = [], badge;
+const triangles = [];
+const original = Object.fromEntries(['beginPath', 'moveTo', 'lineTo', 'closePath', 'arc'].map(name => [name, ctx[name].bind(ctx)]));
+ctx.beginPath = () => { path = []; original.beginPath(); };
+ctx.moveTo = (x, y) => { path.push([x, y]); original.moveTo(x, y); };
+ctx.lineTo = (x, y) => { path.push([x, y]); original.lineTo(x, y); };
+ctx.closePath = () => { if (ctx.fillStyle === '#ffffff' && ctx.globalAlpha === 1) triangles.push(path); original.closePath(); };
+ctx.arc = (x, y, r, ...args) => { if (ctx.fillStyle === '#141418') badge = {x, y, r}; original.arc(x, y, r, ...args); };
+draw(); Object.assign(ctx, original);
+extra.triangles = triangles.length;
+extra.clear = triangles.every(points => badge.y - badge.r > Math.max(...points.map(p => p[1])) ||
+  badge.y + badge.r < Math.min(...points.map(p => p[1])));
+""")
+        self.assertEqual(card['extra'], dict(triangles=1, clear=True))
 
     def test_whole_flow_emphasis_and_fit_only_use_drawn_steps(self):
         self.add_flow()
