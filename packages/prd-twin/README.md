@@ -9,7 +9,8 @@ The agent skills analyze repository evidence. The CLI is not a code-discovery en
 
 ### Install a release
 
-Requires Python 3.9+, [uv](https://docs.astral.sh/uv/), Git, curl and Bash.
+Requires Python 3.9+ with `python3` on PATH to extract the archive,
+[uv](https://docs.astral.sh/uv/), Git, curl and Bash.
 No toolkit clone is needed. Preview the latest stable `prd-twin-vX.Y.Z` tag:
 
 ```sh
@@ -42,8 +43,11 @@ with `--yes` after approval:
 curl -fsSL https://raw.githubusercontent.com/robertodf99/fde-toolkit/main/packages/prd-twin/install.sh | bash -s -- --uninstall
 ```
 
-Removal deletes owned copies and uninstalls the CLI only if `uv tool list` shows
-`prd-twin`. Project `.prd-twin/` manifests remain in their repositories.
+Removal deletes unchanged owned copies. Without `--only`, it also uninstalls the
+CLI when uv is on PATH and `uv tool list` shows `prd-twin`. With `--only`, the
+shared CLI is retained. If uv is absent, the CLI step is reported as skipped and
+the owned copies are still removed. Project `.prd-twin/` manifests remain in
+their repositories.
 See [CHANGELOG.md](CHANGELOG.md) for version changes and compatibility notes.
 
 ### From a checkout

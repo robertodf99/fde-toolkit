@@ -153,9 +153,10 @@ in every command below; never use `/tmp` or a worktree for package symlinks.
    `herdr-app do space.new --name "$(basename "$(git rev-parse --show-toplevel)")" --folder "$(git rev-parse --show-toplevel)"`.
    Optional private `herdr_space` overrides: [Herdr protocol](packages/agent-workflow/skills/agent-workflow/references/herdr-hc.md).
 
-7. **PRD Twin, optional; no clone needed.** Requires Python 3.9+, Git,
-   [uv](https://docs.astral.sh/uv/), curl and Bash. Ask before installing a missing
-   prerequisite. Preview the latest stable PRD Twin release:
+7. **PRD Twin, optional; no clone needed.** Requires Python 3.9+ with `python3`
+   on PATH to extract the archive, Git, [uv](https://docs.astral.sh/uv/), curl and
+   Bash. Ask before installing a missing prerequisite. Preview the latest stable
+   PRD Twin release:
 
    ```sh
    curl -fsSL https://raw.githubusercontent.com/robertodf99/fde-toolkit/main/packages/prd-twin/install.sh | bash
@@ -209,7 +210,9 @@ in every command below; never use `/tmp` or a worktree for package symlinks.
    ```
 
    After explicit approval, repeat with `--uninstall --yes`. Only unchanged owned
-   copies are removed; the CLI is uninstalled only if `uv tool list` shows it.
+   copies are removed. `--only claude|codex` retains the shared CLI. Full removal
+   uninstalls the CLI when uv is on PATH and `uv tool list` shows it; if uv is
+   absent, the CLI step is reported as skipped and copy removal continues.
    Conflicts are preserved and reported before changes. Unrelated skills and
    project `.prd-twin/` manifests remain. Checkout symlink installations still use
    `bash "$HOME/fde-toolkit/packages/prd-twin/install.sh" --uninstall`, then `--yes`

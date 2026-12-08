@@ -159,6 +159,9 @@ cat > "$scratch/bin/uv" <<'FAKE'
 printf 'uv %s\n' "$*" >> "$TOOL_LOG"
 if [ "$*" = 'tool list' ]; then
   [ "${FAKE_INSTALLED:-0}" = 0 ] || printf 'prd-twin v0.10.0\n- prd-twin\n'
+  if [ "${FAKE_MANY_TOOLS:-0}" = 1 ]; then
+    for ((index=0; index<10000; index++)); do printf 'other-tool-%s v1.0.0\n' "$index"; done
+  fi
 elif [ "$1 $2" = 'tool install' ]; then
   [ "${FAKE_UV_FAIL:-0}" = 0 ] || exit 1
   [ -z "${FAKE_UV_TAMPER:-}" ] || printf 'edited during uv\n' >> "$FAKE_UV_TAMPER"
@@ -253,15 +256,42 @@ mkdir -p "$HOME/.claude/skills/unrelated"
 release --uninstall
 [ -d "$target" ] || fail 'Release uninstall preview mutated copies'
 grep -q 'uv tool uninstall prd-twin' "$scratch/output" || fail 'Missing CLI uninstall preview'
+# Removing either runtime must retain the shared CLI and the other runtime.
+for runtime in claude codex; do
+  if [ "$runtime" = claude ]; then other=codex; else other=claude; fi
+  : > "$TOOL_LOG"
+  FAKE_INSTALLED=1 release --uninstall --yes --only "$runtime"
+  [ ! -e "$HOME/.$runtime/skills/prd-twin-index" ] || fail 'Partial uninstall kept owned copy'
+  [ -d "$HOME/.$other/skills/prd-twin-index" ] || fail 'Partial uninstall removed another runtime'
+  [ ! -s "$TOOL_LOG" ] || fail 'Partial uninstall touched the shared CLI'
+  grep -q 'Keeping CLI' "$scratch/output" || fail 'Partial uninstall did not report retained CLI'
+  release --version 0.11.0 --yes
+done
 : > "$TOOL_LOG"
-FAKE_INSTALLED=1 release --uninstall --yes --only codex
-[ ! -e "$target" ] || fail 'Uninstall kept owned copy'
-[ -d "$HOME/.claude/skills/prd-twin-index" ] || fail 'Uninstall ignored --only'
-grep -qx 'uv tool uninstall prd-twin' "$TOOL_LOG" || fail 'CLI was not uninstalled'
+FAKE_INSTALLED=1 FAKE_MANY_TOOLS=1 release --uninstall --yes
+grep -qx 'uv tool uninstall prd-twin' "$TOOL_LOG" || fail 'Full removal did not uninstall CLI'
 : > "$TOOL_LOG"
 release --uninstall --yes
 [ -d "$HOME/.claude/skills/unrelated" ] || fail 'Uninstall removed unrelated skill'
 if grep -q '^uv tool uninstall' "$TOOL_LOG"; then fail 'Uninstalled absent CLI'; fi
+# Uninstall must still remove owned copies when uv is absent from PATH.
+release --version 0.11.0 --yes
+mkdir "$scratch/no-uv-bin"
+for tool in bash dirname mktemp head find sort cmp cat rm; do
+  ln -s "$(command -v "$tool")" "$scratch/no-uv-bin/$tool"
+done
+if command -v shasum >/dev/null 2>&1; then hash_tool=shasum; else hash_tool=sha256sum; fi
+ln -s "$(command -v "$hash_tool")" "$scratch/no-uv-bin/$hash_tool"
+PATH="$scratch/no-uv-bin" release --uninstall --yes || {
+  cat "$scratch/output" >&2; fail 'Missing uv blocked skill removal';
+}
+grep -q 'Skipping CLI uninstall: uv is not on PATH' "$scratch/output" || fail 'Missing uv skip was not reported'
+for runtime in claude codex; do
+  for skill in prd-twin-index prd-twin-update; do
+    [ ! -e "$HOME/.$runtime/skills/$skill" ] || fail 'Missing uv left an owned copy'
+  done
+done
+[ -d "$HOME/.claude/skills/unrelated" ] || fail 'Missing uv removal deleted unrelated content'
 # Cross-mode links, foreign entries, and all unsafe parents must be preserved.
 for type in file directory symlink dangling checkout; do
   reset_home
@@ -276,6 +306,11 @@ for type in file directory symlink dangling checkout; do
   esac
   reject_release --version 0.11.0 --yes
   reject_release --uninstall --yes
+  case "$type" in
+    file|directory)
+      if grep -q "other mode's --uninstall" "$scratch/output"; then fail 'Mode-switch hint shown for non-symlink'; fi ;;
+    *) grep -q "other mode's --uninstall" "$scratch/output" || fail 'Missing symlink mode-switch hint' ;;
+  esac
   [ ! -e "$HOME/.claude" ] || fail 'Conflict created another runtime'
   [ -e "$target" ] || [ -L "$target" ] || fail 'Foreign destination disappeared'
   [ ! -s "$TOOL_LOG" ] || fail 'Foreign destination triggered uv'

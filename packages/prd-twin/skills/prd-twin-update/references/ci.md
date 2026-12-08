@@ -3,7 +3,7 @@
 Suggest this workflow if the repository has no equivalent gate. Set
 `<REVIEWED_TOOLKIT_COMMIT_SHA>` to the full reviewed toolkit commit containing
 PRD Twin before using it. Keep the toolkit pinned; update that SHA in a reviewed
-PR. A reviewed `prd-twin-vX.Y.Z` release tag is also a pinnable ref.
+PR. Pin the commit SHA a reviewed `prd-twin-vX.Y.Z` release tag points to.
 The SHA placeholder deliberately cannot resolve as a moving branch/tag.
 
 Run on every PR, so code changes in any language and `.prd-twin/**` changes are

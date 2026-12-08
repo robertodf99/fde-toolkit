@@ -139,7 +139,10 @@ release_main() {
       if [ -e "$destination" ] || [ -L "$destination" ]; then
         if owned_copy "$destination"; then observed=$(cat "$destination/.prd-twin-install");
         else
-          printf 'Preserving non-owned destination: %s (checkout links: remove with the other mode\x27s --uninstall first).\n' "$destination" >&2
+          printf 'Preserving non-owned destination: %s\n' "$destination" >&2
+          if [ -L "$destination" ]; then
+            printf "For checkout links, remove with the other mode's --uninstall first.\n" >&2
+          fi
           conflict=true
         fi
       fi
@@ -165,14 +168,22 @@ release_main() {
     prepare_source
     spec="git+https://github.com/robertodf99/fde-toolkit@$tag#subdirectory=packages/prd-twin"
     printf 'Would run: uv tool install --force "%s"\n' "$spec"
+  elif [ "$only" = all ]; then
+    printf 'Would run: uv tool uninstall prd-twin (if uv is on PATH and uv tool list shows it).\n'
   else
-    printf 'Would run: uv tool uninstall prd-twin (only if uv tool list shows it).\n'
+    printf 'Keeping CLI for --only %s.\n' "$only"
   fi
   # All destinations are checked before the external tool can change anything.
   if "$apply"; then
     if "$uninstall"; then
-      installed=$(uv tool list)
-      if printf '%s\n' "$installed" | grep -q '^prd-twin[[:space:]]'; then uv tool uninstall prd-twin; fi
+      if [ "$only" = all ]; then
+        if command -v uv >/dev/null 2>&1; then
+          installed=$(uv tool list)
+          if grep -q '^prd-twin[[:space:]]' <<< "$installed"; then uv tool uninstall prd-twin; fi
+        else
+          printf 'Skipping CLI uninstall: uv is not on PATH.\n'
+        fi
+      fi
     else
       uv tool install --force "$spec"
     fi
