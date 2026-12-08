@@ -258,5 +258,9 @@ the story. Branches, parallel steps and standalone flows are unsupported.
 
 The SQLite index stores steps in `flow_step` and evidence in `flow_step_path`;
 positions start at 1. Schema 4 is rebuilt rather than migrated. The HTML payload
-includes ordered steps without evidence paths. Only requirement cards with a flow
-have a Flow tab; all other cards show Overview only.
+includes ordered steps without evidence paths. Requirement cards with a flow have
+a Flow tab. Non-requirement nodes touched by visible requirements' flows have a
+Flows tab listing requirement titles, IDs and touching step numbers: five flows
+initially, with Show more/Show less. Selecting one opens its first touching step.
+Other cards show Overview only. Scrollable flow lists fade at overflowing edges;
+step controls and status stay pinned and unfaded.

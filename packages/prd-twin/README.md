@@ -232,14 +232,20 @@ edges are numbered and highlighted, involved nodes stand out, and the camera fit
 them together. Steps sharing a node pair share one ordered number badge, including
 different relation kinds and opposite directions. Highlighted edges show arrows
 in their declared direction in both flow modes, even with **Arrows** off.
+Short-edge badges move beside the line to leave arrowheads clear at low zoom.
 Click a numbered row or **Next** to enter the step player; **Back**
 and **Next** move between steps, and **Whole flow** returns to the complete view.
 In step mode the camera pans without changing zoom. Everything outside the flow
 or active step dims. Steps hidden by filters are muted and their edges are skipped;
 they do not move the step camera. Esc, closing the inspector, selecting
 another node or returning to Overview leaves the player.
-Only requirement nodes with a flow have the **Flow** tab; every other node shows
-Overview only. Drag nodes or pan the background, scroll to zoom, use
+Non-requirement nodes touched by visible requirement flows have a **Flows** tab
+with requirement titles, IDs and touching step numbers. It shows five flows;
+**Show more (N)** reveals the rest and **Show less** collapses them. Click a flow
+to open its requirement at the first touching step. Nodes without flows show
+Overview only. Scrolling Flow and Flows lists fade at edges with more content;
+the step controls and status stay pinned and unfaded.
+Drag nodes or pan the background, scroll to zoom, use
 **Fit graph** to reframe, and press Esc to clear selection.
 
 Optional product areas appear as soft, labelled clouds behind their members,
