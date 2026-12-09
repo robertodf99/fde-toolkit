@@ -148,18 +148,21 @@ paths or guessing intent. Never call inferred capabilities PRD requirements.
 Apply the realization rules in step 5, with this capability-specific rule: `paths`
 lists the files defining the capability's interface(s) along the exposure chain;
 `realized_by` includes every Entrypoint in that chain. Report missing evidence
-instead of inventing a capability. Continue with strict validation and the view in step 6.
+instead of inventing a capability. Apply product areas in step 2c, then continue
+with strict validation and the view in step 6.
 
-## 2c. Optional product areas
+## 2c. Product areas
 
-Follow the [product-area rules](references/requirements.md#product-areas) when
-sources explicitly name use cases or product areas, including code-only prose.
-Declare optional `areas` and assign documents with `area`; override requirements
-only for mixed-area documents, or assign inferred capabilities directly. Leave
-cross-cutting documents unassigned. Titles are hints to verify against content,
-never a prefix rule. Never invent areas; omit them when no source defines them
-or the caller asks. Do not assign areas to modules or architecture nodes. Require
-PRD Twin 0.3.0 or a compatible schema rather than dropping fields or changing the CLI.
+Whenever the twin has requirements or inferred capabilities, declare `areas` and
+assign `area` following the shared [product-area rules](references/requirements.md#product-areas):
+use explicitly named areas/use cases/screen or feature groups first, otherwise
+top-level document feature sections, or main user-facing route/Entrypoint groups
+in code-only mode. Use source wording and report evidence for each area; never
+fabricate unsupported areas. Assign per requirement when a document spans areas;
+leave cross-cutting requirements unassigned. Architecture-only twins have no
+requirements: report areas as not applicable. Do not assign areas to modules or
+architecture nodes. Require PRD Twin 0.3.0 or a compatible schema rather than
+dropping fields or changing the CLI.
 
 ## 3. Profile
 
@@ -293,17 +296,25 @@ Run `prd-twin check --root <repository-root> --strict`. Correct evidenced manife
 mistakes and repeat, at most five repair rounds. If warnings/errors remain, stop
 and report each unresolved diagnostic, assumption and missing input; strict
 failure is an incomplete graph. Do not weaken the gate or fabricate evidence.
-After strict success run `prd-twin view --root <repository-root>` and report the
-HTML path. Generated `.prd-twin/build/` is ignored, never committed as source.
+After strict success, start `prd-twin view --serve --root <repository-root>` as a
+long-running background process using the runtime's background mechanism. It
+prints a tokenized loopback URL and runs until stopped: report the full URL,
+including its token, and leave the process running for graph exploration and flow
+chat. If startup fails, report the failure instead of delivering a static fallback.
+Run static `prd-twin view --root <repository-root>` only when the caller explicitly
+asks for an offline file; report its HTML path instead. Generated `.prd-twin/build/`
+is ignored, never committed as source.
 
 Deliver: PRDs/domains covered; assigned or disambiguated IDs and source sections;
 mode and confirmed repo paths/mount-independent references (if any), disk/connector
 provenance and revision (never absolute local paths); requirement counts per document with exceptions,
-document/inferred counts, area counts and unassigned documents/capabilities,
+document/inferred counts, evidence per product area, area counts and unassigned
+documents/requirements/capabilities with reasons,
 code citations per realization link, flow counts and skipped requirement IDs/reasons, scope counts and each
 gap/superseded decision with evidence;
 profile choices and any added concrete kinds; counts per core kind and Component
 counts per deployable/shared package or directory, service-area membership and
 owners above the soft target; unused infrastructure, evidence mismatches and coverage
 limitations; gaps and assumptions with evidence;
-changed YAML paths; exact validation result and HTML path. Show the diff for review.
+changed YAML paths; exact validation result and full served URL (HTML path only
+for an explicitly requested offline file). Show the diff for review.
