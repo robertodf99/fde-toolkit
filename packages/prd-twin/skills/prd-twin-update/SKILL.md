@@ -204,8 +204,9 @@ or relation changes from this check.
 Internal logic, tests, refactors or dependency bumps without an architectural
 trigger normally need no graph edit. Check the affected IDs' `realized_by` before
 declaring no-op: a requirement may now be implemented by an existing node.
-If architecture, realization and flows are unchanged and no description backfill
-or non-logic realization repair is needed, leave all YAML byte-identical,
+If architecture, realization and flows are unchanged and no description backfill,
+non-logic realization repair or product-area update/backfill (step 3) is needed,
+leave all YAML byte-identical,
 run the strict gate, and report a no-op with the inspected diff/IDs.
 
 ## 3. Edit only owning files
@@ -228,8 +229,9 @@ If removal affects requirement IDs outside the affected set, report those IDs
 as a scope decision and stop before editing; do not leave dangling references.
 
 Edit `requirements.yaml` only for affected capabilities, supplied requirement IDs
-and explicit PRD changes, or the description/non-logic realization repairs above;
-preserve other requirements. For new requirements follow the bootstrap skill's
+and explicit PRD changes, or the description/non-logic realization repairs above
+and product-area updates below; preserve other requirements.
+For new requirements follow the bootstrap skill's
 [ID allocation rules](../prd-twin-index/SKILL.md#2-document-requirements); never renumber.
 Follow the [requirement and capability title and description rule](../prd-twin-index/references/requirements.md#requirement-and-capability-titles-and-descriptions).
 New document records follow [section/explicit-ID granularity](../prd-twin-index/references/requirements.md#common-prd-structure);
@@ -239,13 +241,20 @@ Multiple PRDs for the same feature stay separate documents; allocate new ones
 the next available unique `PRD-n` IDs without renumbering existing documents.
 Keep the feature code in titles. Prefix requirement IDs with their document
 ID only on actual collisions, not merely because the feature has several PRDs.
-Assign a new document or requirement to an existing area only when source content
-clearly supports it, following the [product-area rules](../prd-twin-index/references/requirements.md#product-areas).
-Prefer document membership with requirement overrides for mixed-area documents;
-inferred capabilities may have their own area. Leave cross-cutting material
-unassigned. Never infer membership from a title prefix alone or invent an area.
-Preserve unrelated assignments. Never create, rename or remove areas unless
-asked; report proposed changes as candidates. These fields require PRD Twin
+Assign new or changed requirements/capabilities to areas following the shared
+[product-area rules](../prd-twin-index/references/requirements.md#product-areas),
+adding evidenced areas when needed. If a twin has requirements but no areas yet,
+backfill areas and membership for existing records by the same rules; this is an
+allowed scoped repair. Report evidence for each area and any unsupported assignments.
+Assign per requirement for mixed-area documents and leave cross-cutting requirements
+unassigned. A new/changed area-specific requirement in an assigned document sets its
+own `area`. For a new cross-cutting requirement in an assigned document, an allowed
+scoped repair is to move the document's area onto its existing requirements that
+inherit it, and leave the document and cross-cutting requirement unassigned. The
+document and its modules then leave the cloud; report this as part of the repair.
+Preserve unrelated effective membership except for this document/module change.
+Architecture-only twins have no requirements: report areas as not applicable.
+Do not rename or remove existing areas unless asked. These fields require PRD Twin
 0.3.0 or a compatible schema; report a missing prerequisite rather than dropping them.
 For document-sourced requirements, reclassify affected records only, except for
 the allowed non-logic realization repair above, using
@@ -287,14 +296,19 @@ require PRD Twin 0.8.0 or newer; report an older CLI instead of dropping the fie
 ## 4. Verify and report
 
 Run `prd-twin check --root <repository-root> --strict`; fix only caused or scoped
-diagnostics or the allowed description/non-logic realization repairs, at most five
-repair rounds. Stop and report remaining failures
+diagnostics or the allowed description/non-logic realization/product-area repairs,
+at most five repair rounds. Stop and report remaining failures
 without weakening validation. Inspect `git diff -- .prd-twin` and confirm only
 owning files and scoped nodes/relations or requirements changed; compare unrelated files with their
 pre-edit bytes, including pre-existing changes.
 
+After strict success, follow the bootstrap skill's
+[served-view delivery](../prd-twin-index/SKILL.md#6-validate-and-deliver): stop/report
+stale servers, serve in the background and report the full URL; failure and offline
+handling follow that rule.
+
 Report affected and removed IDs in the suggested PR body. A no-op needs only
-the validation summary.
+the validation summary and served URL (or explicitly requested offline HTML path).
 Suggest the [CI gate](references/ci.md) when one is absent; do not install CI or
 publish a PR without a separate request.
 
@@ -303,7 +317,9 @@ changed YAML files/nodes/links; affected/removed flow IDs, flow counts and skipp
 traces with reasons; gaps/assumptions and baseline diagnostics; exact checks/results; proposed ownership moves and pending approvals; unrelated-file
 preservation result; counts per core kind and
 Component counts per affected deployable/shared package or directory; document
-additions with their authorization; area counts and unassigned documents/capabilities;
+additions with their authorization; evidence per product area, area counts and
+unassigned documents/requirements/capabilities with reasons;
 requirement counts per affected document and exceptions, scope counts and individual
 gaps; service-area membership and owners above the soft target; unused
-infrastructure, evidence mismatches and coverage limitations; CI suggestions.
+infrastructure, evidence mismatches and coverage limitations; CI suggestions;
+full served URL (HTML path only for an explicitly requested offline file).

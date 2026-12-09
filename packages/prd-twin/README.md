@@ -78,12 +78,14 @@ From the FDE Toolkit checkout, pointing `--root` at the target repository:
 ```sh
 uv run --project packages/prd-twin --locked prd-twin check --root /path/to/repo --strict
 uv run --project packages/prd-twin --locked prd-twin build --root /path/to/repo
-uv run --project packages/prd-twin --locked prd-twin view --root /path/to/repo
+uv run --project packages/prd-twin --locked prd-twin view --serve --root /path/to/repo
 ```
 
-Open the printed HTML path in a browser. With the CLI installed, the equivalent
-commands are `prd-twin check --root /path/to/repo --strict`,
-`prd-twin build --root /path/to/repo` and `prd-twin view --root /path/to/repo`.
+Open the full printed loopback URL in a browser; keep the server running for flow
+chat. The skills start it in the background and leave it running. With the CLI
+installed, the equivalent commands are `prd-twin check --root /path/to/repo --strict`,
+`prd-twin build --root /path/to/repo` and `prd-twin view --serve --root /path/to/repo`.
+For offline or CI use, `prd-twin view --root /path/to/repo` writes a static HTML file.
 
 ## How it works
 
@@ -97,9 +99,10 @@ commands are `prd-twin check --root /path/to/repo --strict`,
 3. **Build the index.** `prd-twin build` atomically writes
    `.prd-twin/build/twin.sqlite` in one transaction. Rebuilds are repeatable and
    contain no timestamps. The database is derived, never edited or migrated.
-4. **Explore the view.** `prd-twin view` validates YAML and writes
-   `.prd-twin/build/twin.html`. It reads YAML directly and needs no existing SQLite
-   index. Use `prd-twin view --serve` for the same graph with local flow chat.
+4. **Explore the view.** `prd-twin view --serve` validates YAML and serves the graph
+   with local flow chat at the printed tokenized loopback URL. It reads YAML
+   directly and needs no existing SQLite index. For offline or CI use,
+   `prd-twin view` writes `.prd-twin/build/twin.html`.
 
 Default outputs live in `.prd-twin/build/`, which gets an ignore file. Custom
 `--out` paths are your responsibility to ignore. The SQLite schema is version 4:
@@ -135,7 +138,8 @@ Use prd-twin-update for this PR against origin/main, affecting requirement FR-1.
 The update skill patches only affected nodes, relations and requirements.
 Document mode uses touched IDs; code-only mode derives affected capabilities from
 requirement/node evidence overlap with the diff. Pure maps have no requirement
-edits. Review the YAML diff, run `check --strict`, then regenerate the view.
+edits. It also backfills product areas when requirements exist without them.
+Review the YAML diff, run `check --strict`, then open `view --serve`.
 
 See [mapping conventions](#mapping-conventions) for granularity and
 [external PRDs](#external-prds) for cloud or synced sources.
@@ -179,7 +183,13 @@ Overview only.
 
 ### Product areas
 
-Optional product areas appear as soft, labelled clouds behind their members,
+The skills require product areas whenever a twin has requirements or inferred
+capabilities, using source wording and reporting evidence for each area. Cross-cutting
+requirements stay unassigned. Architecture-only twins have no requirements, so areas
+do not apply. Source precedence and membership follow the shared
+[product-area rules](skills/prd-twin-index/references/requirements.md#product-areas).
+
+Areas appear as soft, labelled clouds behind their members,
 with a legend and **Show clouds** toggle under **Areas**. Membership flows from a
 document through its modules and requirements to directly realizing nodes.
 A requirement's own area overrides its document's area, including for inferred
@@ -188,7 +198,7 @@ or by none, stay unassigned; shared code sits between clouds.
 
 The clouds and sidebar legend show membership. Clouds follow visible nodes when
 filtering and disappear below two visible members. Turning them off restores
-ordinary centring forces. A twin without areas still works normally.
+ordinary centring forces. The schema still accepts twins without areas.
 
 ### Follow a requirement flow
 
@@ -372,11 +382,11 @@ Architecture nodes may record `technology` as one nonempty string, such as
 `technology: PostgreSQL`. Omit it when unknown; absence never warns or fails strict
 validation. See the [technology guidance](skills/prd-twin-index/references/kinds.md#technology).
 
-Optional `areas` entries require unique `id` and nonempty `name`. Area IDs follow
-the same pattern but have their own namespace. Documents and requirements may
+The schema's optional `areas` entries require unique `id` and nonempty `name`.
+Area IDs follow the same pattern but have their own namespace. Documents and requirements may
 reference a declared ID with `area`; modules and architecture nodes cannot.
-Use explicit product areas/use cases from source content, leaving cross-cutting
-documents unassigned. The CLI never derives membership from titles.
+The skills require areas and evidenced membership as described under
+[Product areas](#product-areas); the CLI never derives membership from titles.
 
 Requirement scope defaults to `architecture`; document records also allow `ui`,
 `superseded` and `gap`. Empty architecture-scope realization warns, as does each
@@ -394,6 +404,7 @@ always map to the closed core.
 | --- | --- |
 | Document records | Preserve explicit IDs. Without IDs, make one record per lowest feature section, summarizing bullets, must/shall sentences and acceptance criteria; group sibling sections into modules. Target tens of records per document and report exceptions. [Requirement and ID rules](skills/prd-twin-index/references/requirements.md#common-prd-structure). |
 | Inferred capabilities | Build architecture first, then group feature prose, Entrypoint groups and SDK exports into cohesive capabilities. Merge CRUD, exclude operational/development plumbing, and target roughly one capability per entry group, tens per repo at most. [Code-only procedure](skills/prd-twin-index/SKILL.md#2b-capabilities-from-code). |
+| Product areas | Required by the skills for document requirements and inferred capabilities, using source-grounded names and membership. Cross-cutting requirements stay unassigned; architecture-only maps have no areas. [Product-area rules](skills/prd-twin-index/references/requirements.md#product-areas). |
 | Components | Map one eligible Component per top-level service area under the most specific conventional code root, descending through lone directories without eligible files. [Service-area rules](skills/prd-twin-index/references/kinds.md#component-service-areas) define loose-file matching, core fallback, IDs, ordered evidence paths and incremental changes. Preserve existing per-file IDs and propose any collapse. |
 | Entrypoints | Group routes and handlers at their meaningful intake boundary, including frontend/mobile groups. [Stack guidance](skills/prd-twin-index/references/kinds.md#stack-guidance). |
 | Realization | Link only directly realizing Component or qualifying Entrypoint cores, with a code-path citation per link in the bootstrap report. Include an Entrypoint for the required trigger/intake or an inferred capability's exposure chain. Before marking a document gap, search names/evidence for realizing logic. [Realization rules](skills/prd-twin-index/SKILL.md#5-realization). |
@@ -561,7 +572,7 @@ bundles.
 Use any repositories you choose: one with a PRD and one without. Make fresh
 disposable clones; never install into real HOME for an evaluation. Run
 `prd-twin-index` with an explicit document list or code-only, then `check --strict`
-and `view`. Score deployable/package boundaries against evidence, Entrypoint
+and `view --serve`. Score deployable/package boundaries against evidence, Entrypoint
 coverage, Components per owner and service areas, requirement counts per document,
 capability count/evidence, plumbing leakage, gaps and coverage limitations.
 
@@ -579,7 +590,7 @@ SQLite indexes rather than migrating them; the current schema is **4**.
 | Version | Change and action for existing twins |
 | --- | --- |
 | 0.2.0 | Requirement source/evidence and optional membership. Use a reviewed 0.2.0-or-newer toolkit commit in CI for these fields. |
-| 0.3.0 | Optional product `areas`/`area` for HTML clouds; requires 0.3.0 or newer. |
+| 0.3.0 | Schema support for product `areas`/`area` for HTML clouds; requires 0.3.0 or newer. The skills require them for twins with requirements. |
 | 0.4.0 | Optional document/module descriptions; missing values warn. Update the pin to 0.4.0 or newer and backfill descriptions in the same change; `check --strict` fails until backfilled. |
 | 0.5.0 | Every `realized_by` target outside Component/Entrypoint warns, including inferred capabilities. Link realizing logic and retain resource interactions in component relations; strict checks fail until corrected. |
 | 0.6.0 | Removed `export` and its flags. Update scripts to use `view`, the only diagram output. |

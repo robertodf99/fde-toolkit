@@ -31,20 +31,31 @@ within that document, without creating a new document identity.
 
 ## Product areas
 
-`requirements.yaml` may declare `areas: [{id: intake, name: Item intake}]`.
+Declare `areas: [{id: intake, name: Item intake}]` in `requirements.yaml` whenever
+the twin has document requirements or inferred capabilities. Architecture-only
+twins have no requirements: report product areas as not applicable.
 IDs use the ordinary ID pattern in their own namespace; names must be nonempty.
-An optional `area: intake` on a document assigns its modules and requirements.
-A requirement may override it, or assign an inferred capability directly. Do not
-put `area` on modules or architecture nodes. Undeclared and duplicate area IDs
-are errors. These optional fields require PRD Twin 0.3.0 or a compatible schema;
-keep manifest `version: 1`.
+An `area: intake` on a document assigns its modules and requirements.
+A requirement's own `area` overrides its document's; inferred capabilities set
+`area` directly. There is no null override to clear inherited membership. Do not put
+`area` on modules or architecture nodes. Undeclared and duplicate area IDs
+are errors. These fields remain optional in the schema; the skills require them
+as above. Require PRD Twin 0.3.0 or a compatible schema; keep manifest `version: 1`.
 
-Declare areas only when source content explicitly names use cases/product areas,
-including feature areas in code-only prose. Titles are hints to verify against
-content, never automatic prefix rules. Never invent areas; omit them when the
-sources provide none or the caller asks. Prefer document assignments and override
-requirements only when a document spans areas. Leave cross-cutting documents
-unassigned. Report area counts and unassigned documents/capabilities.
+Ground areas in sources, in this order:
+
+1. Explicitly named product areas, use cases, screen groups or feature groups.
+2. Otherwise, the documents' top-level feature sections.
+3. In code-only mode, the main user-facing feature groups, such as frontend route
+   groups or Entrypoint groups.
+
+Use source wording for names. Titles are hints to verify against content, never
+automatic prefix rules. Never fabricate unsupported areas; report missing evidence
+as a coverage limitation. Assign a document only when all its requirements belong
+to one area; otherwise leave it unassigned and assign each area-specific requirement
+individually. Leave cross-cutting requirements/capabilities unassigned. Report
+each area's source section or code path/group, area counts and unassigned
+documents/requirements/capabilities with reasons.
 
 HTML membership propagates through requirements to directly realizing nodes,
 counting all scopes including superseded and gap. A node collecting more than one
