@@ -250,11 +250,12 @@ Assign per requirement for mixed-area documents and leave cross-cutting requirem
 unassigned. A new/changed area-specific requirement in an assigned document sets its
 own `area`. For a new cross-cutting requirement in an assigned document, an allowed
 scoped repair is to move the document's area onto its existing requirements that
-inherit it, leave the document and cross-cutting requirement unassigned, and report
-the repair. Architecture-only twins have no requirements: report areas as not
-applicable. Preserve unrelated effective membership; do not rename or remove existing areas
-unless asked. These fields require PRD Twin 0.3.0 or a compatible schema; report a
-missing prerequisite rather than dropping them.
+inherit it, and leave the document and cross-cutting requirement unassigned. The
+document and its modules then leave the cloud; report this as part of the repair.
+Preserve unrelated effective membership except for this document/module change.
+Architecture-only twins have no requirements: report areas as not applicable.
+Do not rename or remove existing areas unless asked. These fields require PRD Twin
+0.3.0 or a compatible schema; report a missing prerequisite rather than dropping them.
 For document-sourced requirements, reclassify affected records only, except for
 the allowed non-logic realization repair above, using
 `scope: architecture` (or omit it for the default), `ui`, `superseded` or `gap`. Pure UI/copy is `ui`; explicitly
@@ -302,12 +303,9 @@ owning files and scoped nodes/relations or requirements changed; compare unrelat
 pre-edit bytes, including pre-existing changes.
 
 After strict success, follow the bootstrap skill's
-[served-view delivery](../prd-twin-index/SKILL.md#6-validate-and-deliver): before
-starting a new server, stop any `prd-twin view --serve` process this session started
-for the same root; if unable, report its URL as stale. Start
-`prd-twin view --serve --root <repository-root>` using the runtime's background
-mechanism, report the full tokenized loopback URL and leave the process running.
-Use static `prd-twin view` only for an explicitly requested offline file.
+[served-view delivery](../prd-twin-index/SKILL.md#6-validate-and-deliver): stop/report
+stale servers, serve in the background and report the full URL; failure and offline
+handling follow that rule.
 
 Report affected and removed IDs in the suggested PR body. A no-op needs only
 the validation summary and served URL (or explicitly requested offline HTML path).

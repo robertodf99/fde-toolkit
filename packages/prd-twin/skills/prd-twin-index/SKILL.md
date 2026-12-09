@@ -299,6 +299,7 @@ failure is an incomplete graph. Do not weaken the gate or fabricate evidence.
 After strict success, before starting a new server, stop any `prd-twin view --serve`
 process this session started for the same repository root: the twin loads only at
 startup. If stopping is not possible, report earlier URLs as stale.
+Also tell the caller that URLs from earlier sessions for this root are stale.
 Start `prd-twin view --serve --root <repository-root>` as a
 long-running background process using the runtime's background mechanism. It
 prints a tokenized loopback URL and runs until stopped: report the full URL,
