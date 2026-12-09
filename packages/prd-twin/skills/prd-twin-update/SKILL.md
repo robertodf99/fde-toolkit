@@ -247,7 +247,11 @@ adding evidenced areas when needed. If a twin has requirements but no areas yet,
 backfill areas and membership for existing records by the same rules; this is an
 allowed scoped repair. Report evidence for each area and any unsupported assignments.
 Assign per requirement for mixed-area documents and leave cross-cutting requirements
-unassigned. Architecture-only twins have no requirements: report areas as not
+unassigned. A new/changed area-specific requirement in an assigned document sets its
+own `area`. For a new cross-cutting requirement in an assigned document, an allowed
+scoped repair is to move the document's area onto its existing requirements that
+inherit it, leave the document and cross-cutting requirement unassigned, and report
+the repair. Architecture-only twins have no requirements: report areas as not
 applicable. Preserve unrelated effective membership; do not rename or remove existing areas
 unless asked. These fields require PRD Twin 0.3.0 or a compatible schema; report a
 missing prerequisite rather than dropping them.
@@ -298,7 +302,9 @@ owning files and scoped nodes/relations or requirements changed; compare unrelat
 pre-edit bytes, including pre-existing changes.
 
 After strict success, follow the bootstrap skill's
-[served-view delivery](../prd-twin-index/SKILL.md#6-validate-and-deliver): start
+[served-view delivery](../prd-twin-index/SKILL.md#6-validate-and-deliver): before
+starting a new server, stop any `prd-twin view --serve` process this session started
+for the same root; if unable, report its URL as stale. Start
 `prd-twin view --serve --root <repository-root>` using the runtime's background
 mechanism, report the full tokenized loopback URL and leave the process running.
 Use static `prd-twin view` only for an explicitly requested offline file.

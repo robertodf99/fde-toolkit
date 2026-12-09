@@ -36,8 +36,9 @@ the twin has document requirements or inferred capabilities. Architecture-only
 twins have no requirements: report product areas as not applicable.
 IDs use the ordinary ID pattern in their own namespace; names must be nonempty.
 An `area: intake` on a document assigns its modules and requirements.
-A requirement may override it, or assign an inferred capability directly. Do not
-put `area` on modules or architecture nodes. Undeclared and duplicate area IDs
+A requirement's own `area` overrides its document's; inferred capabilities set
+`area` directly. There is no null override to clear inherited membership. Do not put
+`area` on modules or architecture nodes. Undeclared and duplicate area IDs
 are errors. These fields remain optional in the schema; the skills require them
 as above. Require PRD Twin 0.3.0 or a compatible schema; keep manifest `version: 1`.
 

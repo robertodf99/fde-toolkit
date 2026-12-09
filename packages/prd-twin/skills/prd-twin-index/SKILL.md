@@ -296,12 +296,16 @@ Run `prd-twin check --root <repository-root> --strict`. Correct evidenced manife
 mistakes and repeat, at most five repair rounds. If warnings/errors remain, stop
 and report each unresolved diagnostic, assumption and missing input; strict
 failure is an incomplete graph. Do not weaken the gate or fabricate evidence.
-After strict success, start `prd-twin view --serve --root <repository-root>` as a
+After strict success, before starting a new server, stop any `prd-twin view --serve`
+process this session started for the same repository root: the twin loads only at
+startup. If stopping is not possible, report earlier URLs as stale.
+Start `prd-twin view --serve --root <repository-root>` as a
 long-running background process using the runtime's background mechanism. It
 prints a tokenized loopback URL and runs until stopped: report the full URL,
 including its token, and leave the process running for graph exploration and flow
-chat. If startup fails, report the failure instead of delivering a static fallback.
-Run static `prd-twin view --root <repository-root>` only when the caller explicitly
+chat. If startup fails, report the failure and mention
+`prd-twin view --root <repository-root>` as an offline option the caller can opt into.
+Run static `prd-twin view` only when the caller explicitly
 asks for an offline file; report its HTML path instead. Generated `.prd-twin/build/`
 is ignored, never committed as source.
 
