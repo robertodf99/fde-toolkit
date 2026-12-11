@@ -56,6 +56,9 @@ class AgentTest(unittest.TestCase):
 
     def test_schema_is_strict(self):
         self.assertTrue(valid_answer({'ok': True, 'flags': []}))
+        for count, valid in [(120, True), (121, False)]:
+            self.assertEqual(valid_answer({'ok': False, 'flags': [
+                {'rule': 'agent', 'message': 'A concrete defect.', 'excerpt': '😀' * count}]}), valid)
         for answer in [None, [], {'ok': 1, 'flags': []}, {'ok': True, 'flags': [], 'x': 1},
                        {'ok': True, 'flags': [{'rule': 'agent', 'message': 'Defect', 'excerpt': ''}]},
                        {'ok': False, 'flags': []},

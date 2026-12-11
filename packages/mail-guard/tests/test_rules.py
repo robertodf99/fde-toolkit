@@ -58,6 +58,9 @@ class RulesTest(unittest.TestCase):
                     '<div class="gmail_signature">Alex Reed</div>'})])
 
     def test_rule_variants(self):
+        excerpt = review_rules({'text': 'Subject: ' + '😀' * 120})[0]['excerpt']
+        self.assertEqual(len(excerpt), 120)
+        self.assertTrue(excerpt.endswith('😀'))
         for text in ['Asunto: Update', 'Update']:
             self.assertIn('subject-in-body', [f['rule'] for f in review_rules({'subject': 'Update', 'text': text})])
         for text in ['__bold__', '# Heading', '```', '[link](https://example.com)']:

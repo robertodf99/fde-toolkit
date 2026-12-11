@@ -15,6 +15,13 @@ install_guard() { bash "$package/install.sh" "$@"; }
 fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
 install_guard > "$test_root/preview"
 [ -z "$(ls -A "$HOME")" ] || fail 'preview wrote files'
+lock="$HOME/.local/share/mail-guard/.install-lock"
+mkdir -p "$(dirname "$lock")"
+: > "$lock"
+if install_guard --yes > "$test_root/locked" 2>&1; then fail 'ignored install lock'; fi
+grep -q 'If none is running, remove' "$test_root/locked" || fail 'missing stale-lock recovery hint'
+[ ! -e "$HOME/.config/mail-guard/config.json" ] || fail 'wrote config while locked'
+rm "$lock"
 install_guard --yes
 state="$HOME/.local/share/mail-guard/install-manifest.json"
 config="$HOME/.config/mail-guard/config.json"

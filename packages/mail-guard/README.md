@@ -50,14 +50,22 @@ No original file is replaced, so no backup restoration is needed.
 ## Usage
 
 Check for **Mail Guard active** next to the compose controls. Click the main
-Send button or press Cmd/Ctrl+Enter in the editor. **Checking…** means the send
-has been intercepted; repeated sends on that compose are swallowed while pending.
+Send button, press Enter/Space while it has focus, or press Cmd/Ctrl+Enter
+anywhere inside the compose, including Subject and To/Cc/Bcc fields.
+**Checking…** means the send has been intercepted; repeated sends on that compose
+are swallowed while pending. Both keydown and keyup are intercepted.
 
 Only a response with no flags and an agent OK can auto-send. Rule hits always
 show the dialog; the agent can only add flags. **Edit** leaves the draft unsent
 and focuses the editor. **Send anyway** replays one Send gesture. Editing the
 draft while a check runs forces a new decision rather than sending an unchecked
 revision. Escape selects Edit; Tab cycles the two choices.
+
+If the compose is still open about three seconds after auto-send or Send anyway,
+the badge says **“Gmail didn't accept the automatic send — press Send again”**.
+The next manual Send gesture goes straight to Gmail once, without another check.
+Following attempts are reviewed normally. A new review cancels the previous
+attempt's timer.
 
 A missing/crashed helper, invalid response, unreadable draft, disabled agent, or
 timeout also shows the dialog. The helper limits Claude to 12 seconds (config can
@@ -159,10 +167,13 @@ Before relying on Mail Guard, use a test Gmail account and drafts to yourself:
 2. Send a clean email; confirm one copy in Sent.
 3. Begin a draft with “Here's a draft:” and `**bold**`; verify the flags and Edit.
 4. Choose Send anyway; confirm one copy in Sent.
-5. Repeat with Cmd/Ctrl+Enter and an inline reply.
+5. Repeat with Cmd/Ctrl+Enter from the body, Subject and recipient fields, and
+   Enter/Space with Send focused; check both a new compose and an inline reply.
 6. Remove the helper; verify Send shows the unavailable dialog.
 7. Point config at a test stub that sleeps; verify a timeout dialog at about 15 seconds.
-8. Confirm Gmail's Undo send still works.
+8. If Gmail ignores a replay, verify the notice appears after about three seconds
+   and that the next manual Send goes through without another review.
+9. Confirm Gmail's Undo send still works.
 
 ## Removal
 
@@ -185,6 +196,12 @@ Selectors live in one table in `extension/content.js`. A detected send whose
 draft cannot be read shows the dialog. A completely unrecognized Send button
 can escape interception; the badge cannot guarantee compatibility after a Gmail
 change. Keep Gmail's Undo send enabled as the final safety net.
+
+Keyboard interception depends on recognizing the compose and its Send button;
+it covers compose fields and focused Send activation, not Gmail shortcuts outside
+a compose. The three-second notice is an open-compose heuristic, not a delivery
+acknowledgement. Slow Gmail processing can also leave a compose open; check whether
+the email was sent before retrying to avoid a duplicate.
 
 Live Gmail compose/reply, Sent copy counts and Undo send still require the manual
 check above. The package does not cover scheduled send, confidential mode,

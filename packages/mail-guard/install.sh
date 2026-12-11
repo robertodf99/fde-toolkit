@@ -134,7 +134,11 @@ try:
     state_dir.mkdir(parents=True, exist_ok=True)
     # Concurrent installers must not overwrite each other's ownership state.
     lock = state_dir / '.install-lock'
-    lock_fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    try:
+        lock_fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    except FileExistsError:
+        raise ValueError('Another Mail Guard installer may be running. If none is running, remove '
+                         + str(lock) + ' and retry.')
     try:
         for path, data, before, mode in actions:
             if snapshot(path) != before or snapshot(state_path) != state_before:

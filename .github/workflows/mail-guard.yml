@@ -39,15 +39,3 @@ jobs:
           node-version: '24'
       - run: make -C packages/mail-guard test
       - run: make -C packages/mail-guard test-install
-  extension:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
-        with:
-          node-version: '24'
-      - run: node --test packages/mail-guard/tests/test_extension.mjs
-      - run: python3 -m json.tool packages/mail-guard/extension/manifest.json > /dev/null

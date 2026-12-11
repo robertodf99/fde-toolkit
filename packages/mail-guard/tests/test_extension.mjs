@@ -12,6 +12,18 @@ function core() {
 }
 const clean = {ok: true, flags: [], agent: 'ok'};
 
+test('response limits count Unicode code points like the Python helper', () => {
+  const {validResponse} = core();
+  const response = excerpt => ({ok: false, agent: 'ok', flags: [{
+    rule: 'agent', message: 'A concrete defect.', excerpt,
+  }]});
+  assert.equal(validResponse(response('😀'.repeat(120))), true);
+  assert.equal(validResponse(response('😀'.repeat(121))), false);
+  assert.equal(validResponse({ok: false, agent: 'ok', flags: [{
+    rule: '😀'.repeat(80), message: '😀'.repeat(500), excerpt: '😀',
+  }]}), true);
+});
+
 test('auto-send requires a strictly valid clean response', () => {
   const {canSend} = core();
   assert.equal(canSend(clean), true);
@@ -54,6 +66,33 @@ test('bypass is cleared when re-send fails', () => {
   assert.throws(() => gate.resend(compose, () => {throw Error('detached');}));
   assert.equal(gate.isBypassed(compose), false);
   assert.equal(gate.begin(compose), true);
+});
+
+test('manual recovery bypass permits one complete pointer gesture only', () => {
+  const {SendGate} = core();
+  const gate = new SendGate(), compose = {}, other = {};
+  gate.armManual(compose);
+  assert.equal(gate.allowManual(other, 'click'), false);
+  for (const type of ['mousedown', 'mouseup', 'click']) assert.equal(gate.allowManual(compose, type), true);
+  assert.equal(gate.allowManual(compose, 'click'), false);
+  gate.begin(compose);
+  gate.armManual(compose);
+  assert.equal(gate.allowManual(compose, 'click'), false, 'a pending review cannot be bypassed');
+});
+
+test('manual keyboard recovery includes activation click and expires after release', async () => {
+  const {SendGate} = core();
+  const gate = new SendGate(), compose = {};
+  gate.armManual(compose);
+  assert.equal(gate.allowManual(compose, 'keydown'), true);
+  assert.equal(gate.allowManual(compose, 'keyup'), true);
+  assert.equal(gate.allowManual(compose, 'click'), true);
+  assert.equal(gate.allowManual(compose, 'click'), false);
+  gate.armManual(compose);
+  assert.equal(gate.allowManual(compose, 'keydown'), true);
+  assert.equal(gate.allowManual(compose, 'keyup'), true);
+  await new Promise(resolve => setTimeout(resolve, 5));
+  assert.equal(gate.allowManual(compose, 'keydown'), false);
 });
 
 test('normalisation makes snapshots stable and detects edits', () => {

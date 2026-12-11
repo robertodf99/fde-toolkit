@@ -8,8 +8,8 @@ globalThis.MailGuard = (() => {
     return result.flags.every(flag => flag && typeof flag === 'object' &&
       Object.keys(flag).sort().join(',') === 'excerpt,message,rule' &&
       ['rule', 'message', 'excerpt'].every(key => typeof flag[key] === 'string') &&
-      flag.rule.length > 0 && flag.rule.length <= 80 && flag.message.length > 0 &&
-      flag.message.length <= 500 && flag.excerpt.length <= 120);
+      [...flag.rule].length > 0 && [...flag.rule].length <= 80 && [...flag.message].length > 0 &&
+      [...flag.message].length <= 500 && [...flag.excerpt].length <= 120);
   }
   function canSend(result) {
     return validResponse(result) && result.ok === true && result.agent === 'ok' && result.flags.length === 0;
@@ -20,13 +20,25 @@ globalThis.MailGuard = (() => {
   class SendGate {
     #pending = new WeakSet();
     #bypass = new WeakSet();
+    #manual = new WeakSet();
     begin(root) {
       if (this.#pending.has(root)) return false;
+      this.#manual.delete(root);
       this.#pending.add(root);
       return true;
     }
     finish(root) { this.#pending.delete(root); }
     isBypassed(root) { return this.#bypass.has(root); }
+    armManual(root) {
+      if (!this.#pending.has(root)) this.#manual.add(root);
+    }
+    allowManual(root, type) {
+      if (!this.#manual.has(root)) return false;
+      if (type === 'click') this.#manual.delete(root);
+      // Allow the native activation click associated with this key release.
+      else if (type === 'keyup') setTimeout(() => this.#manual.delete(root), 0);
+      return true;
+    }
     resend(root, dispatch) {
       if (!this.#pending.has(root)) return false;
       this.#pending.delete(root);

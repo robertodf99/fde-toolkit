@@ -21,6 +21,8 @@
   };
   const gate = new MailGuard.SendGate();
   const badges = new WeakMap();
+  const keyboardSends = new Map();
+  const sendAttempts = new WeakMap();
 
   function sendButton(root) {
     for (const selector of SELECTORS.send) {
@@ -30,13 +32,13 @@
     return null;
   }
 
-  function composeFor(node) {
+  function composeFor(node, fallback = true) {
     const known = node.closest(SELECTORS.compose);
     if (known) return known;
     for (let parent = node.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
       if (parent.querySelector(SELECTORS.editor) && sendButton(parent)) return parent;
     }
-    return node.parentElement;
+    return fallback ? node.parentElement : null;
   }
 
   function isSend(node) {
@@ -124,12 +126,25 @@
       showDialog(root, failure('send-unavailable', 'The Send button is unavailable. Choose Edit and try the draft again.'));
       return;
     }
-    gate.resend(root, () => {
+    const replayed = gate.resend(root, () => {
       badge(root, 'Mail Guard active');
       for (const type of ['mousedown', 'mouseup', 'click']) {
         button.dispatchEvent(new MouseEvent(type, {bubbles: true, cancelable: true, view: window, button: 0}));
       }
     });
+    if (replayed) {
+      clearTimeout(sendAttempts.get(root));
+      const timer = setTimeout(() => {
+        if (sendAttempts.get(root) !== timer) return;
+        sendAttempts.delete(root);
+        if (root.isConnected && root.getClientRects().length &&
+            root.querySelector(SELECTORS.editor) && sendButton(root)) {
+          badge(root, "Gmail didn't accept the automatic send — press Send again");
+          gate.armManual(root);
+        }
+      }, 3000);
+      sendAttempts.set(root, timer);
+    }
   }
 
   function showDialog(root, result) {
@@ -193,6 +208,8 @@
 
   async function review(root) {
     if (!gate.begin(root)) return;
+    clearTimeout(sendAttempts.get(root));
+    sendAttempts.delete(root);
     badge(root, 'Mail Guard · Checking…');
     let draft;
     try {draft = readDraft(root);}
@@ -214,18 +231,42 @@
       if (!button) return;
       const root = composeFor(button);
       if (!root || gate.isBypassed(root)) return;
+      if (gate.allowManual(root, type)) {badge(root, 'Mail Guard active'); return;}
       event.preventDefault(); event.stopImmediatePropagation();
       if (type === 'click') void review(root);
     }, true);
   }
-  document.addEventListener('keydown', event => {
-    if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey) ||
-        !(event.target instanceof Element) || !event.target.closest(SELECTORS.editor)) return;
-    const root = composeFor(event.target);
-    if (!root || gate.isBypassed(root)) return;
-    event.preventDefault(); event.stopImmediatePropagation();
-    void review(root);
-  }, true);
+  for (const type of ['keydown', 'keyup']) {
+    document.addEventListener(type, event => {
+      const key = event.code || event.key;
+      const held = keyboardSends.get(key);
+      let root = held?.root;
+      if (type === 'keyup') keyboardSends.delete(key);
+      if (!root) {
+        if (!(event.target instanceof Element)) return;
+        const shortcut = event.key === 'Enter' && (event.metaKey || event.ctrlKey);
+        const activateButton = ['Enter', ' ', 'Spacebar'].includes(event.key) && isSend(event.target);
+        if (!shortcut && !activateButton) return;
+        root = composeFor(event.target, false);
+        if (!root || !sendButton(root)) return;
+      }
+      if (gate.isBypassed(root)) return;
+      if (type === 'keydown' && held) {
+        event.preventDefault(); event.stopImmediatePropagation(); return;
+      }
+      const manual = held?.manual ?? gate.allowManual(root, type);
+      if (type === 'keydown') keyboardSends.set(key, {root, manual});
+      if (manual) {
+        if (type === 'keyup' && held) gate.allowManual(root, type);
+        badge(root, 'Mail Guard active'); return;
+      }
+      event.preventDefault(); event.stopImmediatePropagation();
+      // Swallow the matching release even if the modifier or focus changed.
+      // Auto-repeat and keyup must not launch another check for this gesture.
+      if (!held) void review(root);
+    }, true);
+  }
+  window.addEventListener('blur', () => keyboardSends.clear());
 
   const markComposes = () => {
     for (const editor of document.querySelectorAll(SELECTORS.editor)) {
