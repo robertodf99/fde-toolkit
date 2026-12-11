@@ -18,20 +18,25 @@ private let userSettings =
     #"{"type":"event_msg","payload":{"type":"thread_settings_applied","thread_settings":{"approvals_reviewer":"user"}}}"#
 private let uncertainTranscripts: [String] = [
     userTurn, autoTurn + "\n" + userSettings, autoSettings + "\n" + userTurn,
-    "", "not json", autoTurn + "\n{broken", autoTurn + "\n" + #"{"type":"turn_context","payload":{}}"#,
+    "", "not json", #"{"type":"turn_context","payload":{}}"#,
+    autoTurn + "\n" + #"{"approvals_reviewer":"user",broken"#,
     autoTurn + "\n" + #"{"type":"turn_context","payload":{"approvals_reviewer":null}}"#,
-    autoTurn + "\n" + #"{"type":"event_msg","payload":{"type":"thread_settings_applied","thread_settings":{}}}"#,
-    #"{"type":"turn_context","payload":{"approvals_reviewer":"future_reviewer"}}"#,
+    #"{"type":"event_msg","payload":{"type":"thread_settings_applied","thread_settings":{}}}"#,
+    autoTurn + "\n" + #"{"type":"turn_context","payload":{"approvals_reviewer":"future_reviewer"}}"#,
     #"{"type":"event_msg","payload":{"type":"raw_response_completed","guardian":{"model":"codex-auto-review"}}}"#,
 ]
 
+private let automaticTranscripts: [String] = [
+    autoTurn, guardianTurn, guardianSettings, userTurn + "\n" + autoSettings, userSettings + "\n" + autoTurn,
+    "not json\n" + autoTurn, autoTurn + "\n{broken",
+    autoTurn + "\n" + #"{"type":"turn_context","payload":{}}"#,
+    autoTurn + "\n" + #"{"type":"event_msg","payload":{"type":"thread_settings_applied","thread_settings":{}}}"#,
+    autoTurn + "\n"
+        + #"{"type":"event_msg","payload":{"type":"raw_response_completed","guardian":{"model":"codex-auto-review"}}}"#,
+]
+
 @Suite(.serialized) struct CodexApprovalsReviewerTests {
-    @Test(arguments: [
-        autoTurn, guardianTurn, guardianSettings, userTurn + "\n" + autoSettings, userSettings + "\n" + autoTurn,
-        "not json\n" + autoTurn,
-        autoTurn + "\n"
-            + #"{"type":"event_msg","payload":{"type":"raw_response_completed","guardian":{"model":"codex-auto-review"}}}"#,
-    ])
+    @Test(arguments: automaticTranscripts)
     func automaticReviewerReturnsWithoutContactingAgent(transcript: String) throws {
         let temp = try ShortTempDir()
         let path = temp.url.appendingPathComponent("rollout.jsonl")
@@ -75,10 +80,10 @@ private let uncertainTranscripts: [String] = [
         #expect(agent.requests.first?.client == nil)
     }
 
-    @Test func largeTranscriptUsesRecentSettingAndIgnoresPartialFirstLine() throws {
+    @Test func largeTranscriptUsesRecentSettingAndIgnoresPartialChunkLine() throws {
         let temp = try ShortTempDir()
         let path = temp.url.appendingPathComponent("rollout.jsonl")
-        // The bounded tail starts in this oversized line. It must not be parsed.
+        // The first chunk starts in this oversized line. It must not be parsed.
         var data = Data(repeating: 120, count: 3 * 1024 * 1024)
         data.append(Data(("\n" + autoTurn + "\n").utf8))
         try data.write(to: path)
@@ -88,34 +93,92 @@ private let uncertainTranscripts: [String] = [
         #expect(agent.received.value.isEmpty)
     }
 
-    @Test func settingOutsideBoundedTailFailsOpen() throws {
+    @Test(arguments: [false, true])
+    func settingOutsideScanCapFailsOpen(partialCandidateAtCap: Bool) throws {
         let temp = try ShortTempDir()
         let path = temp.url.appendingPathComponent("rollout.jsonl")
         var data = Data((autoTurn + "\n").utf8)
-        data.append(Data(repeating: 32, count: 3 * 1024 * 1024))
+        data.append(Data(repeating: 32, count: 65 * 1024 * 1024))
+        if partialCandidateAtCap {
+            // A valid-looking JSON fragment at the cap is still part of an older,
+            // incomplete line. It must not be used to suppress the notification.
+            let start = data.count - 64 * 1024 * 1024
+            let candidate = Data((autoTurn + "\n").utf8)
+            data.replaceSubrange(start..<start + candidate.count, with: candidate)
+        }
         try data.write(to: path)
         let agent = try FakeAgent(path: temp.socket, reply: respond(.decided(.approve)))
         #expect(try invoke(temp, transcript: path.path) == allowOutput)
         #expect(agent.requests.count == 1)
     }
 
-    @Test func readerHasABoundedBudgetAndFailsOpenOnReadErrors() {
-        let automatic = CodexApprovalsReviewer.isAutomatic(transcriptPath: "rollout.jsonl") { path, maxBytes in
-            #expect(path == "rollout.jsonl")
-            #expect(maxBytes > 0 && maxBytes <= 4 * 1024 * 1024)
-            return (Data(autoTurn.utf8), false)
-        }
-        #expect(automatic)
-        #expect(
-            !CodexApprovalsReviewer.isAutomatic(transcriptPath: "rollout.jsonl") { _, _ in
-                throw CocoaError(.fileReadNoPermission)
-            })
+    @Test func settingBeforeTenMiBOfUnrelatedOutputIsFoundQuickly() throws {
+        let temp = try ShortTempDir()
+        let path = temp.url.appendingPathComponent("rollout.jsonl")
+        var data = Data((userTurn + "\n" + autoSettings + "\n").utf8)
+        data.append(Data(repeating: 120, count: 10 * 1024 * 1024))
+        data.append(Data("\n{broken unrelated output\n".utf8))
+        try data.write(to: path)
+        let agent = try FakeAgent(path: temp.socket, reply: respond(.decided(.approve)))
+        let start = Date()
+        #expect(try invoke(temp, transcript: path.path) == nil)
+        #expect(Date().timeIntervalSince(start) < 1)
+        usleep(150_000)
+        #expect(agent.received.value.isEmpty)
+        #expect(agent.closedByClient.value == 0)
     }
 
-    @Test func truncatedRecordCannotSuppressNotification() {
+    @Test(arguments: [false, true])
+    func reviewerKeySplitAcrossChunkBoundaryIsFound(userIsLatest: Bool) throws {
+        let temp = try ShortTempDir()
+        let path = temp.url.appendingPathComponent("rollout.jsonl")
+        var data = Data(((userIsLatest ? autoTurn : userTurn) + "\n").utf8)
+        let setting = Data((userIsLatest ? userSettings : autoSettings).utf8)
+        let key = try #require(setting.range(of: Data("approvals_reviewer".utf8)))
+        let boundary = data.count + key.lowerBound + 8
+        data.append(setting)
+        data.append(10)
+        // Reading backwards from EOF in 1 MiB chunks splits the reviewer's key.
+        data.append(Data(repeating: 120, count: boundary + 1024 * 1024 - data.count))
+        try data.write(to: path)
+        let agent = try FakeAgent(path: temp.socket, reply: respond(.decided(.approve)))
+        #expect(try invoke(temp, transcript: path.path) == (userIsLatest ? allowOutput : nil))
+        usleep(150_000)
+        #expect(agent.requests.count == (userIsLatest ? 1 : 0))
+    }
+
+    @Test func settingRecordSpanningSeveralChunksIsFound() throws {
+        let temp = try ShortTempDir()
+        let path = temp.url.appendingPathComponent("rollout.jsonl")
+        var data = Data(#"{"type":"turn_context","payload":{"approvals_reviewer":"auto_review","padding":""#.utf8)
+        data.append(Data(repeating: 120, count: 3 * 1024 * 1024))
+        data.append(Data(#""}}"#.utf8))
+        try data.write(to: path)
+        let agent = try FakeAgent(path: temp.socket, reply: respond(.decided(.approve)))
+        #expect(try invoke(temp, transcript: path.path) == nil)
+        usleep(150_000)
+        #expect(agent.received.value.isEmpty)
+    }
+
+    @Test func readerHasABoundedBudgetAndFailsOpenOnReadErrors() {
+        var bytesRead = 0
+        var end: UInt64 = 80 * 1024 * 1024
+        let automatic = CodexApprovalsReviewer.isAutomatic(fileSize: end) { offset, count in
+            #expect(count > 0 && count <= 1024 * 1024)
+            #expect(offset + UInt64(count) == end)
+            end = offset
+            bytesRead += count
+            return Data(repeating: 120, count: count)
+        }
+        #expect(!automatic)
+        #expect(bytesRead == 64 * 1024 * 1024)
         #expect(
-            !CodexApprovalsReviewer.isAutomatic(transcriptPath: "rollout.jsonl") { _, _ in
-                (Data((autoTurn + "\n{}").utf8), true)
+            !CodexApprovalsReviewer.isAutomatic(fileSize: 1) { _, _ in
+                throw CocoaError(.fileReadNoPermission)
+            })
+        #expect(
+            !CodexApprovalsReviewer.isAutomatic(fileSize: 10) { _, _ in
+                Data("{}".utf8)
             })
     }
 
