@@ -1,0 +1,16 @@
+[
+  {"name":"subject positive","rule":"subject-in-body","hit":true,"draft":{"subject":"Update","text":"Subject: Update\nHi team,"}},
+  {"name":"subject negative","rule":"subject-in-body","hit":false,"draft":{"subject":"Update","text":"Hi team,\nHere is the update."}},
+  {"name":"preamble positive","rule":"ai-preamble","hit":true,"draft":{"text":"Here's a draft:\nHi team,"}},
+  {"name":"preamble negative","rule":"ai-preamble","hit":false,"draft":{"text":"Hi team,\nThe draft is ready for review."}},
+  {"name":"markdown positive","rule":"unrendered-markdown","hit":true,"draft":{"text":"Hi team,\n**Please review**"}},
+  {"name":"markdown negative","rule":"unrendered-markdown","hit":false,"draft":{"text":"Hi team,\nPlease review","html":"<div>Hi team,</div><b>Please review</b>"}},
+  {"name":"placeholder positive","rule":"placeholder","hit":true,"draft":{"text":"Hi [Name],\nPlease review."}},
+  {"name":"placeholder negative","rule":"placeholder","hit":false,"draft":{"text":"Hi Alex,\nToday's update is ready."}},
+  {"name":"greeting positive","rule":"greeting-mismatch","hit":true,"draft":{"text":"Hi Bea,","to":[{"name":"Alex Reed","email":"alex@example.com"}]}},
+  {"name":"greeting negative","rule":"greeting-mismatch","hit":false,"draft":{"text":"Hi Alex,","to":[{"name":"Alex Reed","email":"alex@example.com"}]}},
+  {"name":"attachment positive","rule":"missing-attachment","hit":true,"draft":{"text":"Hi team,\nThe update is attached."}},
+  {"name":"attachment negative","rule":"missing-attachment","hit":false,"draft":{"text":"Hi team,\nThe update is attached.","attachments":["update.txt"]}},
+  {"name":"signature positive","rule":"duplicate-signature","hit":true,"draft":{"text":"Hi team,\nThanks,\nAlex Reed\nThanks,\nAlex Reed"}},
+  {"name":"signature negative","rule":"duplicate-signature","hit":false,"draft":{"text":"Hi team,\nThanks,\nAlex Reed"}}
+]

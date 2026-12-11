@@ -16,3 +16,9 @@ prd-twin-test:
 	$(MAKE) -C packages/prd-twin test
 prd-twin-test-install:
 	$(MAKE) -C packages/prd-twin test-install
+
+.PHONY: mail-guard-test mail-guard-test-install
+mail-guard-test:
+	$(MAKE) -C packages/mail-guard test
+mail-guard-test-install:
+	$(MAKE) -C packages/mail-guard test-install
