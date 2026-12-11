@@ -99,6 +99,11 @@
     return {ok: false, agent, flags: [{rule, message, excerpt: ''}]};
   }
 
+  function draftSnapshot(root) {
+    try {return MailGuard.snapshot(readDraft(root));}
+    catch {return null;}
+  }
+
   function request(draft) {
     return new Promise(resolve => {
       let answered = false;
@@ -126,6 +131,9 @@
       showDialog(root, failure('send-unavailable', 'The Send button is unavailable. Choose Edit and try the draft again.'));
       return;
     }
+    // Capture what was reviewed or explicitly confirmed, before Gmail's handlers
+    // can change the DOM. Never capture a fresh approval from the delayed timer.
+    const confirmedSnapshot = draftSnapshot(root);
     const replayed = gate.resend(root, () => {
       badge(root, 'Mail Guard active');
       for (const type of ['mousedown', 'mouseup', 'click']) {
@@ -140,7 +148,7 @@
         if (root.isConnected && root.getClientRects().length &&
             root.querySelector(SELECTORS.editor) && sendButton(root)) {
           badge(root, "Gmail didn't accept the automatic send — press Send again");
-          gate.armManual(root);
+          gate.armManual(root, confirmedSnapshot);
         }
       }, 3000);
       sendAttempts.set(root, timer);
@@ -207,6 +215,7 @@
   }
 
   async function review(root) {
+    if (!root.isConnected) return;
     if (!gate.begin(root)) return;
     clearTimeout(sendAttempts.get(root));
     sendAttempts.delete(root);
@@ -231,7 +240,14 @@
       if (!button) return;
       const root = composeFor(button);
       if (!root || gate.isBypassed(root)) return;
-      if (gate.allowManual(root, type)) {badge(root, 'Mail Guard active'); return;}
+      if (gate.allowManual(root, type, draftSnapshot(root))) {
+        if (type === 'click') {
+          for (const held of keyboardSends.values()) {
+            if (held.root === root && held.manual) held.completed = true;
+          }
+        }
+        badge(root, 'Mail Guard active'); return;
+      }
       event.preventDefault(); event.stopImmediatePropagation();
       if (type === 'click') void review(root);
     }, true);
@@ -254,16 +270,15 @@
       if (type === 'keydown' && held) {
         event.preventDefault(); event.stopImmediatePropagation(); return;
       }
-      const manual = held?.manual ?? gate.allowManual(root, type);
+      const manual = gate.allowManual(root, type, draftSnapshot(root));
       if (type === 'keydown') keyboardSends.set(key, {root, manual});
       if (manual) {
-        if (type === 'keyup' && held) gate.allowManual(root, type);
         badge(root, 'Mail Guard active'); return;
       }
       event.preventDefault(); event.stopImmediatePropagation();
-      // Swallow the matching release even if the modifier or focus changed.
-      // Auto-repeat and keyup must not launch another check for this gesture.
-      if (!held) void review(root);
+      // Completed clicks need no second check on release. A recovery gesture
+      // whose approval became invalid must return to the normal review flow.
+      if (!held || (held.manual && !held.completed)) void review(root);
     }, true);
   }
   window.addEventListener('blur', () => keyboardSends.clear());

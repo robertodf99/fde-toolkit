@@ -5,8 +5,10 @@ import test from 'node:test';
 import vm from 'node:vm';
 
 const source = name => readFileSync(new URL(`../extension/${name}`, import.meta.url), 'utf8');
-function core() {
-  const context = vm.createContext({setTimeout, clearTimeout});
+function core(overrides = {}) {
+  const context = vm.createContext({setTimeout(fn, delay) {
+    const timer = setTimeout(fn, delay); timer.unref(); return timer;
+  }, clearTimeout, ...overrides});
   vm.runInContext(source('core.js'), context);
   return context.MailGuard;
 }
@@ -71,28 +73,57 @@ test('bypass is cleared when re-send fails', () => {
 test('manual recovery bypass permits one complete pointer gesture only', () => {
   const {SendGate} = core();
   const gate = new SendGate(), compose = {}, other = {};
-  gate.armManual(compose);
-  assert.equal(gate.allowManual(other, 'click'), false);
-  for (const type of ['mousedown', 'mouseup', 'click']) assert.equal(gate.allowManual(compose, type), true);
-  assert.equal(gate.allowManual(compose, 'click'), false);
+  gate.armManual(compose, 'confirmed');
+  assert.equal(gate.allowManual(other, 'click', 'confirmed'), false);
+  for (const type of ['mousedown', 'mouseup', 'click']) assert.equal(gate.allowManual(compose, type, 'confirmed'), true);
+  assert.equal(gate.allowManual(compose, 'click', 'confirmed'), false);
   gate.begin(compose);
-  gate.armManual(compose);
-  assert.equal(gate.allowManual(compose, 'click'), false, 'a pending review cannot be bypassed');
+  gate.armManual(compose, 'confirmed');
+  assert.equal(gate.allowManual(compose, 'click', 'confirmed'), false, 'a pending review cannot be bypassed');
 });
 
 test('manual keyboard recovery includes activation click and expires after release', async () => {
   const {SendGate} = core();
   const gate = new SendGate(), compose = {};
-  gate.armManual(compose);
-  assert.equal(gate.allowManual(compose, 'keydown'), true);
-  assert.equal(gate.allowManual(compose, 'keyup'), true);
-  assert.equal(gate.allowManual(compose, 'click'), true);
-  assert.equal(gate.allowManual(compose, 'click'), false);
-  gate.armManual(compose);
-  assert.equal(gate.allowManual(compose, 'keydown'), true);
-  assert.equal(gate.allowManual(compose, 'keyup'), true);
+  gate.armManual(compose, 'confirmed');
+  assert.equal(gate.allowManual(compose, 'keydown', 'confirmed'), true);
+  assert.equal(gate.allowManual(compose, 'keyup', 'confirmed'), true);
+  assert.equal(gate.allowManual(compose, 'click', 'confirmed'), true);
+  assert.equal(gate.allowManual(compose, 'click', 'confirmed'), false);
+  gate.armManual(compose, 'confirmed');
+  assert.equal(gate.allowManual(compose, 'keydown', 'confirmed'), true);
+  assert.equal(gate.allowManual(compose, 'keyup', 'confirmed'), true);
   await new Promise(resolve => setTimeout(resolve, 5));
-  assert.equal(gate.allowManual(compose, 'keydown'), false);
+  assert.equal(gate.allowManual(compose, 'keydown', 'confirmed'), false);
+});
+
+test('manual recovery clears approval when the current snapshot differs or is unreadable', () => {
+  const {SendGate} = core();
+  for (const changed of ['edited-body', 'changed-recipient', null]) {
+    const gate = new SendGate(), compose = {};
+    gate.armManual(compose, 'confirmed');
+    assert.equal(gate.allowManual(compose, 'mousedown', changed), false);
+    assert.equal(gate.allowManual(compose, 'click', 'confirmed'), false, 'reverting must not restore approval');
+  }
+});
+
+test('manual recovery expires after 60 seconds even if the timer is throttled', () => {
+  let now = 0;
+  const {SendGate} = core({Date: {now: () => now}});
+  const gate = new SendGate(), compose = {};
+  gate.armManual(compose, 'confirmed');
+  now = 60000;
+  assert.equal(gate.allowManual(compose, 'click', 'confirmed'), false);
+});
+
+test('expiry timer releases the stored snapshot without another send attempt', () => {
+  let expire;
+  const {SendGate} = core({setTimeout(fn, delay) {assert.equal(delay, 60000); expire = fn; return 1;}, clearTimeout() {}});
+  const gate = new SendGate(), compose = {};
+  gate.armManual(compose, 'confirmed');
+  assert.equal(typeof expire, 'function');
+  expire();
+  assert.equal(gate.allowManual(compose, 'click', 'confirmed'), false);
 });
 
 test('normalisation makes snapshots stable and detects edits', () => {

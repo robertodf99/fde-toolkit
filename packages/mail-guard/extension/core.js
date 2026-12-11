@@ -20,23 +20,39 @@ globalThis.MailGuard = (() => {
   class SendGate {
     #pending = new WeakSet();
     #bypass = new WeakSet();
-    #manual = new WeakSet();
+    #manual = new WeakMap();
+    #clearManual(root) {
+      clearTimeout(this.#manual.get(root)?.timer);
+      this.#manual.delete(root);
+    }
     begin(root) {
       if (this.#pending.has(root)) return false;
-      this.#manual.delete(root);
+      this.#clearManual(root);
       this.#pending.add(root);
       return true;
     }
     finish(root) { this.#pending.delete(root); }
     isBypassed(root) { return this.#bypass.has(root); }
-    armManual(root) {
-      if (!this.#pending.has(root)) this.#manual.add(root);
+    armManual(root, confirmedSnapshot) {
+      this.#clearManual(root);
+      if (this.#pending.has(root) || typeof confirmedSnapshot !== 'string') return;
+      const approval = {snapshot: confirmedSnapshot, expiresAt: Date.now() + 60000};
+      approval.timer = setTimeout(() => {
+        if (this.#manual.get(root) === approval) this.#clearManual(root);
+      }, 60000);
+      this.#manual.set(root, approval);
     }
-    allowManual(root, type) {
-      if (!this.#manual.has(root)) return false;
-      if (type === 'click') this.#manual.delete(root);
+    allowManual(root, type, currentSnapshot) {
+      const approval = this.#manual.get(root);
+      if (!approval) return false;
+      if (approval.snapshot !== currentSnapshot || Date.now() >= approval.expiresAt) {
+        this.#clearManual(root); return false;
+      }
+      if (type === 'click') this.#clearManual(root);
       // Allow the native activation click associated with this key release.
-      else if (type === 'keyup') setTimeout(() => this.#manual.delete(root), 0);
+      else if (type === 'keyup') setTimeout(() => {
+        if (this.#manual.get(root) === approval) this.#clearManual(root);
+      }, 0);
       return true;
     }
     resend(root, dispatch) {

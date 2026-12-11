@@ -63,9 +63,11 @@ revision. Escape selects Edit; Tab cycles the two choices.
 
 If the compose is still open about three seconds after auto-send or Send anyway,
 the badge says **“Gmail didn't accept the automatic send — press Send again”**.
-The next manual Send gesture goes straight to Gmail once, without another check.
-Following attempts are reviewed normally. A new review cancels the previous
-attempt's timer.
+The next manual Send gesture goes straight to Gmail once, without another check,
+only if the draft still matches what was reviewed or confirmed. This permission
+expires after 60 seconds. Changed or unreadable drafts and expired retries follow
+the normal review flow. Following attempts are reviewed normally. A new review
+cancels the previous attempt's timer.
 
 A missing/crashed helper, invalid response, unreadable draft, disabled agent, or
 timeout also shows the dialog. The helper limits Claude to 12 seconds (config can

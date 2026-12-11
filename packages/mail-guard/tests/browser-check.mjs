@@ -74,6 +74,7 @@ try {
       const button=event.target.matches('.aoO')&&['Enter',' '].includes(event.key);
       if(shortcut||button) {
         leaked++;
+        if(globalThis.activateByClick&&button&&type==='keydown'&&event.key==='Enter') {event.target.click();return;}
         if(!event.target.closest('[data-ignore-send]')&&
            ((type==='keydown'&&(shortcut||event.key==='Enter'))||(type==='keyup'&&event.key===' '))) sent++;
       }
@@ -172,7 +173,7 @@ try {
   assert.equal(await evaluate('document.querySelector(".mail-guard-dialog").textContent.includes("read this draft")'), true);
   assert.equal(await evaluate('sent'), sendsBeforeEdit);
   await evaluate('document.querySelector("[data-mail-guard=edit]").click()');
-  await evaluate(`for (const id of ['ignored-auto','ignored-override','closed','rechecking']) {
+  await evaluate(`for (const id of ['ignored-auto','ignored-override','closed','rechecking','edited-body','edited-recipient','expired','edited-keyup']) {
     const root=document.querySelector('#reply').cloneNode(true); root.id=id;
     root.querySelector('.mail-guard-badge')?.remove(); root.dataset.ignoreSend='true';
     document.body.appendChild(root);
@@ -181,6 +182,12 @@ try {
   await evaluate('sendClick("ignored-override");requests.shift().callback({ok:false,agent:"error",flags:[]});flush()');
   await evaluate('document.querySelector("[data-mail-guard=send]").click();sendClick("rechecking");requests.shift().callback({ok:true,agent:"ok",flags:[]});flush()');
   await evaluate('sendClick("rechecking");globalThis.pendingRecheck=requests.shift();sendClick("closed");requests.shift().callback({ok:true,agent:"ok",flags:[]});flush()');
+  for (const id of ['edited-body','expired','edited-keyup']) {
+    await evaluate(`sendClick('${id}');requests.shift().callback({ok:true,agent:'ok',flags:[]});flush()`);
+  }
+  await evaluate('sendClick("edited-recipient");requests.shift().callback({ok:false,agent:"error",flags:[]});flush()');
+  await evaluate(`document.querySelector('[data-mail-guard=send]').click();
+    document.querySelector('#edited-recipient [email]').setAttribute('email','casey@example.com')`);
   await evaluate('globalThis.closedRoot=document.querySelector("#closed");closedRoot.remove();new Promise(resolve=>setTimeout(resolve,3200))');
   const notice = "Gmail didn't accept the automatic send — press Send again";
   for (const id of ['ignored-auto','ignored-override']) {
@@ -201,8 +208,10 @@ try {
   assert.equal(await evaluate('sent'), beforeRecovery + 1);
   assert.equal(await evaluate('requests.length'), 0);
   await evaluate(`document.querySelector('#ignored-override').removeAttribute('data-ignore-send');
+    globalThis.activateByClick=true;
     const button=document.querySelector('#ignored-override .aoO'); button.focus();
     for(const type of ['keydown','keyup']) button.dispatchEvent(new KeyboardEvent(type,{key:'Enter',bubbles:true,cancelable:true}));flush()`);
+  await evaluate('globalThis.activateByClick=false');
   assert.equal(await evaluate('sent'), beforeRecovery + 2);
   assert.equal(await evaluate('requests.length'), 0);
   for (const id of ['ignored-auto','ignored-override']) {
@@ -211,9 +220,39 @@ try {
     await evaluate('requests.shift().callback({ok:false,agent:"error",flags:[]});flush()');
     await evaluate('document.querySelector("[data-mail-guard=edit]").click()');
   }
+  await evaluate(`document.querySelector('#edited-body [g_editable]').textContent="Here's a draft: Hi [Name], **TODO** see attached"`);
+  for (const id of ['edited-body','edited-recipient','expired']) {
+    const before = await evaluate('sent');
+    if (id === 'expired') {
+      // Advance the clock without a minute-long wait; the real expiry timer is
+      // also covered by the unit test and must tolerate background throttling.
+      await evaluate('globalThis.realNow=Date.now;Date.now=()=>realNow()+61000');
+    }
+    await evaluate(`document.querySelector('#${id}').removeAttribute('data-ignore-send');sendClick('${id}')`);
+    assert.equal(await evaluate('sent'), before, `${id} must not send an unreviewed draft`);
+    assert.equal(await evaluate('requests.length'), 1, `${id} must run a normal review`);
+    if (id === 'edited-body') assert.match(await evaluate('requests[0].message.draft.text'), /TODO/);
+    if (id === 'edited-recipient') assert.equal(await evaluate('requests[0].message.draft.to[0].email'), 'casey@example.com');
+    if (id === 'expired') await evaluate('Date.now=realNow');
+    await evaluate('requests.shift().callback({ok:false,agent:"error",flags:[]});flush()');
+    await evaluate('document.querySelector("[data-mail-guard=edit]").click()');
+  }
+  const beforeRelease = await evaluate('sent');
+  await evaluate(`{
+    const root=document.querySelector('#edited-keyup'); root.removeAttribute('data-ignore-send');
+    const button=root.querySelector('.aoO'); button.focus();
+    button.dispatchEvent(new KeyboardEvent('keydown',{key:' ',bubbles:true,cancelable:true}));
+    root.querySelector('[g_editable]').textContent='Hi [Name], TODO';
+    button.dispatchEvent(new KeyboardEvent('keyup',{key:' ',bubbles:true,cancelable:true}));
+  }`);
+  assert.equal(await evaluate('sent'), beforeRelease, 'Space release must revalidate the recovery snapshot');
+  assert.equal(await evaluate('requests.length'), 1);
+  await evaluate('requests.shift().callback({ok:false,agent:"error",flags:[]});flush()');
+  await evaluate('document.querySelector("[data-mail-guard=edit]").click()');
   console.log('Chrome DOM checks passed: capture, pending lock, clean send, flags/Edit, failure/Send anyway, both shortcuts, inline reply, changed draft, schedule exclusion, unreadable draft.');
   console.log('Screenshot: ' + screenshotPath);
   console.log('Compose-wide shortcuts, focused Send keys, and ignored replay recovery passed. Recovery screenshot: ' + recoveryPath);
+  console.log('Recovery approval checks passed: unchanged draft, edited body, changed recipient before arming, and 60-second expiry.');
 } finally {
   socket?.close();
   chrome.kill('SIGTERM');
