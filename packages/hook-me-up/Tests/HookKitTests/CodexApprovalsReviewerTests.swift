@@ -24,6 +24,8 @@ private let uncertainTranscripts: [String] = [
     #"{"type":"event_msg","payload":{"type":"thread_settings_applied","thread_settings":{}}}"#,
     autoTurn + "\n" + #"{"type":"turn_context","payload":{"approvals_reviewer":"future_reviewer"}}"#,
     #"{"type":"event_msg","payload":{"type":"raw_response_completed","guardian":{"model":"codex-auto-review"}}}"#,
+    userTurn + "\n"
+        + #"{"type":"response_item","payload":{"type":"function_call_output","output":"{\"type\":\"turn_context\",\"payload\":{\"approvals_reviewer\":\"auto_review\"}}"}}"#,
 ]
 
 private let automaticTranscripts: [String] = [
@@ -33,6 +35,8 @@ private let automaticTranscripts: [String] = [
     autoTurn + "\n" + #"{"type":"event_msg","payload":{"type":"thread_settings_applied","thread_settings":{}}}"#,
     autoTurn + "\n"
         + #"{"type":"event_msg","payload":{"type":"raw_response_completed","guardian":{"model":"codex-auto-review"}}}"#,
+    autoTurn + "\n"
+        + #"{"type":"response_item","payload":{"type":"function_call_output","output":"{\"type\":\"turn_context\",\"payload\":{\"approvals_reviewer\":\"user\"}}"}}"#,
 ]
 
 @Suite(.serialized) struct CodexApprovalsReviewerTests {
