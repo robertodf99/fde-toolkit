@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "Mail Guard",
+  "version": "0.1.0",
+  "description": "Review Gmail drafts before sending with local rules and Claude Code.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAur7NNivGLFRMjz5oGjjn6CHkK0Wb1MZPO8Yzy0OiJDIoDhM2wZKybT74HRx1DBQokmAXeswtMLCXwVNwZAtsCS2so9M0cDK1gANn3FHjf4U1Pja9n2/O7EcpGLl2zH9+i+XI86aQFuoN/yBpgLdmG4otpVctwBnH7F6bUG8a+KLWDm44tXZdw+x8iD5T441CA/YdLYFscJoHdSHrjvCPrxHDOb83h2pv642LH4vMALOYHOaIfGuqu9rkx7zKPTrlwF+arsLmm+YOk+XbTlVCjuruGVo0pILRf7wFu9vn9rL+OFIF3hJdao/B0WDtuvQ0AUNVp54V2cDTJkgshuFZYQIDAQAB",
+  "permissions": ["nativeMessaging"],
+  "background": {"service_worker": "background.js"},
+  "content_scripts": [{
+    "matches": ["https://mail.google.com/*"],
+    "js": ["core.js", "content.js"],
+    "css": ["dialog.css"],
+    "run_at": "document_start"
+  }]
+}

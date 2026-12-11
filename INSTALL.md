@@ -3,7 +3,8 @@
 Tell your agent: **“Follow https://github.com/robertodf99/fde-toolkit/blob/main/INSTALL.md”.**
 
 Set up the Agent Workflow and Hook Me Up packages for working with agents and
-answering macOS notifications. PRD Twin's CLI and agent skills are optional (step 7).
+answering macOS notifications. PRD Twin's CLI and agent skills are optional (step 7),
+as is Mail Guard for Gmail (step 10).
 
 **Upgrade:** after pulling this change, re-run the installers. They repair their
 owned links into the previous package locations after the usual preview and approval.
@@ -203,3 +204,21 @@ in every command below; never use `/tmp` or a worktree for package symlinks.
    are owned. Foreign links/files, including ones from a moved checkout, are
    preserved and reported; resolve the conflict
    explicitly before retrying. Project `.prd-twin/` manifests remain in their repos.
+
+10. **Mail Guard, optional.** Chrome stable on macOS/Linux, Python 3.9+ and a
+    signed-in Claude Code CLI are required. Draft content goes to Anthropic
+    through the user's Claude login; explain this before enabling the agent.
+    From the stable checkout, preview:
+
+    ```sh
+    bash "$HOME/fde-toolkit/packages/mail-guard/install.sh"
+    ```
+
+    Show the proposed files; **only after explicit approval**, repeat with `--yes`.
+    In `chrome://extensions`, enable Developer mode, choose **Load unpacked** and
+    select `~/fde-toolkit/packages/mail-guard/extension`. Reload Gmail and follow
+    the [test-account checklist](packages/mail-guard/README.md#checks) before use.
+    Config is created only if missing. The native host stays linked to the stable
+    checkout; keep it in place. To remove it, preview the same installer with
+    `--uninstall`, then apply with `--uninstall --yes` after approval. Remove the
+    extension in Chrome and reload Gmail. Edited or unowned files are preserved.

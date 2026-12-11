@@ -11,6 +11,7 @@ Adding or changing packages? See [PLAYBOOK.md](PLAYBOOK.md).
 - [Agent Workflow](packages/agent-workflow/): a shared way of working with agents in Claude Code and Codex through Herdr Core.
 - [Hook Me Up](packages/hook-me-up/): answer Claude Code and Codex CLI from native macOS notifications.
 - [PRD Twin](packages/prd-twin/): map requirements and capabilities to an offline architecture graph, local read-only flow chat and SQLite index.
+- [Mail Guard](packages/mail-guard/): review Gmail drafts with local rules and Claude Code before sending in Chrome.
 
 Each package's README links its usage guide video, where it has one.
 
