@@ -82,10 +82,14 @@ this installer's scope.
 
 | Codex event | What Hook Me Up does | Handler timeout |
 |---|---|---|
-| PermissionRequest | Approve or Deny from `project · Codex · Needs permission` | 600 s |
+| PermissionRequest | Approve or Deny from `project · Codex · Needs permission` when the user is the reviewer | 600 s |
 | Stop | `project · Codex · Finished`, with a gist of `last_assistant_message` when present | 10 s |
 | UserPromptSubmit | Clear the session's notifications | 10 s |
 | SessionEnd, Interrupt | Clear the session's notifications | 3 s |
+
+Requests decided by Codex's automatic reviewer, including the desktop app's
+“Approve for me”, don't notify. If the reviewer can't be determined from the session
+transcript, Hook Me Up notifies as usual.
 
 **Codex waits for the hook before showing its approval dialog.** While a notification
 waits, the terminal shows “Answer in the notification, or click it to answer here”.
@@ -99,7 +103,8 @@ Codex supports no “Approve for session”, question answers, plan approval or 
 for your reply” notifications here. Its decisions contain only allow or deny (and a
 message for deny). `apply_patch` summaries list paths from patch headers, warning on
 writes outside the project. `codex exec` isn't distinguished in v1 and may show
-“Finished”. This integration covers the CLI, not the Codex desktop app.
+“Finished”. The CLI is the supported target; desktop app sessions that load the same
+hooks also skip automatically reviewed requests.
 
 To remove both clients' hooks and the app:
 

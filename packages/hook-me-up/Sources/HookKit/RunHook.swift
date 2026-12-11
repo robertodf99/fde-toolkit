@@ -46,6 +46,7 @@ private func requestDecision(
 ) -> Data? {
     guard input.hookEventName == "PermissionRequest", let toolName = input.toolName else { return nil }
     if client == .codex, ["AskUserQuestion", "ExitPlanMode"].contains(toolName) { return nil }
+    if client == .codex, CodexApprovalsReviewer.isAutomatic(transcriptPath: input.transcriptPath) { return nil }
     let handlerTimeout = min(max(requestedTimeout, 1), HookTiming.defaultHandlerTimeout)
     let start = clock()
     let project = ProjectInfo.resolve(cwd: URL(fileURLWithPath: input.cwd), fileSystem: LocalFileSystem())
