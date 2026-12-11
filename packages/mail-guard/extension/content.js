@@ -255,6 +255,9 @@
   for (const type of ['keydown', 'keyup']) {
     document.addEventListener(type, event => {
       const key = event.code || event.key;
+      // macOS may omit Enter keyup while Cmd is held. Only a true repeat
+      // belongs to the previous keydown; a fresh press replaces stale state.
+      if (type === 'keydown' && !event.repeat) keyboardSends.delete(key);
       const held = keyboardSends.get(key);
       let root = held?.root;
       if (type === 'keyup') keyboardSends.delete(key);
@@ -267,7 +270,7 @@
         if (!root || !sendButton(root)) return;
       }
       if (gate.isBypassed(root)) return;
-      if (type === 'keydown' && held) {
+      if (type === 'keydown' && event.repeat && held) {
         event.preventDefault(); event.stopImmediatePropagation(); return;
       }
       const manual = gate.allowManual(root, type, draftSnapshot(root));

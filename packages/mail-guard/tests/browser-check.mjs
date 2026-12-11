@@ -150,6 +150,40 @@ try {
       assert.equal(await evaluate('sent'), before + 1);
     }
   }
+  const beforeMissingKeyup = await evaluate('sent');
+  await evaluate(`globalThis.plainEnters=0;
+    document.addEventListener('keydown',event=>{
+      if(event.key==='Enter'&&!event.metaKey&&!event.ctrlKey&&event.target.matches('[g_editable]')) plainEnters++;
+    });
+    document.querySelector('#compose [g_editable]').dispatchEvent(new KeyboardEvent('keydown',{
+      key:'Enter',code:'Enter',metaKey:true,bubbles:true,cancelable:true
+    }));`);
+  assert.equal(await evaluate('requests.length'), 1);
+  await evaluate('requests.shift().callback({ok:false,agent:"error",flags:[]});flush()');
+  await evaluate('document.querySelector("[data-mail-guard=edit]").click()');
+  // macOS can omit Enter keyup while Cmd is held. A fresh keydown must not
+  // inherit the previous gesture, even when focus has stayed in this compose.
+  assert.equal(await evaluate(`document.querySelector('#compose [g_editable]').dispatchEvent(new KeyboardEvent('keydown',{
+    key:'Enter',code:'Enter',bubbles:true,cancelable:true
+  }))`), true, 'plain Enter after a missing Cmd+Enter keyup must reach Gmail');
+  assert.equal(await evaluate('plainEnters'), 1);
+  assert.equal(await evaluate('requests.length'), 0);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await evaluate(`document.querySelector('#compose [g_editable]').dispatchEvent(new KeyboardEvent('keydown',{
+      key:'Enter',code:'Enter',metaKey:true,bubbles:true,cancelable:true
+    }))`);
+    assert.equal(await evaluate('requests.length'), 1, 'a new Cmd+Enter without the previous keyup must start a review');
+    assert.equal(await evaluate(`document.querySelector('#compose [g_editable]').dispatchEvent(new KeyboardEvent('keydown',{
+      key:'Enter',code:'Enter',metaKey:true,repeat:true,bubbles:true,cancelable:true
+    }))`), false, 'a held-key repeat must still be swallowed');
+    assert.equal(await evaluate('requests.length'), 1);
+    await evaluate('requests.shift().callback({ok:false,agent:"error",flags:[]});flush()');
+    await evaluate('document.querySelector("[data-mail-guard=edit]").click()');
+  }
+  assert.equal(await evaluate('sent'), beforeMissingKeyup);
+  await evaluate(`document.querySelector('#compose [g_editable]').dispatchEvent(new KeyboardEvent('keyup',{
+    key:'Enter',code:'Enter',bubbles:true,cancelable:true
+  }))`);
   await evaluate(`{
     const target=document.querySelector('#compose [name=subjectbox]');
     target.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',metaKey:true,bubbles:true,cancelable:true}));
@@ -253,6 +287,7 @@ try {
   console.log('Screenshot: ' + screenshotPath);
   console.log('Compose-wide shortcuts, focused Send keys, and ignored replay recovery passed. Recovery screenshot: ' + recoveryPath);
   console.log('Recovery approval checks passed: unchanged draft, edited body, changed recipient before arming, and 60-second expiry.');
+  console.log('Missing Cmd+Enter keyup checks passed: plain Enter reaches Gmail, a fresh Cmd+Enter starts review, and repeat=true stays blocked.');
 } finally {
   socket?.close();
   chrome.kill('SIGTERM');
