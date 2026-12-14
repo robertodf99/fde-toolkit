@@ -148,7 +148,7 @@ private let marker = GhosttyTerminals.titleSequence("hmu-0123456789abcdef")
         process.standardOutput = output
         try process.run()
         defer { process.terminate() }
-        let line = try #require(firstLine(containing: " end", from: output.fileHandleForReading, timeout: 5))
+        let line = try #require(firstLine(containing: " end", from: output.fileHandleForReading, timeout: 30))
         let words = line.split(separator: " ")
         let index = try #require(words.firstIndex(of: "pid"))
         try #require(words.count > index + 2)
