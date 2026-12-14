@@ -33,6 +33,7 @@ public func runHook(
             client: client)
     case .finished:
         guard environment["HOOK_ME_UP_QUIET"] != "1", input.hookEventName == "Stop", !headless else { return nil }
+        if client == .codex, CodexTranscript.suppressesFinished(transcriptPath: input.transcriptPath) { return nil }
         notify(
             input, kind: .finished, sessionFolder: folder, herdrTerminal: herdrTerminal, t3ThreadID: t3ThreadID,
             socketPath: socketPath,

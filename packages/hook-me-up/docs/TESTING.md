@@ -259,7 +259,10 @@ summaries with outside-project warnings. `CodexApprovalsReviewerTests` check tha
 automatic reviewer sends nothing to the agent, that a later switch back to `user`
 notifies, the fail-open cases (missing, malformed or non-regular transcripts, the
 64 MiB cap), records across chunk boundaries and that tool output can't spoof the
-setting. The self-test runs the built CLI against a
+setting. `CodexSessionSourceTests` cover silent guardian/spawned-subagent/exec Stops,
+unchanged permissions and Claude, foreground and uncertain metadata, the 1 MiB
+first-line budget, large records, read errors and nonblocking FIFO rejection.
+The self-test runs the built CLI against a
 private missing/stale socket and asserts no stdout, exit 0 and under one second,
 including unknown arguments and client names.
 
@@ -294,7 +297,7 @@ profile/account. Automated tests do not establish these UI and trust invariants.
    confirm useful summaries and outside-project warnings. Their exact live input shapes
    have not been established by the synthetic fixtures.
 7. End a turn: `· Codex · Finished`, with a gist or no body when null. A new prompt,
-   Interrupt and SessionEnd clear it. `codex exec` may also show Finished in v1.
+   Interrupt and SessionEnd clear it. Identified sub-agents and `codex exec` stay silent.
 8. Upgrade the app and verify trust is retained (or Codex requests review again).
 9. Run Claude Code alongside Codex and confirm its titles, session suggestions,
    questions, plan approval and terminal dialog timing remain as before.

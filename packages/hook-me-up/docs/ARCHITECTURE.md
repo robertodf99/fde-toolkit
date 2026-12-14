@@ -256,7 +256,10 @@ returns `openInTerminal` on the existing socket flow, which emits nothing and le
 Codex present the dialog. The 600 s handler has a status message explaining this;
 the hook exits around 590 s if nobody answers. Connection closure removes a pending
 notification; UserPromptSubmit, SessionEnd and Interrupt also clear the session.
-Stop posts a Finished gist (possibly empty); headless `codex exec` is not detected.
+Stop posts a Finished gist (possibly empty), except when the first transcript line's
+`session_meta.payload.source` identifies a sub-agent object or `exec`. It reads at most
+1 MiB through `CodexTranscript`'s shared nonblocking regular-file opener; unknown or
+unreadable metadata still notifies. PermissionRequest and Claude are unaffected.
 
 `install.sh --codex` adds Codex user hooks in addition to the existing Claude setup.
 `HookMeUpPaths.codexHooksURL` resolves `CODEX_HOME/hooks.json` or `~/.codex/hooks.json`.

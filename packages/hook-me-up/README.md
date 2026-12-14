@@ -103,8 +103,9 @@ its usual dialog. A managed policy may still require approval after an Allow.
 Codex supports no “Approve for session”, question answers, plan approval or “Waiting
 for your reply” notifications here. Its decisions contain only allow or deny (and a
 message for deny). `apply_patch` summaries list paths from patch headers, warning on
-writes outside the project. `codex exec` isn't distinguished in v1 and may show
-“Finished”. The Codex desktop app also loads `~/.codex/hooks.json`. Requests decided
+writes outside the project. Finished skips Codex sub-agents and `codex exec` when
+identified; unknown or unreadable session metadata still notifies.
+The Codex desktop app also loads `~/.codex/hooks.json`. Requests decided
 by Codex's automatic reviewer (“Approve for me”) don't notify; the reviewer check is
 covered by session-file tests, not yet verified live in the desktop app.
 

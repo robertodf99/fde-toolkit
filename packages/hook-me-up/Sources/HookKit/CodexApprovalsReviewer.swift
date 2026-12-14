@@ -1,4 +1,3 @@
-import Darwin
 import Foundation
 import HookMeUpCore
 
@@ -12,7 +11,7 @@ enum CodexApprovalsReviewer {
     /// incomplete settings leave the normal permission hook available.
     static func isAutomatic(
         transcriptPath: String?,
-        openFile: (String) throws -> FileHandle = openFile
+        openFile: (String) throws -> FileHandle = CodexTranscript.openFile
     ) -> Bool {
         guard let transcriptPath, !transcriptPath.isEmpty,
             let file = try? openFile(transcriptPath)
@@ -70,18 +69,5 @@ enum CodexApprovalsReviewer {
             return nil
         }
         return reviewer == "auto_review" || reviewer == "guardian_subagent"
-    }
-
-    private static func openFile(_ path: String) throws -> FileHandle {
-        // Nonblocking open plus the regular-file check also avoids waiting on a pipe.
-        let fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)
-        guard fd >= 0 else { throw CocoaError(.fileReadUnknown) }
-        let file = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
-        var status = stat()
-        guard fstat(fd, &status) == 0, status.st_mode & S_IFMT == S_IFREG else {
-            try? file.close()
-            throw CocoaError(.fileReadUnknown)
-        }
-        return file
     }
 }
