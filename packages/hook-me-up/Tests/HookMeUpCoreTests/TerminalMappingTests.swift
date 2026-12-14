@@ -21,6 +21,9 @@ private func bundleID(_ appPath: String) -> String? {
         "/System/Applications/Utilities/Terminal.app": "com.apple.Terminal",
         "/Applications/iTerm.app": "com.googlecode.iterm2",
         "/Applications/Alacritty.app": "org.alacritty",
+        "/Applications/ChatGPT.app": "com.openai.codex",
+        "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app": "com.openai.codex.cli",
+        "/Applications/Ghostty.app": "com.mitchellh.ghostty",
     ][appPath]
 }
 
@@ -89,6 +92,39 @@ private func bundleID(_ appPath: String) -> String? {
         #expect(
             TerminalMapping.owner(ancestors: [(9, "/bin/zsh"), (8, "/opt/homebrew/bin/tmux")], bundleID: bundleID)
                 == nil)
+    }
+
+    @Test(arguments: [
+        ("/System/Applications/Utilities/Terminal.app", "Terminal", "com.apple.Terminal"),
+        ("/Applications/Ghostty.app", "ghostty", "com.mitchellh.ghostty"),
+    ])
+    func bundledCodexCLIContinuesToTheTerminalOwner(_ appPath: String, _ executable: String, _ id: String) {
+        let owner = TerminalMapping.owner(
+            ancestors: [
+                (50, "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex"),
+                (40, "/bin/zsh"), (30, appPath + "/Contents/MacOS/" + executable),
+            ], bundleID: bundleID)
+        #expect(owner == TerminalMapping.Owner(bundleID: id, appPath: appPath, pid: 30))
+    }
+
+    @Test func bundledCodexCLIWithoutAnAppAncestorHasNoOwner() {
+        #expect(
+            TerminalMapping.owner(
+                ancestors: [
+                    (50, "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex"),
+                    (40, "/bin/zsh"),
+                ], bundleID: bundleID) == nil)
+    }
+
+    @Test func bundledCodexCLIUnderTheDesktopStillBelongsToTheDesktop() {
+        let owner = TerminalMapping.owner(
+            ancestors: [
+                (50, "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex"),
+                (40, "/Applications/ChatGPT.app/Contents/MacOS/ChatGPT"),
+                (30, "/System/Applications/Utilities/Terminal.app/Contents/MacOS/Terminal"),
+            ], bundleID: bundleID)
+        #expect(
+            owner == TerminalMapping.Owner(bundleID: "com.openai.codex", appPath: "/Applications/ChatGPT.app", pid: 40))
     }
 
     @Test func tabScriptsOnlyForSafeTTYs() throws {
