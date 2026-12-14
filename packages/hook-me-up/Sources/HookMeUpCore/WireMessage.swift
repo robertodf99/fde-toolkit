@@ -14,6 +14,8 @@ public enum WireMessage: Codable, Equatable, Sendable {
     /// Hook → agent: the session moved on (new prompt, session end); drop its heads-ups
     /// and release its requests still waiting, with `.paused`.
     case clear(sessionID: String)
+    /// Claude hook → agent: retire the oldest matching permission without a decision.
+    case resolved(sessionID: String, tool: ToolCall, input: JSONValue)
     /// Hook → agent: the hook gave up waiting for request `id`.
     case timedOut(id: UUID)
     /// Agent → hook: the answer to a request.

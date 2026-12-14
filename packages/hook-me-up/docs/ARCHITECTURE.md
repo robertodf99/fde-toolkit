@@ -92,9 +92,27 @@ busy timeout and a 100 ms query deadline. These reads run in `decide`, off the m
 thread; all ids must be UUID-shaped before entering a URL. Missing data or a failed
 URL open brings the owner app forward. Logs report only the app and result.
 
-Heads-ups (`notify` for waiting/finished, `clear` when the session moves on) are
-fire-and-forget. When the user answers in the terminal dialog instead, Claude Code does
-not stop the waiting hook. The session moving on is the signal: on its `Stop`
+Heads-ups (`notify` for waiting/finished, `clear` when the session moves on) and
+Claude's `resolved` mode are fire-and-forget. When the user answers in the terminal
+or a host UI instead, Claude Code does not stop the waiting permission hook.
+`PostToolUse` and `PostToolUseFailure` run `resolved` (3 s handler timeout, no stdout):
+the agent matches the oldest Claude permission by session, agent id, tool name and
+structural tool-input equality. A shared `tool_use_id` takes precedence; different
+ids never match. PermissionRequest currently omits that id. Unmatched events do
+nothing; questions, plans, Codex and older requests without matching metadata are
+unaffected. Matching releases the original hook with `.paused`, removes its entry
+and notification and promotes the next queued request. Entries approved in the
+notification retain their match until completion so a late event cannot retire a
+subsequent identical request; session cleanup discards that history. A terminal
+handoff drops its match immediately because the terminal may deny the request and
+emit no completion; it must not consume a later identical request's completion.
+Oversized requests sent without raw input cannot match safely and retain the fallback
+cleanup.
+
+Claude's [hook reference](https://code.claude.com/docs/en/hooks#posttoolusefailure)
+excludes permission denials before execution from completion events. `PermissionDenied`
+only covers automatic-classifier denials, not a user denying a permission dialog.
+Those requests retain the fallback: on `Stop`
 (`notify` finished), `UserPromptSubmit` or `SessionEnd` (`clear`), the agent answers
 each of that session's requests still waiting with `.paused` (the hook prints nothing),
 closes the connection and removes the entry and its notification. No second decision

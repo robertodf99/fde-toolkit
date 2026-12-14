@@ -254,7 +254,7 @@ public enum Doctor {
                 DoctorCheck(
                     "Hooks", .fail, "missing for \(found.missing.joined(separator: ", ")) in \(settings)", fix: fix))
         } else {
-            checks.append(DoctorCheck("Hooks", .pass, "all five events run \(install.hookPath)"))
+            checks.append(DoctorCheck("Hooks", .pass, "all seven events run \(install.hookPath)"))
         }
         if !found.differences.isEmpty {
             let details = found.differences.map { "\($0.event): \($0.detail)" }

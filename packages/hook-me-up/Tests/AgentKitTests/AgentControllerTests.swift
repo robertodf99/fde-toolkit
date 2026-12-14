@@ -754,3 +754,31 @@ private func eventually(timeout: TimeInterval = 2, _ condition: () -> Bool) asyn
     }
     return condition()
 }
+
+extension AgentControllerTests {
+    @Test func resolvedConnectionsLogOnlyWhenReleasingARequest() async {
+        let h = Harness()
+        let completion = WireMessage.resolved(
+            sessionID: "s1", tool: ToolCall(name: "Bash"),
+            input: .object(["command": "ls"]))
+        let (unmatched, unmatchedID) = await h.send(completion)
+        #expect(unmatched.isClosed)
+        h.controller.closed(unmatchedID)
+        await h.controller.settle()
+        #expect(h.log.lines.isEmpty)
+
+        var pending = request()
+        pending.toolCall = ToolCall(name: "Bash")
+        let (waiting, _) = await h.send(.request(pending))
+        let (resolved, resolvedID) = await h.send(completion)
+        #expect(waiting.sent == [.response(ResponseEnvelope(id: pending.id, outcome: .paused))])
+        #expect(waiting.isClosed && resolved.isClosed)
+        h.controller.closed(resolvedID)
+        await h.controller.settle()
+        #expect(
+            h.log.lines.filter { $0.contains(": resolved") } == [
+                "connection \(resolvedID): resolved; released 1 waiting request -> 0 entries (0 timed out)"
+            ])
+        #expect(!h.log.lines.contains { $0.contains("connection \(resolvedID) closed") })
+    }
+}

@@ -9,7 +9,7 @@ import HookMeUpIPC
 public func runHook(
     mode: HookMode, stdin: Data, socketPath: URL, client: HookClient = .claude, clock: @escaping () -> Date = Date.init,
     environment: [String: String] = ProcessInfo.processInfo.environment,
-    watchProcess: pid_t? = ProcessTree.sessionProcess(of: getpid())
+    watchProcess: @autoclosure () -> pid_t? = ProcessTree.sessionProcess(of: getpid())
 ) -> Data? {
     guard let input = try? HookInput.parse(stdin) else { return nil }
     let headless = client == .claude && isHeadless(environment)
@@ -21,7 +21,16 @@ public func runHook(
         return requestDecision(
             input, client: client, handlerTimeout: timeout, socketPath: socketPath, headless: headless,
             sessionFolder: folder, herdrTerminal: herdrTerminal, t3ThreadID: t3ThreadID,
-            watchProcess: watchProcess, clock: clock)
+            watchProcess: watchProcess(), clock: clock)
+    case .resolved:
+        guard client == .claude, ["PostToolUse", "PostToolUseFailure"].contains(input.hookEventName),
+            let name = input.toolName, !name.isEmpty, let toolInput = input.toolInput
+        else { return nil }
+        fireAndForget(
+            .resolved(
+                sessionID: input.sessionID,
+                tool: ToolCall(name: name, agentID: input.agentID, toolUseID: input.raw["tool_use_id"]?.stringValue),
+                input: toolInput), socketPath: socketPath)
     case .notify:
         // Headless (`claude -p`, SDK) sessions have nobody to come back to.
         guard environment["HOOK_ME_UP_QUIET"] != "1", client == .claude,
@@ -63,7 +72,11 @@ private func requestDecision(
         id: id, sessionID: input.sessionID, project: project, summary: summary,
         input: input.toolInput ?? .null, terminal: terminalHint(herdrTerminal: herdrTerminal, t3ThreadID: t3ThreadID),
         sessionPermissions: client == .codex ? [] : SessionPermissionFilter.sessionOnly(input.permissionSuggestions),
-        sessionFolder: sessionFolder, client: client == .codex ? .codex : nil)
+        sessionFolder: sessionFolder, client: client == .codex ? .codex : nil,
+        toolCall: client == .claude
+            ? ToolCall(
+                name: toolName, agentID: input.agentID,
+                toolUseID: input.raw["tool_use_id"]?.stringValue) : nil)
 
     guard let connection = try? SocketClient.connect(path: socketPath, timeout: HookTiming.permissionConnectTimeout)
     else { return nil }
@@ -77,8 +90,9 @@ private func requestDecision(
         try connection.send(.request(envelope))
     } catch FramingError.oversize where summary.kind == .permission {
         // Too big for one frame (e.g. a huge Write): send it without the raw input, which
-        // is display-only here; the summary still describes the request.
+        // cannot be matched without it; the summary still describes the request.
         envelope.input = .null
+        envelope.toolCall = nil  // Missing raw input cannot safely match a completion.
         guard (try? connection.send(.request(envelope))) != nil else { return nil }
     } catch {
         return nil

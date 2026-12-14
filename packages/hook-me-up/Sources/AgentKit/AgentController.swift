@@ -218,6 +218,12 @@ public final class AgentController: ObservableObject {
             }
             let effects = controller.core.receive(message, from: connection, now: controller.clock.now)
             controller.apply(effects)
+            if case .resolved = message {
+                // Finish cleanup connections locally so their peer-close event adds
+                // no log line on every tool call. Only actual releases are logged.
+                controller.closeLocally(connection)
+                guard !effects.isEmpty else { return }
+            }
             controller.log(
                 "connection \(connection): \(Self.describe(message))\(Self.released(effects, by: message))"
                     + " -> \(controller.counts)")
@@ -226,7 +232,7 @@ public final class AgentController: ObservableObject {
 
     func closed(_ connection: ConnectionID) {
         enqueue { controller in
-            controller.connections[connection] = nil
+            guard controller.connections.removeValue(forKey: connection) != nil else { return }
             let before = controller.core.store.entries.count
             controller.apply(controller.core.connectionClosed(connection, now: controller.clock.now))
             let removed = before - controller.core.store.entries.count
@@ -387,6 +393,7 @@ public final class AgentController: ObservableObject {
         case .request(let r): "request \(AgentLog.short(r.id)) kind=\(r.summary.kind.rawValue)"
         case .notify(let n): "notify kind=\(n.kind.rawValue)"
         case .clear: "clear"
+        case .resolved: "resolved"
         case .timedOut(let id): "timedOut \(AgentLog.short(id))"
         case .response: "unexpected response"
         case .statusQuery: "status query"
@@ -395,11 +402,11 @@ public final class AgentController: ObservableObject {
         }
     }
 
-    /// "; released N waiting request(s)" when the session moving on (finished, clear)
+    /// "; released N waiting request(s)" when session progress or tool completion
     /// answered hooks still waiting with `.paused`; empty otherwise.
     private static func released(_ effects: [AgentCore.Effect], by message: WireMessage) -> String {
         switch message {
-        case .notify, .clear: break
+        case .notify, .clear, .resolved: break
         default: return ""
         }
         let count = effects.filter {
@@ -438,7 +445,7 @@ extension WireMessage {
     fileprivate var wantsNotification: Bool {
         switch self {
         case .request, .notify: true
-        case .clear, .timedOut, .response, .statusQuery, .status, .testNotification: false
+        case .clear, .resolved, .timedOut, .response, .statusQuery, .status, .testNotification: false
         }
     }
 }

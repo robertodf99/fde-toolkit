@@ -16,8 +16,8 @@ public typealias ConnectionID = Int
 ///   the session's end) releases its requests still waiting with `.paused` and removes
 ///   them: Claude Code does not stop the hook when the request is answered in the
 ///   terminal dialog, so without this it would wait until it times out;
-/// - fire-and-forget connections (notify, clear) never remove anything when they close;
-///   only the `finished` and `clear` messages they carry release requests;
+/// - fire-and-forget connections (notify, clear, resolved) never remove anything when
+///   they close; their messages release requests on session progress or tool completion;
 /// - while paused, requests get `.paused` at once and notifications are dropped; so does a
 ///   question that cannot be asked one at a time (repeated or missing question texts);
 public struct AgentCore: Sendable {
@@ -43,6 +43,16 @@ public struct AgentCore: Sendable {
     private var replyHints: [UUID: String] = [:]
     private var requests: [UUID: (connection: ConnectionID, envelope: RequestEnvelope)] = [:]
     private var requestOnConnection: [ConnectionID: UUID] = [:]
+
+    // Retain approved calls until their completion, so a late PostToolUse
+    // cannot consume the next identical permission. Clear/Finished discard the history.
+    private struct AwaitingTool: Sendable {
+        var id: UUID
+        var sessionID: String
+        var tool: ToolCall
+        var input: JSONValue
+    }
+    private var awaitingTools: [AwaitingTool] = []
 
     /// Creates an agent core with no entries.
     public init() {}
@@ -79,6 +89,12 @@ public struct AgentCore: Sendable {
             store.add(entry)
             requests[envelope.id] = (connection, envelope)
             requestOnConnection[connection] = envelope.id
+            if kind == .permission, envelope.client != .codex, let tool = envelope.toolCall {
+                awaitingTools.append(
+                    AwaitingTool(
+                        id: envelope.id, sessionID: envelope.sessionID,
+                        tool: tool, input: envelope.input))
+            }
             return []
 
         case .notify(let note):
@@ -103,6 +119,26 @@ public struct AgentCore: Sendable {
             store.clear(sessionID: sessionID)
             return released
 
+        case .resolved(let sessionID, let tool, let input):
+            // Prefer a shared tool_use_id. Otherwise compare the entire input, oldest
+            // first, within the same session and agent. Conflicting ids never match.
+            let candidates = awaitingTools.indices.filter {
+                let candidate = awaitingTools[$0]
+                return candidate.sessionID == sessionID && candidate.tool.agentID == tool.agentID
+                    && candidate.tool.name == tool.name
+            }
+            let exact = tool.toolUseID.flatMap { id in
+                candidates.first { awaitingTools[$0].tool.toolUseID == id }
+            }
+            let fallback = candidates.first {
+                let candidate = awaitingTools[$0]
+                return (tool.toolUseID == nil || candidate.tool.toolUseID == nil) && candidate.input == input
+            }
+            guard let index = exact ?? fallback else { return [] }
+            let matched = awaitingTools.remove(at: index)
+            guard let entry = store.entries.first(where: { $0.id == matched.id }) else { return [] }
+            return release([entry])
+
         case .timedOut(let id):
             // Only the hook that owns the request can time it out.
             guard requestOnConnection[connection] == id else { return [] }
@@ -121,6 +157,7 @@ public struct AgentCore: Sendable {
     public mutating func connectionClosed(_ connection: ConnectionID, now: Date) -> [Effect] {
         guard let id = requestOnConnection.removeValue(forKey: connection) else { return [] }
         requests[id] = nil
+        awaitingTools.removeAll { $0.id == id }
         forgetQuestions(id)
         if store.entries.first(where: { $0.id == id })?.state == .timedOut { return [] }
         store.remove(id: id)
@@ -138,6 +175,8 @@ public struct AgentCore: Sendable {
             let answers = questionAnswers[id] ?? [:]
             let terminalDecision: UserDecision =
                 entry.kind == .question && !answers.isEmpty ? .partialAnswers(answers) : .openInTerminal
+            // A terminal handoff can end in denial, which emits no completion.
+            // Forget its match so it cannot hide a later identical permission.
             if let request = takeRequest(id) {
                 effects = [
                     .send(request.connection, .response(ResponseEnvelope(id: id, outcome: .decided(terminalDecision)))),
@@ -154,7 +193,10 @@ public struct AgentCore: Sendable {
 
         case .approve, .approveForSession, .deny, .answer, .partialAnswers, .approvePlan, .requestChanges:
             // Only a still-pending entry with a live hook can be decided, once.
-            guard entry.state == .pending, let request = takeRequest(id) else { return [] }
+            guard entry.state == .pending,
+                let request = takeRequest(
+                    id, awaitingCompletion: decision == .approve || decision == .approveForSession)
+            else { return [] }
             store.remove(id: id)
             return [
                 .send(request.connection, .response(ResponseEnvelope(id: id, outcome: .decided(decision)))),
@@ -170,14 +212,18 @@ public struct AgentCore: Sendable {
         let wasAllowed = notificationsAllowed
         notificationsAllowed = allowed
         guard wasAllowed, !allowed else { return [] }
-        return release(store.entries)
+        let effects = release(store.entries)
+        awaitingTools.removeAll()
+        return effects
     }
 
     /// The session moved on, so its requests still waiting were answered in the terminal
     /// (or are no longer asked): each hook gets `.paused` and prints nothing, and the
     /// entries go. Timed-out entries are left to the store (their hook already gave up).
     private mutating func releaseLiveRequests(of sessionID: String) -> [Effect] {
-        release(store.entries.filter { $0.sessionID == sessionID && $0.isLive })
+        let effects = release(store.entries.filter { $0.sessionID == sessionID && $0.isLive })
+        awaitingTools.removeAll { $0.sessionID == sessionID }
+        return effects
     }
 
     /// Answers each of `entries`' hooks still waiting with `.paused`, closes it and
@@ -206,9 +252,12 @@ public struct AgentCore: Sendable {
         store.resume()
     }
 
-    private mutating func takeRequest(_ id: UUID) -> (connection: ConnectionID, envelope: RequestEnvelope)? {
+    private mutating func takeRequest(_ id: UUID, awaitingCompletion: Bool = false) -> (
+        connection: ConnectionID, envelope: RequestEnvelope
+    )? {
         guard let request = requests.removeValue(forKey: id) else { return nil }
         requestOnConnection[request.connection] = nil
+        if !awaitingCompletion { awaitingTools.removeAll { $0.id == id } }
         forgetQuestions(id)
         return request
     }

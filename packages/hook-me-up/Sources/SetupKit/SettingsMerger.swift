@@ -16,7 +16,8 @@ public enum SettingsMerger {
     }
 
     /// PermissionRequest (all tools), Notification elicitation_dialog (no idle_prompt,
-    /// no permission_prompt), Stop -> finished, UserPromptSubmit / SessionEnd -> clear.
+    /// no permission_prompt), tool completion -> resolved, Stop -> finished,
+    /// UserPromptSubmit / SessionEnd -> clear.
     private static func specs(permissionTimeout: Int, client: HookClient) -> [Spec] {
         if client == .codex {
             return [
@@ -34,6 +35,8 @@ public enum SettingsMerger {
             Spec(
                 event: "PermissionRequest", matcher: "", arguments: "permission --timeout \(permissionTimeout)",
                 timeout: permissionTimeout),
+            Spec(event: "PostToolUse", matcher: "", arguments: "resolved", timeout: 3),
+            Spec(event: "PostToolUseFailure", matcher: "", arguments: "resolved", timeout: 3),
             Spec(
                 event: "Notification", matcher: "elicitation_dialog", arguments: "notify", timeout: fireAndForgetTimeout
             ),

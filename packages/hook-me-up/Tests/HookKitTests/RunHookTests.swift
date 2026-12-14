@@ -731,3 +731,49 @@ extension HookInvocationTests {
             ).path == "/test-profile/hooks.json")
     }
 }
+
+extension RunHookTests {
+    @Test func resolvedIgnoresOtherClientsEventsAndMissingIdentity() throws {
+        let temp = try ShortTempDir()
+        let agent = try FakeAgent(path: temp.socket)
+        let complete =
+            #"{"session_id":"s1","cwd":"/tmp","hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"echo synthetic"}}"#
+        #expect(run(.resolved, complete, socket: temp.socket, client: .codex) == nil)
+        for input in [
+            docsPermissionRequest, stop, "{}", "not json",
+            complete.replacingOccurrences(of: #","tool_name":"Bash""#, with: ""),
+            complete.replacingOccurrences(of: #","tool_input":{"command":"echo synthetic"}"#, with: ""),
+        ] {
+            #expect(run(.resolved, input, socket: temp.socket) == nil)
+        }
+        usleep(100_000)
+        #expect(agent.received.value.isEmpty)
+        #expect(agent.closedByClient.value == 0)
+    }
+}
+
+extension RunHookTests {
+    @Test func onlyPermissionLooksUpTheSessionProcess() throws {
+        let temp = try ShortTempDir()
+        let agent = try FakeAgent(path: temp.socket, reply: respond(.paused))
+        var lookups = 0
+        func lookup() -> pid_t? {
+            lookups += 1
+            return nil
+        }
+        let complete = Data(
+            #"{"session_id":"s1","cwd":"/tmp","hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"echo synthetic"}}"#
+                .utf8)
+        #expect(
+            runHook(
+                mode: .resolved, stdin: complete, socketPath: temp.socket,
+                environment: [:], watchProcess: lookup()) == nil)
+        #expect(lookups == 0)
+        #expect(
+            runHook(
+                mode: .permission(timeout: 30), stdin: Data(docsPermissionRequest.utf8),
+                socketPath: temp.socket, environment: [:], watchProcess: lookup()) == nil)
+        #expect(lookups == 1)
+        #expect(agent.requests.count == 1)
+    }
+}
