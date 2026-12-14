@@ -6,7 +6,7 @@ To add or change packages, read [PLAYBOOK.md](PLAYBOOK.md).
 To install or configure packages, follow [INSTALL.md](INSTALL.md).
 
 - [Agent Workflow](packages/agent-workflow/): a shared way of working with agents in Claude Code and Codex through Herdr Core.
-- [Hook Me Up](packages/hook-me-up/): answer Claude Code and Codex CLI from native macOS notifications.
+- [Hook Me Up](packages/hook-me-up/): answer Claude Code and Codex (terminal, Codex app or T3 Code) from native macOS notifications.
 - [PRD Twin](packages/prd-twin/): a YAML-based PRD and architecture graph with validation, SQLite indexing and an interactive HTML view.
 
 To work with Agent Workflow, first read

@@ -9,7 +9,7 @@ Adding or changing packages? See [PLAYBOOK.md](PLAYBOOK.md).
 ## Packages
 
 - [Agent Workflow](packages/agent-workflow/): a shared way of working with agents in Claude Code and Codex through Herdr Core.
-- [Hook Me Up](packages/hook-me-up/): answer Claude Code and Codex CLI from native macOS notifications.
+- [Hook Me Up](packages/hook-me-up/): answer Claude Code and Codex (terminal, Codex app or T3 Code) from native macOS notifications.
 - [PRD Twin](packages/prd-twin/): map requirements and capabilities to an offline architecture graph, local read-only flow chat and SQLite index.
 
 Each package's README links its usage guide video, where it has one.
@@ -24,7 +24,7 @@ agents: one way of working and one way to answer them, whatever you run them in.
 - **Any TUI or desktop app.** Work from Terminal, iTerm2, Ghostty, VS Code, Cursor,
   Herdr or whatever hosts your agent session.
 - **No harness lock-in.** The same `agent-workflow` skill and roles work with Claude Code
-  and Codex, with Herdr Core for orchestration. Hook Me Up answers both CLIs.
+  and Codex, with Herdr Core for orchestration. Hook Me Up answers both.
 - **No model lock-in.** Each role's model is a setting, not part of the method, so
   you can switch models without changing how you work.
 
