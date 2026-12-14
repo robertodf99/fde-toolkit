@@ -49,12 +49,12 @@ private final class HookResult: @unchecked Sendable {
         }
         let firstResult = HookResult()
         let firstInput = input("PermissionRequest", "first")
-        let first = Task.detached {
+        Thread {
             firstResult.finish(
                 runHook(
                     mode: .permission(timeout: 30), stdin: firstInput,
                     socketPath: socket, environment: [:], watchProcess: nil))
-        }
+        }.start()
         try await waitFor { controller.store.entries.count == 1 }
         let firstID = try #require(controller.store.entries.first?.id)
         if afterTerminalDenial {
@@ -68,12 +68,12 @@ private final class HookResult: @unchecked Sendable {
         }
         let secondResult = HookResult()
         let secondInput = input("PermissionRequest", afterTerminalDenial ? "first" : "second")
-        let second = Task.detached {
+        Thread {
             secondResult.finish(
                 runHook(
                     mode: .permission(timeout: 30), stdin: secondInput,
                     socketPath: socket, environment: [:], watchProcess: nil))
-        }
+        }.start()
         try await waitFor { controller.store.entries.count == (afterTerminalDenial ? 1 : 2) }
         let secondID = try #require(controller.store.entries.last?.id)
         #expect(
@@ -83,11 +83,11 @@ private final class HookResult: @unchecked Sendable {
 
         let completion = input(event, "first")
         let invocation = try #require(HookInvocation.parse(["resolved"]))
-        let output = await Task.detached {
+        let output = try await onThread {
             runHook(
                 mode: invocation.mode, stdin: completion, socketPath: socket,
                 environment: ["CLAUDE_CODE_ENTRYPOINT": "sdk-ts", "HOOK_ME_UP_QUIET": "1"], watchProcess: nil)
-        }.value
+        }
         #expect(output == nil)
         let retired = afterTerminalDenial ? secondResult : firstResult
         try await waitFor { retired.isFinished }
@@ -97,8 +97,7 @@ private final class HookResult: @unchecked Sendable {
         #expect(Set(presenter.visible.keys) == (afterTerminalDenial ? [] : [secondID.uuidString]))
         #expect(presenter.posted.map(\.identifier) == [firstID.uuidString, secondID.uuidString])
         controller.stop()
-        await first.value
-        await second.value
+        try await waitFor { firstResult.isFinished && secondResult.isFinished }
         #expect(secondResult.output == nil)
     }
 
@@ -116,19 +115,23 @@ private final class HookResult: @unchecked Sendable {
         let input = Data(
             #"{"session_id":"unmatched","cwd":"/tmp","hook_event_name":"PostToolUse","tool_name":"Read","tool_input":{"file_path":"/tmp/synthetic"},"tool_use_id":"unmatched"}"#
                 .utf8)
-        let start = Date()
-        let output = await Task.detached {
-            runHook(mode: invocation.mode, stdin: input, socketPath: socket, environment: [:], watchProcess: nil)
-        }.value
-        #expect(Date().timeIntervalSince(start) < 0.25)
+        let (output, elapsed) = try await onThread {
+            // Measure the hook itself, excluding time waiting to schedule a test task.
+            let start = Date()
+            let output = runHook(
+                mode: invocation.mode, stdin: input, socketPath: socket,
+                environment: [:], watchProcess: nil)
+            return (output, Date().timeIntervalSince(start))
+        }
+        #expect(elapsed < 0.25)
         #expect(output == nil)
         // A status round trip lets the real socket/controller finish processing.
-        let status = try await Task.detached {
+        let status = try await onThread {
             let connection = try SocketClient.connect(path: socket, timeout: 1)
             defer { connection.close() }
             try connection.send(.statusQuery)
             return try connection.receive(timeout: 2)
-        }.value
+        }
         guard case .status? = status else {
             Issue.record("Missing agent status")
             return
@@ -139,5 +142,16 @@ private final class HookResult: @unchecked Sendable {
         #expect(presenter.posted.isEmpty)
         // Status queries check authorization once; unmatched completions do not.
         #expect(presenter.authorizationChecks == 1)
+    }
+}
+
+// runHook and Connection.receive are synchronous socket waits. Task.detached still
+// uses Swift's cooperative executor: blocking its workers starves the controller's
+// async event queue and lets permission hooks time out. Use real threads for I/O.
+private func onThread<T: Sendable>(_ operation: @escaping @Sendable () throws -> T) async throws -> T {
+    try await withCheckedThrowingContinuation { continuation in
+        Thread {
+            do { continuation.resume(returning: try operation()) } catch { continuation.resume(throwing: error) }
+        }.start()
     }
 }

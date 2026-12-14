@@ -32,6 +32,17 @@ or output. Controller tests check that completion connections log only actual
 releases. Installer and inspection tests include both completion hooks, idempotence,
 foreign handlers, removal and missing-event reports.
 
+The socket regression tests run synchronous hook I/O on dedicated threads. Running
+those waits in `Task.detached` can exhaust Swift's cooperative executor on a small
+runner: controller events stall, permissions time out and their notifications are
+posted again as "Timed out". The speed assertion measures the hook inside its worker
+thread, excluding test-task scheduling. To exercise the tests with only one
+cooperative worker while keeping their cases parallel:
+
+```sh
+LIBDISPATCH_COOPERATIVE_POOL_STRICT=1 swift test --filter 'ResolvedHookTests|anotherAgentAtTheSocketMakesThisOneQuit'
+```
+
 `NativeNotificationSpecTests` and `UserNotificationPresenterTests` cover the fixed
 sound mapping: permission, question and plan use Glass; Finished and Waiting use
 Tink; timed-out entries stay silent; the installer test keeps the default sound.
