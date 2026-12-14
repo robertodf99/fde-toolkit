@@ -232,6 +232,12 @@ accepts only Approve / Deny and emits only `hookSpecificOutput.hookEventName` an
 nothing, with process exit 0. No `updatedInput`, `updatedPermissions` or `interrupt`
 can cross that boundary.
 
+Before contacting the agent, a Codex PermissionRequest hook reads the latest
+`approvals_reviewer` from the session transcript (backwards, in chunks of up to 1 MiB,
+at most 64 MiB). When the automatic reviewer (`auto_review` or `guardian_subagent`)
+decides, the hook returns at once and nothing is notified. Any other value or read
+problem keeps the flow below (fail open).
+
 Codex waits for PermissionRequest hooks before presenting its own dialog. A click
 returns `openInTerminal` on the existing socket flow, which emits nothing and lets
 Codex present the dialog. The 600 s handler has a status message explaining this;
