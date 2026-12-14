@@ -73,7 +73,7 @@ private func permission(
         #expect(core.store.entries.map(\.id) == [request.id])
     }
 
-    @Test(arguments: [UserDecision.approve, .approveForSession, .openInTerminal])
+    @Test(arguments: [UserDecision.approve, .approveForSession])
     func lateCompletionForNotificationAnswerDoesNotReleaseNextIdenticalRequest(decision: UserDecision) {
         var core = AgentCore()
         let first = permission()

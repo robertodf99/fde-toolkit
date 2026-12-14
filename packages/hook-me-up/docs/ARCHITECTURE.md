@@ -101,10 +101,13 @@ structural tool-input equality. A shared `tool_use_id` takes precedence; differe
 ids never match. PermissionRequest currently omits that id. Unmatched events do
 nothing; questions, plans, Codex and older requests without matching metadata are
 unaffected. Matching releases the original hook with `.paused`, removes its entry
-and notification and promotes the next queued request. Approved or clicked entries
-retain their match until completion so a late event cannot retire a subsequent
-identical request; session cleanup discards that history. Oversized requests sent
-without raw input cannot match safely and retain the fallback cleanup.
+and notification and promotes the next queued request. Entries approved in the
+notification retain their match until completion so a late event cannot retire a
+subsequent identical request; session cleanup discards that history. A terminal
+handoff drops its match immediately because the terminal may deny the request and
+emit no completion; it must not consume a later identical request's completion.
+Oversized requests sent without raw input cannot match safely and retain the fallback
+cleanup.
 
 Claude's [hook reference](https://code.claude.com/docs/en/hooks#posttoolusefailure)
 excludes permission denials before execution from completion events. `PermissionDenied`

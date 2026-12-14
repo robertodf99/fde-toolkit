@@ -21,12 +21,16 @@ Clear or Finished without posting the pending notifications.
 `ResolvedHookTests` exercise real permission hooks and the socket-backed controller:
 PostToolUse and PostToolUseFailure remove the first notification, let its hook exit
 with no output and post the second queued permission, including SDK/quiet sessions.
+After a terminal handoff/denial emits no completion, an identical second request
+still appears and its completion retires it with no hook output.
 `ResolvedPermissionTests` cover oldest-first structural matching, session/agent/tool
-isolation, shared and conflicting ids, late completion after notification approval or
-handoff, denial followed by another identical request, session cleanup, and unchanged
-multi-question/plan flows. `RunHookTests` check unmatched completion speed and no
-notification authorization or output. Installer and inspection tests include both
-completion hooks, idempotence, foreign handlers, removal and missing-event reports.
+isolation, shared and conflicting ids, late completion after notification approval,
+denial followed by another identical request, session cleanup, and unchanged
+multi-question/plan flows. `RunHookTests` check lazy process lookup for permissions
+only; socket tests check unmatched completion speed and no notification authorization
+or output. Controller tests check that completion connections log only actual
+releases. Installer and inspection tests include both completion hooks, idempotence,
+foreign handlers, removal and missing-event reports.
 
 `NativeNotificationSpecTests` and `UserNotificationPresenterTests` cover the fixed
 sound mapping: permission, question and plan use Glass; Finished and Waiting use

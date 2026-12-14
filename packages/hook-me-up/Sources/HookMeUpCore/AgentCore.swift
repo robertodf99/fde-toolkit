@@ -44,7 +44,7 @@ public struct AgentCore: Sendable {
     private var requests: [UUID: (connection: ConnectionID, envelope: RequestEnvelope)] = [:]
     private var requestOnConnection: [ConnectionID: UUID] = [:]
 
-    // Retain approved/clicked calls until their completion, so a late PostToolUse
+    // Retain approved calls until their completion, so a late PostToolUse
     // cannot consume the next identical permission. Clear/Finished discard the history.
     private struct AwaitingTool: Sendable {
         var id: UUID
@@ -175,7 +175,9 @@ public struct AgentCore: Sendable {
             let answers = questionAnswers[id] ?? [:]
             let terminalDecision: UserDecision =
                 entry.kind == .question && !answers.isEmpty ? .partialAnswers(answers) : .openInTerminal
-            if let request = takeRequest(id, awaitingCompletion: true) {
+            // A terminal handoff can end in denial, which emits no completion.
+            // Forget its match so it cannot hide a later identical permission.
+            if let request = takeRequest(id) {
                 effects = [
                     .send(request.connection, .response(ResponseEnvelope(id: id, outcome: .decided(terminalDecision)))),
                     .close(request.connection),

@@ -218,6 +218,12 @@ public final class AgentController: ObservableObject {
             }
             let effects = controller.core.receive(message, from: connection, now: controller.clock.now)
             controller.apply(effects)
+            if case .resolved = message {
+                // Finish cleanup connections locally so their peer-close event adds
+                // no log line on every tool call. Only actual releases are logged.
+                controller.closeLocally(connection)
+                guard !effects.isEmpty else { return }
+            }
             controller.log(
                 "connection \(connection): \(Self.describe(message))\(Self.released(effects, by: message))"
                     + " -> \(controller.counts)")
@@ -226,7 +232,7 @@ public final class AgentController: ObservableObject {
 
     func closed(_ connection: ConnectionID) {
         enqueue { controller in
-            controller.connections[connection] = nil
+            guard controller.connections.removeValue(forKey: connection) != nil else { return }
             let before = controller.core.store.entries.count
             controller.apply(controller.core.connectionClosed(connection, now: controller.clock.now))
             let removed = before - controller.core.store.entries.count

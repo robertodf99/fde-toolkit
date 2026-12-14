@@ -1,6 +1,7 @@
 import Foundation
 import HookKit
 import HookMeUpCore
+import HookMeUpIPC
 import Testing
 
 @testable import AgentKit
@@ -27,8 +28,10 @@ private final class HookResult: @unchecked Sendable {
         #expect(condition())
     }
 
-    @Test(arguments: ["PostToolUse", "PostToolUseFailure"])
-    func externalCompletionReleasesHookAndPromotesNextNotification(event: String) async throws {
+    @Test(arguments: ["PostToolUse", "PostToolUseFailure"], [false, true])
+    func externalCompletionReleasesHookAndPromotesNextNotification(event: String, afterTerminalDenial: Bool)
+        async throws
+    {
         let folder = URL(fileURLWithPath: "/tmp/hmu-" + UUID().uuidString.prefix(8))
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -54,15 +57,29 @@ private final class HookResult: @unchecked Sendable {
         }
         try await waitFor { controller.store.entries.count == 1 }
         let firstID = try #require(controller.store.entries.first?.id)
-        let secondInput = input("PermissionRequest", "second")
-        let second = Task.detached {
-            runHook(
-                mode: .permission(timeout: 30), stdin: secondInput,
-                socketPath: socket, environment: [:], watchProcess: nil)
+        if afterTerminalDenial {
+            let category = try #require(presenter.visible[firstID.uuidString]?.categoryIdentifier)
+            controller.handle(.defaultClick, identifier: firstID.uuidString, categoryIdentifier: category)
+            await controller.settle()
+            try await waitFor { firstResult.isFinished }
+            #expect(firstResult.output == nil)
+            #expect(controller.store.entries.isEmpty)
+            // A is denied in the terminal: no tool-completion event follows it.
         }
-        try await waitFor { controller.store.entries.count == 2 }
+        let secondResult = HookResult()
+        let secondInput = input("PermissionRequest", afterTerminalDenial ? "first" : "second")
+        let second = Task.detached {
+            secondResult.finish(
+                runHook(
+                    mode: .permission(timeout: 30), stdin: secondInput,
+                    socketPath: socket, environment: [:], watchProcess: nil))
+        }
+        try await waitFor { controller.store.entries.count == (afterTerminalDenial ? 1 : 2) }
         let secondID = try #require(controller.store.entries.last?.id)
-        #expect(presenter.posted.map(\.identifier) == [firstID.uuidString])
+        #expect(
+            presenter.posted.map(\.identifier)
+                == (afterTerminalDenial
+                    ? [firstID.uuidString, secondID.uuidString] : [firstID.uuidString]))
 
         let completion = input(event, "first")
         let invocation = try #require(HookInvocation.parse(["resolved"]))
@@ -72,15 +89,17 @@ private final class HookResult: @unchecked Sendable {
                 environment: ["CLAUDE_CODE_ENTRYPOINT": "sdk-ts", "HOOK_ME_UP_QUIET": "1"], watchProcess: nil)
         }.value
         #expect(output == nil)
-        try await waitFor { firstResult.isFinished }
-        #expect(firstResult.output == nil)
-        #expect(controller.store.entries.map(\.id) == [secondID])
+        let retired = afterTerminalDenial ? secondResult : firstResult
+        try await waitFor { retired.isFinished }
+        #expect(retired.output == nil)
+        #expect(controller.store.entries.map(\.id) == (afterTerminalDenial ? [] : [secondID]))
         #expect(presenter.removed.contains(firstID.uuidString))
-        #expect(Set(presenter.visible.keys) == [secondID.uuidString])
+        #expect(Set(presenter.visible.keys) == (afterTerminalDenial ? [] : [secondID.uuidString]))
         #expect(presenter.posted.map(\.identifier) == [firstID.uuidString, secondID.uuidString])
         controller.stop()
         await first.value
-        #expect(await second.value == nil)
+        await second.value
+        #expect(secondResult.output == nil)
     }
 
     @Test func unmatchedCompletionIsFastAndDoesNotCheckAuthorization() async throws {
@@ -103,9 +122,22 @@ private final class HookResult: @unchecked Sendable {
         }.value
         #expect(Date().timeIntervalSince(start) < 0.25)
         #expect(output == nil)
-        try await waitFor { recorder.lines.contains { $0.contains(": resolved") } }
+        // A status round trip lets the real socket/controller finish processing.
+        let status = try await Task.detached {
+            let connection = try SocketClient.connect(path: socket, timeout: 1)
+            defer { connection.close() }
+            try connection.send(.statusQuery)
+            return try connection.receive(timeout: 2)
+        }.value
+        guard case .status? = status else {
+            Issue.record("Missing agent status")
+            return
+        }
+        await controller.settle()
+        #expect(!recorder.lines.contains { $0.contains(": resolved") })
         #expect(controller.store.entries.isEmpty)
         #expect(presenter.posted.isEmpty)
-        #expect(presenter.authorizationChecks == 0)
+        // Status queries check authorization once; unmatched completions do not.
+        #expect(presenter.authorizationChecks == 1)
     }
 }

@@ -179,12 +179,10 @@ stays outside quiet mode and delivers the final summary once the whole task is d
   A reply that can't be understood brings the question back with a hint.
 - Requests within a session queue in arrival order, showing one permission,
   question or plan notification at a time; different sessions can notify in parallel.
-  When a tool answered in Claude Code's terminal or a host such as T3 Code
-  succeeds or fails, its completion hook removes the matching permission notification,
-  releases the waiting hook without a decision and shows the next queued request.
-  User permission denials emit no tool-completion hook: those requests still clear on
-  the ~590 s timeout, turn end, next prompt or session end. Questions and plans keep
-  their existing answer flow.
+  When you answer a permission in the terminal or in a host such as T3 Code, its
+  notification goes away once the tool finishes, and the next queued request appears.
+  A denial has no tool-completion event: its notification clears on the ~590 s timeout,
+  turn end, next prompt or session end. Questions and plans keep their existing flow.
 - Answering needs an unlocked Mac, so nothing can be approved from the lock screen.
 - Notifications are grouped per repository, play Glass when input is needed or
   Tink for Finished and Waiting for your reply (once per entry), and

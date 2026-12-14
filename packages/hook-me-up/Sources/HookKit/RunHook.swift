@@ -9,7 +9,7 @@ import HookMeUpIPC
 public func runHook(
     mode: HookMode, stdin: Data, socketPath: URL, client: HookClient = .claude, clock: @escaping () -> Date = Date.init,
     environment: [String: String] = ProcessInfo.processInfo.environment,
-    watchProcess: pid_t? = ProcessTree.sessionProcess(of: getpid())
+    watchProcess: @autoclosure () -> pid_t? = ProcessTree.sessionProcess(of: getpid())
 ) -> Data? {
     guard let input = try? HookInput.parse(stdin) else { return nil }
     let headless = client == .claude && isHeadless(environment)
@@ -21,7 +21,7 @@ public func runHook(
         return requestDecision(
             input, client: client, handlerTimeout: timeout, socketPath: socketPath, headless: headless,
             sessionFolder: folder, herdrTerminal: herdrTerminal, t3ThreadID: t3ThreadID,
-            watchProcess: watchProcess, clock: clock)
+            watchProcess: watchProcess(), clock: clock)
     case .resolved:
         guard client == .claude, ["PostToolUse", "PostToolUseFailure"].contains(input.hookEventName),
             let name = input.toolName, !name.isEmpty, let toolInput = input.toolInput

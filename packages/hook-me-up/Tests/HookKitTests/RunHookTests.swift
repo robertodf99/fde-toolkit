@@ -751,3 +751,29 @@ extension RunHookTests {
         #expect(agent.closedByClient.value == 0)
     }
 }
+
+extension RunHookTests {
+    @Test func onlyPermissionLooksUpTheSessionProcess() throws {
+        let temp = try ShortTempDir()
+        let agent = try FakeAgent(path: temp.socket, reply: respond(.paused))
+        var lookups = 0
+        func lookup() -> pid_t? {
+            lookups += 1
+            return nil
+        }
+        let complete = Data(
+            #"{"session_id":"s1","cwd":"/tmp","hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"echo synthetic"}}"#
+                .utf8)
+        #expect(
+            runHook(
+                mode: .resolved, stdin: complete, socketPath: temp.socket,
+                environment: [:], watchProcess: lookup()) == nil)
+        #expect(lookups == 0)
+        #expect(
+            runHook(
+                mode: .permission(timeout: 30), stdin: Data(docsPermissionRequest.utf8),
+                socketPath: temp.socket, environment: [:], watchProcess: lookup()) == nil)
+        #expect(lookups == 1)
+        #expect(agent.requests.count == 1)
+    }
+}
