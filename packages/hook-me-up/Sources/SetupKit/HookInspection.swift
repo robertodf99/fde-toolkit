@@ -1,9 +1,9 @@
 /// What a settings document holds of Hook Me Up's hooks (`SettingsMerger.inspect`), for
 /// `hook-me-up-setup doctor` and the installer's warnings.
 public struct HookInspection: Equatable, Sendable {
-    /// The events, among the five, that run the expected hook with the expected arguments.
+    /// Expected events that run the hook with the expected arguments.
     public var installed: [String]
-    /// The events, among the five, that don't.
+    /// Expected events that don't.
     public var missing: [String]
     /// Events that run a hook-me-up handler more than once: each one notifies twice.
     public var duplicated: [String]

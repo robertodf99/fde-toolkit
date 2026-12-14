@@ -179,16 +179,18 @@ stays outside quiet mode and delivers the final summary once the whole task is d
   A reply that can't be understood brings the question back with a hint.
 - Requests within a session queue in arrival order, showing one permission,
   question or plan notification at a time; different sessions can notify in parallel.
-  Answering the shown request in Claude Code's terminal leaves its hook waiting, so
-  the queue waits for its ~590 s timeout (or the end of the turn) while the terminal
-  shows the next dialogs. Each queued hook's timeout runs from its arrival, so requests
-  that arrived with it usually time out too and only show as a silent "Timed out".
+  When a tool answered in Claude Code's terminal or a host such as T3 Code
+  succeeds or fails, its completion hook removes the matching permission notification,
+  releases the waiting hook without a decision and shows the next queued request.
+  User permission denials emit no tool-completion hook: those requests still clear on
+  the ~590 s timeout, turn end, next prompt or session end. Questions and plans keep
+  their existing answer flow.
 - Answering needs an unlocked Mac, so nothing can be approved from the lock screen.
 - Notifications are grouped per repository, play Glass when input is needed or
   Tink for Finished and Waiting for your reply (once per entry), and
   disappear when the request is answered here, cancelled, or the session moves on. A
-  request you answer in the terminal goes away when the session finishes its turn or
-  you send the next prompt, not at once.
+  permission answered elsewhere goes away when its tool completes. Without a matching
+  completion event, it clears on timeout or when the session moves on.
 - At launch, the app copies macOS's Glass and Tink into `~/Library/Sounds` as
   `HookMeUp-Glass.aiff` and `HookMeUp-Tink.aiff`, leaving existing files alone.
   If a copy is unavailable, the notification uses the default sound instead.
@@ -229,14 +231,19 @@ Claude Code ──hook──▶ hook-me-up ──Unix socket──▶ Hook Me Up
      └──── decision ◀─────┘ ◀──────── your answer ◀──── native notification
 ```
 
-Claude Code runs the `hook-me-up` command for `PermissionRequest`, `Notification`,
-`Stop`, `UserPromptSubmit` and `SessionEnd`. For a permission request, the hook asks
-the agent over a local socket and waits; the agent shows a notification and sends back
+Claude Code runs the `hook-me-up` command for `PermissionRequest`, `PostToolUse`,
+`PostToolUseFailure`, `Notification`, `Stop`, `UserPromptSubmit` and `SessionEnd`.
+The two tool-completion events run `hook-me-up resolved` with a 3 s handler timeout;
+this mode sends a cleanup message, never waits for a decision and prints nothing.
+For a permission request, the hook asks the agent over a local socket and waits; the agent shows a notification and sends back
 your decision, and the hook prints it for Claude Code. If there is no decision (the
 agent isn't running, notifications are off, the agent is paused, something fails, or
 the request times out), the hook prints nothing and Claude Code shows its own terminal
-dialog. You can always answer in the terminal instead; the notification then goes
-away when the session finishes its turn or you send the next prompt. See
+dialog. You can always answer in the terminal or host UI instead; matching tool
+completion then retires the permission without a second decision. Claude's
+[hook reference](https://code.claude.com/docs/en/hooks#posttoolusefailure) excludes user
+permission denials from completion events, so denial cleanup still waits for timeout
+or the session to move on. See
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the details.
 
 ## Security model

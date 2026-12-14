@@ -42,6 +42,7 @@ DOCS='{
 }'
 NOTIFICATION='{"session_id":"abc123","cwd":"/home/...","hook_event_name":"Notification","message":"Claude needs your input","notification_type":"elicitation_dialog"}'
 STOP='{"session_id":"abc123","cwd":"/home/...","hook_event_name":"Stop","stop_hook_active":false,"last_assistant_message":"Done. Details follow."}'
+RESOLVED='{"session_id":"abc123","cwd":"/tmp","hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"echo synthetic"}}'
 PROMPT='{"session_id":"abc123","cwd":"/home/...","hook_event_name":"UserPromptSubmit","prompt":"hi"}'
 
 now() { /usr/bin/perl -MTime::HiRes=time -e 'printf "%.3f", time'; }
@@ -70,6 +71,11 @@ check "notify, no agent"                       "$NOTIFICATION" notify --socket "
 check "finished, no agent"                     "$STOP"         finished --socket "$NONE"
 check "clear, no agent"                        "$PROMPT"       clear --socket "$NONE"
 check "clear, stale socket"                    "$PROMPT"       clear --socket "$STALE"
+check "resolved, no agent"                     "$RESOLVED"     resolved --socket "$NONE"
+check "resolved, stale socket"                 "$RESOLVED"     resolved --socket "$STALE"
+check "resolved, failed tool"                   "${RESOLVED/PostToolUse/PostToolUseFailure}" resolved --socket "$NONE"
+check "resolved, malformed input"               "not json"      resolved --socket "$NONE"
+check "Codex resolved is unsupported"           "$RESOLVED"     resolved --client codex --socket "$NONE"
 check "garbage stdin"                          "not json"      permission --timeout 600 --socket "$NONE"
 check "empty stdin"                            ""              permission --timeout 600 --socket "$NONE"
 check "unknown mode"                           "$DOCS"         approve --socket "$NONE"

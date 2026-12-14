@@ -731,3 +731,23 @@ extension HookInvocationTests {
             ).path == "/test-profile/hooks.json")
     }
 }
+
+extension RunHookTests {
+    @Test func resolvedIgnoresOtherClientsEventsAndMissingIdentity() throws {
+        let temp = try ShortTempDir()
+        let agent = try FakeAgent(path: temp.socket)
+        let complete =
+            #"{"session_id":"s1","cwd":"/tmp","hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"echo synthetic"}}"#
+        #expect(run(.resolved, complete, socket: temp.socket, client: .codex) == nil)
+        for input in [
+            docsPermissionRequest, stop, "{}", "not json",
+            complete.replacingOccurrences(of: #","tool_name":"Bash""#, with: ""),
+            complete.replacingOccurrences(of: #","tool_input":{"command":"echo synthetic"}"#, with: ""),
+        ] {
+            #expect(run(.resolved, input, socket: temp.socket) == nil)
+        }
+        usleep(100_000)
+        #expect(agent.received.value.isEmpty)
+        #expect(agent.closedByClient.value == 0)
+    }
+}

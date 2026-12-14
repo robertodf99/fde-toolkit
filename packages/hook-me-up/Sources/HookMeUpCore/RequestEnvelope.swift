@@ -1,8 +1,8 @@
 import Foundation
 
 /// A blocking request from `hook-me-up permission`. `input` is the hook's
-/// `tool_input`, for display only (question options, plan text): the hook never takes
-/// tool input back from the agent.
+/// `tool_input`, for display (question options, plan text) and completion matching:
+/// the hook never takes tool input back from the agent.
 public struct RequestEnvelope: Codable, Equatable, Sendable {
     /// Fresh per request; the answer must carry it.
     public var id: UUID
@@ -12,7 +12,7 @@ public struct RequestEnvelope: Codable, Equatable, Sendable {
     public var project: ProjectInfo
     /// The request in plain language.
     public var summary: RequestSummary
-    /// The hook's `tool_input`, for display only.
+    /// The hook's `tool_input`, for display and completion matching.
     public var input: JSONValue
     /// Where the session's terminal is.
     public var terminal: TerminalHint
@@ -25,11 +25,14 @@ public struct RequestEnvelope: Codable, Equatable, Sendable {
     /// Optional source label; absent for Claude and older hooks.
     public var client: HookClient?
 
+    /// Optional Claude metadata for matching PostToolUse / PostToolUseFailure.
+    public var toolCall: ToolCall?
+
     /// Creates a request.
     public init(
         id: UUID, sessionID: String, project: ProjectInfo, summary: RequestSummary, input: JSONValue,
         terminal: TerminalHint, sessionPermissions: [PermissionUpdate] = [], sessionFolder: String? = nil,
-        client: HookClient? = nil
+        client: HookClient? = nil, toolCall: ToolCall? = nil
     ) {
         self.id = id
         self.sessionID = sessionID
@@ -40,5 +43,6 @@ public struct RequestEnvelope: Codable, Equatable, Sendable {
         self.sessionPermissions = sessionPermissions
         self.sessionFolder = sessionFolder
         self.client = client
+        self.toolCall = toolCall
     }
 }

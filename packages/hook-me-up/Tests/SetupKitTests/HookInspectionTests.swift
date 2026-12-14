@@ -5,7 +5,9 @@ import Testing
 @testable import SetupKit
 
 private let hook = "/Users/me/Applications/Hook Me Up.app/Contents/MacOS/hook-me-up"
-private let allEvents = ["PermissionRequest", "Notification", "Stop", "UserPromptSubmit", "SessionEnd"]
+private let allEvents = [
+    "PermissionRequest", "PostToolUse", "PostToolUseFailure", "Notification", "Stop", "UserPromptSubmit", "SessionEnd",
+]
 
 private func json(_ text: String) throws -> JSONValue {
     try JSONDecoder().decode(JSONValue.self, from: Data(text.utf8))
@@ -24,7 +26,7 @@ private func dropping(_ event: String, from settings: JSONValue) -> JSONValue {
 }
 
 @Suite struct HookInspectionTests {
-    @Test func allFiveEventsInstalled() throws {
+    @Test func allSevenEventsInstalled() throws {
         let result = SettingsMerger.inspect(settings: try installed(), hookPath: hook)
         #expect(result.installed == allEvents)
         #expect(result.missing.isEmpty)
@@ -42,7 +44,11 @@ private func dropping(_ event: String, from settings: JSONValue) -> JSONValue {
     @Test func aMissingEventIsReported() throws {
         let result = SettingsMerger.inspect(settings: dropping("Stop", from: try installed()), hookPath: hook)
         #expect(result.missing == ["Stop"])
-        #expect(result.installed == ["PermissionRequest", "Notification", "UserPromptSubmit", "SessionEnd"])
+        #expect(
+            result.installed == [
+                "PermissionRequest", "PostToolUse", "PostToolUseFailure", "Notification", "UserPromptSubmit",
+                "SessionEnd",
+            ])
     }
 
     @Test func wrongArgumentsDoNotCount() throws {
@@ -154,7 +160,7 @@ private func dropping(_ event: String, from settings: JSONValue) -> JSONValue {
             }}
             """#)
         let result = SettingsMerger.inspect(settings: settings, hookPath: hook)
-        #expect(result.missing.isEmpty)
+        #expect(result.missing == ["PostToolUse", "PostToolUseFailure"])
         #expect(
             result.differences == [
                 .init(event: "PermissionRequest", detail: #"matcher "Bash", not "" (every tool)"#),
@@ -196,7 +202,7 @@ private func dropping(_ event: String, from settings: JSONValue) -> JSONValue {
         #expect(!again.pretty().contains("/link/"))
         // Without the canonicalizer they are different hooks, and both stay.
         let both = try SettingsMerger.install(into: viaLink, hookPath: real, permissionTimeout: 600)
-        #expect(SettingsMerger.inspect(settings: both, hookPath: real).duplicated.count == 5)
+        #expect(SettingsMerger.inspect(settings: both, hookPath: real).duplicated.count == 7)
     }
 
     @Test func uninstallRemovesOurHookHoweverItIsQuoted() throws {

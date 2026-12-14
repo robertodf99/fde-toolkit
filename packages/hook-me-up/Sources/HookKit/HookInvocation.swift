@@ -2,7 +2,7 @@ import Foundation
 import HookMeUpCore
 
 /// Command line of `hook-me-up`:
-///   permission [--timeout <seconds>] | notify | finished | clear   [--socket <path>]
+///   permission [--timeout <seconds>] | resolved | notify | finished | clear   [--socket <path>]
 /// `--timeout` is the handler timeout from the settings (default 600, clamped to 1…600). `--socket` is
 /// for self-tests only. Anything unexpected parses to nil (the hook prints nothing).
 public struct HookInvocation: Equatable, Sendable {
@@ -48,6 +48,7 @@ public struct HookInvocation: Equatable, Sendable {
         switch command {
         case "permission":
             return HookInvocation(mode: .permission(timeout: timeout), socketPath: socketPath, client: client)
+        case "resolved": return HookInvocation(mode: .resolved, socketPath: socketPath, client: client)
         case "notify": return HookInvocation(mode: .notify, socketPath: socketPath, client: client)
         case "finished": return HookInvocation(mode: .finished, socketPath: socketPath, client: client)
         case "clear": return HookInvocation(mode: .clear, socketPath: socketPath, client: client)

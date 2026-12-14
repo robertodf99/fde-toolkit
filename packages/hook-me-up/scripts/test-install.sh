@@ -161,12 +161,12 @@ check "next steps: allow notifications, Alerts, restart sessions; and the doctor
 
 echo "--- install with HOOK_ME_UP_YES=1"
 run install.sh HOOK_ME_UP_YES=1 >"$LOGS/install-2.txt" 2>&1
-check "hooks added for the five events" "/usr/bin/python3 - \"\$SETTINGS\" \"\$HOOK_COMMAND\" <<'PY'
+check "hooks added for the seven events" "/usr/bin/python3 - \"\$SETTINGS\" \"\$HOOK_COMMAND\" <<'PY'
 import json, sys
 settings, command = json.load(open(sys.argv[1])), sys.argv[2]
 ours = {event for event, groups in settings['hooks'].items() for group in groups for hook in group['hooks']
         if hook['command'].startswith(command + ' ')}
-sys.exit(ours != {'PermissionRequest', 'Notification', 'Stop', 'UserPromptSubmit', 'SessionEnd'}
+sys.exit(ours != {'PermissionRequest', 'PostToolUse', 'PostToolUseFailure', 'Notification', 'Stop', 'UserPromptSubmit', 'SessionEnd'}
          or settings['model'] != 'opus' or settings['hooks']['Stop'][0]['hooks'][0]['command'] != 'say done')
 PY"
 check "a backup was made" 'ls "$FAKE/.claude" | grep -q "^settings.json.bak-"'
@@ -174,7 +174,7 @@ cp "$SETTINGS" "$WORKDIR/after-install.json"
 if doctor "$LOGS/doctor-2.txt"; then status=0; else status=$?; fi
 check "doctor passes after the install" '[ "$status" = 0 ] && ! grep -q "^FAIL" "$LOGS/doctor-2.txt"'
 check "doctor passes the app, LaunchAgent and hooks" \
-  'grep -q "^PASS  App: " "$LOGS/doctor-2.txt" && grep -q "^PASS  LaunchAgent: " "$LOGS/doctor-2.txt" && grep -q "^PASS  Hooks: all five events" "$LOGS/doctor-2.txt"'
+  'grep -q "^PASS  App: " "$LOGS/doctor-2.txt" && grep -q "^PASS  LaunchAgent: " "$LOGS/doctor-2.txt" && grep -q "^PASS  Hooks: all seven events" "$LOGS/doctor-2.txt"'
 check "doctor changes nothing" 'cmp -s "$WORKDIR/after-install.json" "$SETTINGS"'
 
 echo "--- setup's read-only change check uses exit codes, for both clients"

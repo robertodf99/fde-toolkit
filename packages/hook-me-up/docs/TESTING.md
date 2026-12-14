@@ -18,6 +18,16 @@ promotion after an answer, close or timeout, mixed permissions/questions/plans,
 independent sessions, unaffected heads-ups, and release of the whole queue on
 Clear or Finished without posting the pending notifications.
 
+`ResolvedHookTests` exercise real permission hooks and the socket-backed controller:
+PostToolUse and PostToolUseFailure remove the first notification, let its hook exit
+with no output and post the second queued permission, including SDK/quiet sessions.
+`ResolvedPermissionTests` cover oldest-first structural matching, session/agent/tool
+isolation, shared and conflicting ids, late completion after notification approval or
+handoff, denial followed by another identical request, session cleanup, and unchanged
+multi-question/plan flows. `RunHookTests` check unmatched completion speed and no
+notification authorization or output. Installer and inspection tests include both
+completion hooks, idempotence, foreign handlers, removal and missing-event reports.
+
 `NativeNotificationSpecTests` and `UserNotificationPresenterTests` cover the fixed
 sound mapping: permission, question and plan use Glass; Finished and Waiting use
 Tink; timed-out entries stay silent; the installer test keeps the default sound.
@@ -135,12 +145,26 @@ short ids only, never commands or messages): `tail -f ~/Library/Logs/hook-me-up.
 For each check, use a scratch repository and `claude --permission-mode default` unless
 said otherwise, so that permission prompts actually appear.
 
+## External Claude permission answers (user-run)
+
+In a scratch session with two queued permissions, answer the first in the terminal
+or T3 UI. After the tool succeeds or fails, its notification must disappear, its
+permission hook must exit without output, and the second request must notify at once.
+Repeat with an unrelated tool completion (no change), notification approval followed
+by a completion (no second decision), and a multi-question/plan flow (unchanged).
+A user denial before execution emits neither completion hook: verify the existing
+turn-end/new-prompt/timeout cleanup instead. Tools changed by another hook may not
+match when PermissionRequest supplies no tool_use_id; that case also uses fallback
+cleanup. These synthetic tests do not establish which events a particular T3/Claude
+version emits live.
+
 ## 0. Install and notification settings
 
 1. Install with the one-liner from the README (or `make install` from a checkout). It
    shows the diff of `~/.claude/settings.json` and asks before writing (backup
    `settings.json.bak-<timestamp>` next to it). Expect only a new `hooks` block with
-   five events: PermissionRequest (matcher `""`, timeout 600), Notification
+   seven events: PermissionRequest (matcher `""`, timeout 600), PostToolUse and
+   PostToolUseFailure (matcher `""`, `resolved`, timeout 3), Notification
    (`elicitation_dialog`), Stop, UserPromptSubmit, SessionEnd. The settings file is
    rewritten with sorted keys and 2-space indentation (same content; the backup keeps
    your original bytes). With VS Code (or VS Code Insiders, Cursor, Windsurf) installed,
@@ -268,7 +292,8 @@ including unknown arguments and client names.
 
 Setup tests check Codex event arguments, timeouts, statusMessage, idempotence,
 foreign hooks, removal and inspection. A literal golden captured before Codex setup
-support compares rendered Claude settings byte for byte. The existing SettingsFile
+support compares the existing Claude handlers byte for byte, excluding the two
+intentional completion-hook additions. The existing SettingsFile
 suite also protects backups, atomic writes and rejection after concurrent changes.
 `test-install.sh` uses temporary HOME and CODEX_HOME: opt-in, consent, backups,
 no trust writes, both clients installed, old setup packages, missing profiles,

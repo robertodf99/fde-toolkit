@@ -56,6 +56,8 @@ private func hooks(at hook: String) -> Data {
     let text = """
         {"model": "opus", "hooks": {
           "PermissionRequest": [{"matcher": "", "hooks": [{"type": "command", "command": "\(q) permission --timeout 600"}]}],
+          "PostToolUse": [{"matcher": "", "hooks": [{"type": "command", "command": "\(q) resolved"}]}],
+          "PostToolUseFailure": [{"matcher": "", "hooks": [{"type": "command", "command": "\(q) resolved"}]}],
           "Notification": [{"matcher": "elicitation_dialog", "hooks": [{"type": "command", "command": "\(q) notify"}]}],
           "Stop": [{"hooks": [{"type": "command", "command": "\(q) finished"}]}],
           "UserPromptSubmit": [{"hooks": [{"type": "command", "command": "\(q) clear"}]}],
@@ -174,7 +176,7 @@ private func run(_ probe: FakeProbe, _ options: Doctor.Options = realHome) -> Do
         #expect(report.check("LaunchAgent")?.result == .pass, "\(report.rendered())")
         #expect(report.check("LaunchAgent")?.detail == "io.github.robertodf99.hook-me-up starts this app")
         #expect(report.check("Hooks")?.result == .pass, "\(report.rendered())")
-        #expect(report.check("Hooks")?.detail == "all five events run \(real)/Contents/MacOS/hook-me-up")
+        #expect(report.check("Hooks")?.detail == "all seven events run \(real)/Contents/MacOS/hook-me-up")
         #expect(report.check("Other installation") == nil)
         #expect(report.exitCode == 0)
     }

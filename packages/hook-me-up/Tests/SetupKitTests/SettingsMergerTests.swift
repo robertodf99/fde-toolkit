@@ -25,7 +25,7 @@ private let foreign = #"""
     """#
 
 @Suite struct SettingsMergerTests {
-    @Test func installIntoEmptyAddsAllFiveEvents() throws {
+    @Test func installIntoEmptyAddsAllSevenEvents() throws {
         let result = try SettingsMerger.install(into: .object([:]), hookPath: hook, permissionTimeout: 600)
         let q = "'\(hook)'"
         #expect(
@@ -34,6 +34,8 @@ private let foreign = #"""
                     #"""
                     {"hooks": {
                       "PermissionRequest": [{"matcher": "", "hooks": [{"type": "command", "command": "\#(q) permission --timeout 600", "timeout": 600}]}],
+                      "PostToolUse": [{"matcher": "", "hooks": [{"type": "command", "command": "\#(q) resolved", "timeout": 3}]}],
+                      "PostToolUseFailure": [{"matcher": "", "hooks": [{"type": "command", "command": "\#(q) resolved", "timeout": 3}]}],
                       "Notification": [{"matcher": "elicitation_dialog", "hooks": [{"type": "command", "command": "\#(q) notify", "timeout": 10}]}],
                       "Stop": [{"hooks": [{"type": "command", "command": "\#(q) finished", "timeout": 10}]}],
                       "UserPromptSubmit": [{"hooks": [{"type": "command", "command": "\#(q) clear", "timeout": 10}]}],
@@ -170,7 +172,7 @@ private let foreign = #"""
 }
 
 @Suite struct ClaudeSettingsCompatibilityTests {
-    @Test func renderedBytesMatchBeforeCodexSupport() throws {
+    @Test func existingClaudeHandlersKeepTheirRenderedBytes() throws {
         let original = try json(
             #"{"custom":true,"hooks":{"Stop":[{"hooks":[{"type":"command","command":"say done"}]}]}}"#)
         let installed = try SettingsMerger.install(
@@ -247,7 +249,14 @@ private let foreign = #"""
               }
             }
             """# + "\n"
-        #expect(SettingsFile.render(installed) == Data(before.utf8))
+        // The two completion hooks are intentional additions; the existing handlers
+        // must still render exactly as the historical fixture did.
+        var root = try #require(installed.objectValue)
+        var hooks = try #require(root["hooks"]?.objectValue)
+        hooks["PostToolUse"] = nil
+        hooks["PostToolUseFailure"] = nil
+        root["hooks"] = .object(hooks)
+        #expect(SettingsFile.render(.object(root)) == Data(before.utf8))
     }
 }
 
