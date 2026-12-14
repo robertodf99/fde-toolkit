@@ -103,8 +103,9 @@ Codex supports no “Approve for session”, question answers, plan approval or 
 for your reply” notifications here. Its decisions contain only allow or deny (and a
 message for deny). `apply_patch` summaries list paths from patch headers, warning on
 writes outside the project. `codex exec` isn't distinguished in v1 and may show
-“Finished”. The CLI is the supported target; desktop app sessions that load the same
-hooks also skip automatically reviewed requests.
+“Finished”. The CLI is the supported target. Requests decided by Codex's automatic reviewer
+(“Approve for me”) don't notify; this is checked against session files, not yet live
+in the desktop app.
 
 To remove both clients' hooks and the app:
 

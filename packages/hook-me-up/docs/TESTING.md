@@ -244,7 +244,11 @@ The hook tests exercise `--client codex` in all modes and both protocols' error 
 They check the exact minimal allow envelope, the denial field set, rejection of every
 other decision and of AskUserQuestion / ExitPlanMode, ignored Claude environment and
 session suggestions, optional wire labels, Stop with text or null, and patch path
-summaries with outside-project warnings. The self-test runs the built CLI against a
+summaries with outside-project warnings. `CodexApprovalsReviewerTests` check that the
+automatic reviewer sends nothing to the agent, that a later switch back to `user`
+notifies, the fail-open cases (missing, malformed or non-regular transcripts, the
+64 MiB cap), records across chunk boundaries and that tool output can't spoof the
+setting. The self-test runs the built CLI against a
 private missing/stale socket and asserts no stdout, exit 0 and under one second,
 including unknown arguments and client names.
 
@@ -287,6 +291,9 @@ profile/account. Automated tests do not establish these UI and trust invariants.
     `[hooks]` table; trust is INFO and must be reviewed in `/hooks`.
 11. Uninstall without the flag: Codex hooks and the app remain with a warning. Repeat
     with `--codex`, accept removal: only our handlers and the app go; backups remain.
+12. Turn on the automatic reviewer (“Approve for me”) and request a Bash action: no
+    notification appears and Codex decides on its own. Switch back to manual approval
+    and check that the next request notifies again.
 
 
 ## Brand graphics and client attachments
