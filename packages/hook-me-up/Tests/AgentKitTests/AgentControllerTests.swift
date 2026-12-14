@@ -464,7 +464,8 @@ private struct Harness {
         let (connection, _) = await h.send(.request(r))
         await h.respond(.defaultClick, to: r.id)
         #expect(connection.sent == [decided(r.id, .openInTerminal)])
-        #expect(h.terminal.opened == [SessionPlace(terminal: hint, folder: nil)])
+        #expect(
+            h.terminal.opened == [SessionPlace(terminal: hint, folder: nil, sessionID: r.sessionID, client: r.client)])
         #expect(h.presenter.visible.isEmpty)
     }
 

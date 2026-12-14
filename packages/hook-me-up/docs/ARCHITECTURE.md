@@ -8,7 +8,7 @@ over a Unix socket. Everything else is libraries, so the logic is tested without
 
 | Module | Kind | Responsibility |
 |---|---|---|
-| `HookMeUpCore` | library | Pure domain logic on Foundation, no I/O of its own: hook input parsing, the plain-language `Summarizer`, `DecisionEncoder`, `SessionPermissionFilter`, wire messages and `Framing`, the agent's routing reducer `AgentCore` with `PendingStore`, the notification mapping `NativeNotification`, terminal mapping, `SessionActivation` (how a click brings a session forward: tab, Ghostty terminal, project window or app), `GhosttyTerminals` (the fixed Ghostty scripts, which listed terminal is in the session's folder, and the title marker: token, OSC 2 sequence, sanitised titles, tty device path), `EditorWindows` (which open VS Code-family window contains a session's folder, read from the editor's `storage.json`) and `EditorExtension` (whether an editor has Hook Me Up's extension, from its `extensions.json`, when to ask it, and the request it is sent). File reads go through the injected `FileSystem` protocol. |
+| `HookMeUpCore` | library | Pure domain logic on Foundation, no I/O of its own: hook input parsing, the plain-language `Summarizer`, `DecisionEncoder`, `SessionPermissionFilter`, wire messages and `Framing`, the agent's routing reducer `AgentCore` with `PendingStore`, the notification mapping `NativeNotification`, terminal mapping, `SessionActivation` (how a click brings a session forward: tab, Ghostty terminal, project window, app thread or app), `GhosttyTerminals` (the fixed Ghostty scripts, which listed terminal is in the session's folder, and the title marker: token, OSC 2 sequence, sanitised titles, tty device path), `EditorWindows` (which open VS Code-family window contains a session's folder, read from the editor's `storage.json`) and `EditorExtension` (whether an editor has Hook Me Up's extension, from its `extensions.json`, when to ask it, and the request it is sent). File reads go through the injected `FileSystem` protocol. |
 | `HookMeUpIPC` | library | Socket transport: `SocketServer` (with its periodic socket check, `SocketCheck`), `SocketClient`, `Connection` and the file-system/peer checks. |
 | `HookKit` | library | The hook runner `runHook`: parse, summarise, ask the agent, encode the decision. |
 | `AgentKit` | library | The agent runtime `AgentController`: socket ↔ `AgentCore` ↔ notifications, behind the protocols `NotificationPresenting`, `TerminalActivating` and `WallClock`. |
@@ -78,6 +78,19 @@ with the id as a separate argument, with a 10 s timeout. Then it brings Desktop
 forward (or opens it if it isn't running). Without an id, or if the command fails,
 it only brings Desktop forward. No shell is used; logs contain the result, never
 the id, executable path or command output.
+
+Codex desktop (`com.openai.codex`) and T3 Code (`com.t3tools.t3code`) open thread
+URLs targeted at the process-tree owner with NSWorkspace. `SessionPlace` preserves the
+envelope's session id and client. Codex uses `codex://threads/<session>`; T3 uses
+`t3code://threads/<environment>/<thread>`. The hook carries an optional UUID-shaped
+`TerminalHint.t3ThreadID` from `T3CODE_THREAD_ID` (older hints still decode). T3 reads
+its environment id from `~/.t3/userdata/environment-id` (at most 128 bytes), prefers
+the hint and, only for Codex without a valid hint, uses the session id to query
+`orchestration_v2_projection_provider_threads` in `~/.t3/userdata/statev2.sqlite`.
+`T3ThreadStore` uses system SQLite, `SQLITE_OPEN_READONLY`, a bound parameter, a 50 ms
+busy timeout and a 100 ms query deadline. These reads run in `decide`, off the main
+thread; all ids must be UUID-shaped before entering a URL. Missing data or a failed
+URL open brings the owner app forward. Logs report only the app and result.
 
 Heads-ups (`notify` for waiting/finished, `clear` when the session moves on) are
 fire-and-forget. When the user answers in the terminal dialog instead, Claude Code does
@@ -243,7 +256,10 @@ returns `openInTerminal` on the existing socket flow, which emits nothing and le
 Codex present the dialog. The 600 s handler has a status message explaining this;
 the hook exits around 590 s if nobody answers. Connection closure removes a pending
 notification; UserPromptSubmit, SessionEnd and Interrupt also clear the session.
-Stop posts a Finished gist (possibly empty); headless `codex exec` is not detected.
+Stop posts a Finished gist (possibly empty), except when the first transcript line's
+`session_meta.payload.source` identifies a sub-agent object or `exec`. It reads at most
+1 MiB through `CodexTranscript`'s shared nonblocking regular-file opener; unknown or
+unreadable metadata still notifies. PermissionRequest and Claude are unaffected.
 
 `install.sh --codex` adds Codex user hooks in addition to the existing Claude setup.
 `HookMeUpPaths.codexHooksURL` resolves `CODEX_HOME/hooks.json` or `~/.codex/hooks.json`.

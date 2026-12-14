@@ -68,6 +68,17 @@ tests check the separate `do agent.focus --terminal <id>` arguments, no command 
 missing/invalid ids or an unavailable executable, command failure, and the shared
 process runner's argument preservation, launch failure, nonzero exit and timeout.
 
+App-thread tests cover Codex and T3 plan selection, strict UUID validation, older
+wire hints, hook environment propagation, session/client preservation, missing or
+invalid environment ids and injected provider mappings. `T3ThreadStoreTests` use only
+temporary SQLite fixtures: exact lookups (including committed WAL data), misses,
+invalid values, absent/corrupt files and schema, bounded lock waits and interrupted
+expensive queries. URL adapter
+tests check the owner app target, activation configuration and fallback on failure
+without opening real apps. Live notification clicks in two different Codex and T3
+threads still need manual QA; repeat without `T3CODE_THREAD_ID` for T3's Codex sessions
+to exercise the database fallback, and check logs contain no ids.
+
 `RunHookTests` check that `HOOK_ME_UP_QUIET=1` sends no Finished or Waiting socket
 traffic for either client, while permission requests and cleanup still reach the app.
 Unset and other values preserve the usual notifications.
@@ -248,7 +259,10 @@ summaries with outside-project warnings. `CodexApprovalsReviewerTests` check tha
 automatic reviewer sends nothing to the agent, that a later switch back to `user`
 notifies, the fail-open cases (missing, malformed or non-regular transcripts, the
 64 MiB cap), records across chunk boundaries and that tool output can't spoof the
-setting. The self-test runs the built CLI against a
+setting. `CodexSessionSourceTests` cover silent guardian/spawned-subagent/exec Stops,
+unchanged permissions and Claude, foreground and uncertain metadata, the 1 MiB
+first-line budget, large records, read errors and nonblocking FIFO rejection.
+The self-test runs the built CLI against a
 private missing/stale socket and asserts no stdout, exit 0 and under one second,
 including unknown arguments and client names.
 
@@ -283,7 +297,7 @@ profile/account. Automated tests do not establish these UI and trust invariants.
    confirm useful summaries and outside-project warnings. Their exact live input shapes
    have not been established by the synthetic fixtures.
 7. End a turn: `· Codex · Finished`, with a gist or no body when null. A new prompt,
-   Interrupt and SessionEnd clear it. `codex exec` may also show Finished in v1.
+   Interrupt and SessionEnd clear it. Identified sub-agents and `codex exec` stay silent.
 8. Upgrade the app and verify trust is retained (or Codex requests review again).
 9. Run Claude Code alongside Codex and confirm its titles, session suggestions,
    questions, plan approval and terminal dialog timing remain as before.

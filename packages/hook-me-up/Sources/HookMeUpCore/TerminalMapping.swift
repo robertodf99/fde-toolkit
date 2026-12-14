@@ -39,6 +39,9 @@ public enum TerminalMapping {
             guard let appPath = outermostAppBundle(ofExecutable: ancestor.path), let id = bundleID(appPath) else {
                 continue
             }
+            // The desktop app's bundled CLI can run in any terminal; it does not own
+            // the desktop UI. A real desktop ancestor can still claim the session.
+            if ancestor.path.dropFirst(appPath.count).split(separator: "/").contains("CodexCLI.app") { continue }
             apps.append((index, appPath, id))
         }
         guard let chosen = apps.first(where: { TerminalApp(bundleID: $0.bundleID) != nil }) ?? apps.first else {
