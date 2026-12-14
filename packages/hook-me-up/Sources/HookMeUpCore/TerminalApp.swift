@@ -20,6 +20,10 @@ public enum TerminalApp: Equatable, Sendable {
     case windsurf
     /// Zed (integrated terminal).
     case zed
+    /// T3 Code.
+    case t3Code
+    /// The Codex desktop app.
+    case codex
     /// The Claude desktop app.
     case claudeDesktop
 
@@ -35,6 +39,8 @@ public enum TerminalApp: Equatable, Sendable {
         case "com.todesktop.230313mzl4w4u92": self = .cursor
         case "com.exafunction.windsurf": self = .windsurf
         case "dev.zed.Zed", "dev.zed.Zed-Preview": self = .zed
+        case "com.t3tools.t3code": self = .t3Code
+        case "com.openai.codex": self = .codex
         case "com.anthropic.claudefordesktop": self = .claudeDesktop
         default: return nil
         }

@@ -11,10 +11,14 @@ public struct TerminalHint: Codable, Equatable, Sendable {
     /// Herdr Core's terminal identifier, when the session inherited a valid one.
     public var herdrTerminal: String?
 
+    /// T3 Code thread identifier, when the session inherited a valid UUID.
+    public var t3ThreadID: String?
+
     /// Creates a hint.
-    public init(ancestorPIDs: [Int32], tty: String?, herdrTerminal: String? = nil) {
+    public init(ancestorPIDs: [Int32], tty: String?, herdrTerminal: String? = nil, t3ThreadID: String? = nil) {
         self.ancestorPIDs = ancestorPIDs
         self.tty = tty
         self.herdrTerminal = herdrTerminal
+        self.t3ThreadID = t3ThreadID
     }
 }

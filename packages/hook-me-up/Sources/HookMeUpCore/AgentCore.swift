@@ -148,7 +148,8 @@ public struct AgentCore: Sendable {
             // The folder Claude Code was started in, else the project's (git root, else cwd).
             let place = SessionPlace(
                 terminal: entry.terminal,
-                folder: entry.sessionFolder ?? entry.project.gitRoot ?? entry.project.folder)
+                folder: entry.sessionFolder ?? entry.project.gitRoot ?? entry.project.folder,
+                sessionID: entry.sessionID, client: entry.client)
             return effects + [.openSession(place)]
 
         case .approve, .approveForSession, .deny, .answer, .partialAnswers, .approvePlan, .requestChanges:

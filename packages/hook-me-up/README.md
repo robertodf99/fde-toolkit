@@ -2,11 +2,12 @@
 
 <p align="center"><img src="docs/images/logo.png" width="128" alt="Hook Me Up logo"></p>
 
-Answer Claude Code and Codex CLI from native macOS notifications. Approve or deny
-tool requests, see when a turn finishes, and click a notification to open its session.
+Answer Claude Code and Codex (CLI and desktop app) from native macOS notifications.
+Approve or deny tool requests, see when a turn finishes, and click a notification to
+open its session.
 Claude Code also supports answering questions and reviewing plans. Hook Me Up is built
 on each CLI's hooks and fails open: if anything is off, the CLI shows its usual
-terminal dialog. Codex support is opt-in; see [Codex CLI](#codex-cli).
+terminal dialog. Codex support is opt-in; see [Codex](#codex).
 
 Hook Me Up's app icon uses its blue/teal logo: a notification card with a fishing hook
 hanging from it. Each session notification carries
@@ -60,7 +61,7 @@ notification, and tells you what is left to do:
    notifications are off.
 3. Restart Claude Code sessions that were already running, so they load the hooks.
 
-## Codex CLI
+## Codex
 
 To add Codex support **alongside Claude Code**, explicitly opt in:
 
@@ -103,9 +104,9 @@ Codex supports no “Approve for session”, question answers, plan approval or 
 for your reply” notifications here. Its decisions contain only allow or deny (and a
 message for deny). `apply_patch` summaries list paths from patch headers, warning on
 writes outside the project. `codex exec` isn't distinguished in v1 and may show
-“Finished”. The CLI is the supported target. Requests decided by Codex's automatic reviewer
-(“Approve for me”) don't notify; this is checked against session files, not yet live
-in the desktop app.
+“Finished”. The Codex desktop app also loads `~/.codex/hooks.json`. Requests decided
+by Codex's automatic reviewer (“Approve for me”) don't notify; the reviewer check is
+covered by session-file tests, not yet verified live in the desktop app.
 
 To remove both clients' hooks and the app:
 
@@ -153,6 +154,10 @@ stays outside quiet mode and delivers the final summary once the whole task is d
   Herdr Desktop focuses the session's terminal (including sub-agents) using the
   `HC_TERMINAL_ID` inherited from Herdr Core. Without a valid id, or if Herdr cannot
   focus it, Desktop just comes to the front.
+  The Codex desktop app opens the session's thread. T3 Code opens the thread using its
+  local environment id and inherited `T3CODE_THREAD_ID`, or a read-only local database
+  lookup for Codex sessions. Missing or invalid ids, unavailable mappings or a failed
+  URL open fall back to bringing the owner app forward.
   VS Code and Cursor (and VS Code Insiders and Windsurf) focus the open window that
   contains the folder Claude Code was started in: that folder's window, the window of
   the repository a worktree or subfolder belongs to, or a saved `.code-workspace` that

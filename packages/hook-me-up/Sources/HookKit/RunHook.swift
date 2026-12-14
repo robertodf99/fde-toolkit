@@ -15,11 +15,12 @@ public func runHook(
     let headless = client == .claude && isHeadless(environment)
     let folder = client == .codex ? input.cwd : sessionFolder(input, environment: environment)
     let herdrTerminal = HerdrTerminal.validID(environment["HC_TERMINAL_ID"])
+    let t3ThreadID = AppThreadID.valid(environment["T3CODE_THREAD_ID"])
     switch mode {
     case .permission(let timeout):
         return requestDecision(
             input, client: client, handlerTimeout: timeout, socketPath: socketPath, headless: headless,
-            sessionFolder: folder, herdrTerminal: herdrTerminal,
+            sessionFolder: folder, herdrTerminal: herdrTerminal, t3ThreadID: t3ThreadID,
             watchProcess: watchProcess, clock: clock)
     case .notify:
         // Headless (`claude -p`, SDK) sessions have nobody to come back to.
@@ -27,12 +28,14 @@ public func runHook(
             input.hookEventName == "Notification", !headless
         else { return nil }
         notify(
-            input, kind: .waiting, sessionFolder: folder, herdrTerminal: herdrTerminal, socketPath: socketPath,
+            input, kind: .waiting, sessionFolder: folder, herdrTerminal: herdrTerminal, t3ThreadID: t3ThreadID,
+            socketPath: socketPath,
             client: client)
     case .finished:
         guard environment["HOOK_ME_UP_QUIET"] != "1", input.hookEventName == "Stop", !headless else { return nil }
         notify(
-            input, kind: .finished, sessionFolder: folder, herdrTerminal: herdrTerminal, socketPath: socketPath,
+            input, kind: .finished, sessionFolder: folder, herdrTerminal: herdrTerminal, t3ThreadID: t3ThreadID,
+            socketPath: socketPath,
             client: client)
     case .clear:
         fireAndForget(.clear(sessionID: input.sessionID), socketPath: socketPath)
@@ -42,7 +45,8 @@ public func runHook(
 
 private func requestDecision(
     _ input: HookInput, client: HookClient, handlerTimeout requestedTimeout: TimeInterval, socketPath: URL,
-    headless: Bool, sessionFolder: String, herdrTerminal: String?, watchProcess: pid_t?, clock: () -> Date
+    headless: Bool, sessionFolder: String, herdrTerminal: String?, t3ThreadID: String?, watchProcess: pid_t?,
+    clock: () -> Date
 ) -> Data? {
     guard input.hookEventName == "PermissionRequest", let toolName = input.toolName else { return nil }
     if client == .codex, ["AskUserQuestion", "ExitPlanMode"].contains(toolName) { return nil }
@@ -56,7 +60,7 @@ private func requestDecision(
     let id = UUID()
     var envelope = RequestEnvelope(
         id: id, sessionID: input.sessionID, project: project, summary: summary,
-        input: input.toolInput ?? .null, terminal: terminalHint(herdrTerminal: herdrTerminal),
+        input: input.toolInput ?? .null, terminal: terminalHint(herdrTerminal: herdrTerminal, t3ThreadID: t3ThreadID),
         sessionPermissions: client == .codex ? [] : SessionPermissionFilter.sessionOnly(input.permissionSuggestions),
         sessionFolder: sessionFolder, client: client == .codex ? .codex : nil)
 
@@ -98,7 +102,8 @@ private func requestDecision(
 }
 
 private func notify(
-    _ input: HookInput, kind: EntryKind, sessionFolder: String, herdrTerminal: String?, socketPath: URL,
+    _ input: HookInput, kind: EntryKind, sessionFolder: String, herdrTerminal: String?, t3ThreadID: String?,
+    socketPath: URL,
     client: HookClient
 ) {
     let project = ProjectInfo.resolve(cwd: URL(fileURLWithPath: input.cwd), fileSystem: LocalFileSystem())
@@ -107,7 +112,8 @@ private func notify(
         .notify(
             NotifyEnvelope(
                 sessionID: input.sessionID, project: project, kind: kind,
-                message: summary.description, terminal: terminalHint(herdrTerminal: herdrTerminal),
+                message: summary.description,
+                terminal: terminalHint(herdrTerminal: herdrTerminal, t3ThreadID: t3ThreadID),
                 sessionFolder: sessionFolder,
                 client: client == .codex ? .codex : nil)),
         socketPath: socketPath)
@@ -120,10 +126,11 @@ private func fireAndForget(_ message: WireMessage, socketPath: URL) {
     connection.close()
 }
 
-private func terminalHint(herdrTerminal: String?) -> TerminalHint {
+private func terminalHint(herdrTerminal: String?, t3ThreadID: String?) -> TerminalHint {
     let ancestors = ProcessTree.sessionAncestors(of: getpid())
     let tty = ancestors.lazy.compactMap { ProcessTree.controllingTTY(of: $0.pid) }.first
-    return TerminalHint(ancestorPIDs: ancestors.map(\.pid), tty: tty, herdrTerminal: herdrTerminal)
+    return TerminalHint(
+        ancestorPIDs: ancestors.map(\.pid), tty: tty, herdrTerminal: herdrTerminal, t3ThreadID: t3ThreadID)
 }
 
 /// The folder Claude Code was started in: `CLAUDE_PROJECT_DIR`, which stays put when

@@ -68,6 +68,17 @@ tests check the separate `do agent.focus --terminal <id>` arguments, no command 
 missing/invalid ids or an unavailable executable, command failure, and the shared
 process runner's argument preservation, launch failure, nonzero exit and timeout.
 
+App-thread tests cover Codex and T3 plan selection, strict UUID validation, older
+wire hints, hook environment propagation, session/client preservation, missing or
+invalid environment ids and injected provider mappings. `T3ThreadStoreTests` use only
+temporary SQLite fixtures: exact lookups (including committed WAL data), misses,
+invalid values, absent/corrupt files and schema, bounded lock waits and interrupted
+expensive queries. URL adapter
+tests check the owner app target, activation configuration and fallback on failure
+without opening real apps. Live notification clicks in two different Codex and T3
+threads still need manual QA; repeat without `T3CODE_THREAD_ID` for T3's Codex sessions
+to exercise the database fallback, and check logs contain no ids.
+
 `RunHookTests` check that `HOOK_ME_UP_QUIET=1` sends no Finished or Waiting socket
 traffic for either client, while permission requests and cleanup still reach the app.
 Unset and other values preserve the usual notifications.

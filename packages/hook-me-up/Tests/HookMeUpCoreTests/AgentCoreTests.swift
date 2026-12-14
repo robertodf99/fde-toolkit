@@ -96,7 +96,7 @@ private func response(_ id: UUID, _ outcome: ResponseOutcome) -> WireMessage {
         #expect(
             core.resolve(id: r.id, .openInTerminal, now: later) == [
                 .send(1, response(r.id, .decided(.openInTerminal))), .close(1),
-                .openSession(SessionPlace(terminal: r.terminal, folder: nil)),
+                .openSession(SessionPlace(terminal: r.terminal, folder: nil, sessionID: r.sessionID, client: r.client)),
             ])
         #expect(core.store.entries.isEmpty)
 
@@ -104,7 +104,10 @@ private func response(_ id: UUID, _ outcome: ResponseOutcome) -> WireMessage {
         let finished = core.store.entries[0]
         #expect(
             core.resolve(id: finished.id, .openInTerminal, now: later + 10) == [
-                .openSession(SessionPlace(terminal: finished.terminal, folder: nil))
+                .openSession(
+                    SessionPlace(
+                        terminal: finished.terminal, folder: nil, sessionID: finished.sessionID, client: finished.client
+                    ))
             ])
         #expect(core.store.entries.isEmpty)
     }
@@ -384,7 +387,11 @@ private func response(_ id: UUID, _ outcome: ResponseOutcome) -> WireMessage {
 
         let effects = core.resolve(id: r.id, .openInTerminal, now: later)
         #expect(effects.count == 3)
-        #expect(effects.suffix(2) == [.close(1), .openSession(SessionPlace(terminal: r.terminal, folder: nil))])
+        #expect(
+            effects.suffix(2) == [
+                .close(1),
+                .openSession(SessionPlace(terminal: r.terminal, folder: nil, sessionID: r.sessionID, client: r.client)),
+            ])
         guard case .send(1, let message) = effects.first else {
             Issue.record("Expected the hook's response before opening the session")
             return
@@ -431,7 +438,7 @@ private func response(_ id: UUID, _ outcome: ResponseOutcome) -> WireMessage {
         #expect(
             core.resolve(id: r.id, .openInTerminal, now: later) == [
                 .send(1, response(r.id, .decided(.openInTerminal))), .close(1),
-                .openSession(SessionPlace(terminal: r.terminal, folder: nil)),
+                .openSession(SessionPlace(terminal: r.terminal, folder: nil, sessionID: r.sessionID, client: r.client)),
             ])
         #expect(core.store.entries.isEmpty)
     }
@@ -518,7 +525,10 @@ private func response(_ id: UUID, _ outcome: ResponseOutcome) -> WireMessage {
         _ = core.receive(.request(inRepository), from: 1, now: t0)
         #expect(
             core.resolve(id: inRepository.id, .openInTerminal, now: t0).last
-                == .openSession(SessionPlace(terminal: inRepository.terminal, folder: "/home/dev/projects/acme-api")))
+                == .openSession(
+                    SessionPlace(
+                        terminal: inRepository.terminal, folder: "/home/dev/projects/acme-api",
+                        sessionID: inRepository.sessionID, client: inRepository.client)))
 
         _ = core.receive(
             .notify(
@@ -531,7 +541,12 @@ private func response(_ id: UUID, _ outcome: ResponseOutcome) -> WireMessage {
         let finished = core.store.entries[0]
         #expect(
             core.resolve(id: finished.id, .openInTerminal, now: t0)
-                == [.openSession(SessionPlace(terminal: finished.terminal, folder: "/home/dev/scratch"))])
+                == [
+                    .openSession(
+                        SessionPlace(
+                            terminal: finished.terminal, folder: "/home/dev/scratch", sessionID: finished.sessionID,
+                            client: finished.client))
+                ])
     }
 
     /// The folder Claude Code was started in wins over the git root (a worktree, a
@@ -546,7 +561,10 @@ private func response(_ id: UUID, _ outcome: ResponseOutcome) -> WireMessage {
         _ = core.receive(.request(request), from: 1, now: t0)
         #expect(
             core.resolve(id: request.id, .openInTerminal, now: t0).last
-                == .openSession(SessionPlace(terminal: request.terminal, folder: "/home/dev/projects/acme-api")))
+                == .openSession(
+                    SessionPlace(
+                        terminal: request.terminal, folder: "/home/dev/projects/acme-api", sessionID: request.sessionID,
+                        client: request.client)))
 
         _ = core.receive(
             .notify(
@@ -560,6 +578,11 @@ private func response(_ id: UUID, _ outcome: ResponseOutcome) -> WireMessage {
         let finished = core.store.entries[0]
         #expect(
             core.resolve(id: finished.id, .openInTerminal, now: t0)
-                == [.openSession(SessionPlace(terminal: finished.terminal, folder: "/home/dev/scratch"))])
+                == [
+                    .openSession(
+                        SessionPlace(
+                            terminal: finished.terminal, folder: "/home/dev/scratch", sessionID: finished.sessionID,
+                            client: finished.client))
+                ])
     }
 }

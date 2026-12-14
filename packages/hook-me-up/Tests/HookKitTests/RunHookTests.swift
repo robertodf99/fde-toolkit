@@ -223,6 +223,36 @@ private func run(
         #expect(hints.allSatisfy { $0.herdrTerminal == (id == "test-pane_1" ? id : nil) })
     }
 
+    @Test(
+        arguments: [HookClient.claude, .codex],
+        [nil, "11111111-2222-3333-4444-555555555555", "", "bad/id", "11111111-2222-3333-4444-555555555555\n"])
+    func requestsAndNotesCarryOnlyAValidT3Thread(client: HookClient, id: String?) throws {
+        let temp = try ShortTempDir()
+        let agent = try FakeAgent(path: temp.socket, reply: respond(.paused))
+        let environment = id.map { ["T3CODE_THREAD_ID": $0, "CLAUDE_CODE_ENTRYPOINT": "t3-code"] } ?? [:]
+        _ = run(
+            .permission(timeout: 600), docsPermissionRequest, socket: temp.socket, environment: environment,
+            client: client)
+        if client == .claude {
+            _ = run(.notify, notification, socket: temp.socket, environment: environment, client: client)
+        }
+        _ = run(.finished, stop, socket: temp.socket, environment: environment, client: client)
+        let count = client == .claude ? 3 : 2
+        #expect(waitUntil { agent.received.value.count == count })
+        let hints = agent.received.value.compactMap { message -> TerminalHint? in
+            switch message {
+            case .request(let request): request.terminal
+            case .notify(let note): note.terminal
+            default: nil
+            }
+        }
+        #expect(hints.count == count)
+        for hint in hints {
+            let object = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(hint)) as? [String: Any])
+            #expect(object["t3ThreadID"] as? String == (id == "11111111-2222-3333-4444-555555555555" ? id : nil))
+        }
+    }
+
     @Test(arguments: [HookClient.claude, .codex]) func agentDownPrintsNothing(client: HookClient) throws {
         let temp = try ShortTempDir()
         let start = Date()

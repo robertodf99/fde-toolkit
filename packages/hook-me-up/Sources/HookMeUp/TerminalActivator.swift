@@ -15,7 +15,8 @@ import HookMeUpCore
 /// file), and are only brought forward when no open window holds it, so a click never
 /// opens a new window; with Hook Me Up's editor extension installed, the window that has
 /// the session's terminal also shows it (see `EditorExtension`). Other apps (Zed, Warp,
-/// Claude desktop…) come forward.
+/// Claude desktop…) come forward. Codex desktop and T3 Code open the exact thread
+/// with their own URL router, falling back to bringing the owner app forward.
 ///
 /// Activation is cooperative (macOS 14): the notification click makes this app active,
 /// and it yields to the target app; macOS may still refuse, which the log shows. An app
@@ -70,7 +71,11 @@ struct TerminalActivator: TerminalActivating {
         let plan = SessionActivation.plan(
             ownerBundleID: owner.bundleID, tty: place.terminal.tty, folder: place.folder, home: home,
             fileSystem: LocalFileSystem(), resolve: LocalFileSystem.resolvingSymlinks,
-            herdrTerminal: place.terminal.herdrTerminal, sessionAlive: alive,
+            herdrTerminal: place.terminal.herdrTerminal,
+            sessionID: place.sessionID, client: place.client, t3ThreadID: place.terminal.t3ThreadID,
+            t3ThreadForSession: {
+                T3ThreadStore.thread(for: $0, databaseURL: URL(fileURLWithPath: home + "/.t3/userdata/statev2.sqlite"))
+            }, sessionAlive: alive,
             openWindowCount: openWindowCount)
         var request: Data?
         if EditorExtension.shouldAsk(
@@ -112,6 +117,9 @@ struct TerminalActivator: TerminalActivating {
             showHerdrTerminal(nil)
         case .activateApp where EditorWindows.tracksWindows(bundleID: owner.bundleID):
             bringForward(owner, strategy: "no matching window or no window state; brought the editor forward")
+        case .openURL(let url):
+            NSApp.yieldActivation(toApplicationWithBundleIdentifier: owner.bundleID)
+            openThreadURL(url, owner: owner)
         case .activateApp, .none:
             bringForward(owner)
         }
@@ -378,6 +386,41 @@ struct TerminalActivator: TerminalActivating {
                         reportFrontmost(expected: owner.bundleID)
                     }
                 }
+            }
+        }
+    }
+
+    /// URL-opening effects, injected so tests never open a real session.
+    @MainActor struct ThreadURLIO {
+        var open: (URL, URL, NSWorkspace.OpenConfiguration, @escaping @MainActor @Sendable (Bool) -> Void) -> Void
+        var bringForward: (TerminalMapping.Owner) -> Void
+        var reportFrontmost: (String) -> Void
+
+        static var live: ThreadURLIO {
+            ThreadURLIO(
+                open: { url, appURL, configuration, completion in
+                    NSWorkspace.shared.open([url], withApplicationAt: appURL, configuration: configuration) {
+                        _, error in
+                        let succeeded = error == nil
+                        DispatchQueue.main.async { completion(succeeded) }
+                    }
+                },
+                bringForward: { TerminalActivator.bringForward($0) },
+                reportFrontmost: { TerminalActivator.reportFrontmost(expected: $0) })
+        }
+    }
+
+    /// Targets the process-tree owner rather than the scheme's default handler.
+    static func openThreadURL(_ url: URL, owner: TerminalMapping.Owner, using io: ThreadURLIO = .live) {
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.activates = true
+        configuration.addsToRecentItems = false
+        io.open(url, URL(fileURLWithPath: owner.appPath), configuration) { succeeded in
+            AgentLog.info("open session: thread URL \(succeeded ? "opened" : "failed") in \(owner.bundleID)")
+            if succeeded {
+                io.reportFrontmost(owner.bundleID)
+            } else {
+                io.bringForward(owner)
             }
         }
     }
