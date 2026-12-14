@@ -62,11 +62,18 @@ private func threadPlan(
 
     @Test(arguments: ["aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee", "AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE"])
     func codexAppOpensTheProviderSession(_ id: String) {
-        #expect(threadPlan(owner: "com.openai.codex", sessionID: id) == .openURL(URL(string: "codex://threads/" + id)!))
+        #expect(
+            threadPlan(owner: "com.openai.codex", sessionID: id, client: .codex)
+                == .openURL(URL(string: "codex://threads/" + id)!))
+    }
+
+    @Test(arguments: [nil, HookClient.claude] as [HookClient?])
+    func claudeSessionsInTheCodexAppOnlyActivate(_ client: HookClient?) {
+        #expect(threadPlan(owner: "com.openai.codex", client: client) == .activateApp)
     }
 
     @Test(arguments: invalidIDs) func codexAppWithoutAUUIDOnlyActivates(_ id: String?) {
-        #expect(threadPlan(owner: "com.openai.codex", sessionID: id) == .activateApp)
+        #expect(threadPlan(owner: "com.openai.codex", sessionID: id, client: .codex) == .activateApp)
     }
 
     @Test(arguments: [HookClient.claude, .codex]) func t3HintOpensTheExactThread(client: HookClient) {

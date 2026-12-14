@@ -47,7 +47,9 @@ public enum SessionActivation: Equatable, Sendable {
     ) -> SessionActivation {
         guard let ownerBundleID else { return .none }
         if TerminalApp(bundleID: ownerBundleID) == .codex {
-            guard let id = AppThreadID.valid(sessionID), let url = URL(string: "codex://threads/" + id) else {
+            guard client == .codex, let id = AppThreadID.valid(sessionID),
+                let url = URL(string: "codex://threads/" + id)
+            else {
                 return .activateApp
             }
             return .openURL(url)
