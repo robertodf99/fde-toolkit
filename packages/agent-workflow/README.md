@@ -107,6 +107,30 @@ An explicit assignment needs no profile or tracker. A tracker is
 queried through MCP (e.g. Linear). Personal pointers in AGENTS.md / CLAUDE.md
 are maintained separately.
 
+Optional client context lives in `~/.config/agent-workflow/context/<repo>.md`, named
+after the GitHub repository. The skill reads it before interpreting functional
+requirements, tickets or client feedback, so code sessions draw on what the client
+actually said. Point it at a source the agent can read, such as a locally synced
+Drive folder, and keep it short:
+
+```markdown
+# Client context for <repo>
+
+Source: `<absolute path to the client folder>`
+
+- When: ambiguous tickets, client feedback, docs and code disagreeing. Not for
+  purely technical work.
+- How, cheapest first: project summary → open items and decisions (search, don't
+  read whole) → per-source summaries → raw sources only for exact wording.
+- Precedence: the repo's docs stay canonical; report contradictions with both sources.
+- Boundaries: read-only from code sessions; never copy client content into code,
+  fixtures, commits, PRs, trackers or logs.
+```
+
+Grant the agent access to that folder too: `permissions.additionalDirectories` in
+`~/.claude/settings.json`; Codex already reads outside the workspace and needs
+`sandbox_workspace_write.writable_roots` only to write there.
+
 The optional private profile field `language: es` or `language: en` sets the
 language of deliverables (commits, PRs, tickets, plans, reviews, code comments
 and role reports). Precedence: repo AGENTS.md / CLAUDE.md → profile `language`

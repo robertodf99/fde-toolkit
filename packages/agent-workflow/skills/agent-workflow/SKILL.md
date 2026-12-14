@@ -89,15 +89,15 @@ Escalate new scope and sensitive areas before editing.
 Identify the repo by its worktree and instructions. Resolve the base branch before creating a worktree or
 PR. A private profile under `~/.config/agent-workflow/profiles/` is optional; if it contradicts the repo,
 clarify before writing. Without a profile, the brief suffices. Do not inherit architecture, business rules,
-standards, states or prefixes from other projects.
+standards, states or prefixes from other projects. For functional requirements, tickets or client feedback,
+read the optional `~/.config/agent-workflow/context/<repo>.md` and follow it; repo docs stay canonical.
 
 Project language: repo AGENTS.md / CLAUDE.md → optional `language` field (`es|en`) in the private profile →
 predominant language of existing commits and docs → Spanish. The coordinator states the language in the
 brief; if absent, roles apply this rule.
 
 With a ticket, read criteria, relationships and blockers from the tracker via MCP (e.g. Linear) and verify
-project identity. Tracker changes require user instructions or an explicit repo rule and are carried out by
-the coordinator.
+project identity. Only the coordinator changes the tracker, on user instructions or an explicit repo rule.
 
 Read [roles.md](references/roles.md) for models, contracts and permissions. In interactive sessions follow
 [Herdr](references/herdr-hc.md) and the optional overrides in `~/.config/agent-workflow/HERDR.md`. Each role
