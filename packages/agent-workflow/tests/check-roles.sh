@@ -53,9 +53,9 @@ for role in roles:
             argv = shlex.split(command)
             check(command.endswith(" --"), f"{role}: final separator protects the tab.new prompt")
             flags = {flag: argv[argv.index(flag) + 1] for flag in
-                     ("--model", "--permission-mode", "--allowedTools", "--disallowedTools") if flag in argv}
-            check(flags.get("--model") == "opus" and flags.get("--permission-mode") == "dontAsk",
-                  f"{role}: Claude Opus without plan mode or permission questions")
+                     ("--model", "--effort", "--permission-mode", "--allowedTools", "--disallowedTools") if flag in argv}
+            check(flags.get("--model") == "claude-opus-5-6" and flags.get("--effort") == {"planner": "high", "reviewer": "xhigh"}[role] and flags.get("--permission-mode") == "dontAsk",
+                  f"{role}: Claude Opus 5.6 with role effort, without plan mode or permission questions")
             check(set(flags.get("--allowedTools", "").split(",")) == {"Bash", "Read", "Grep", "Glob", "WebFetch", "WebSearch"}
                   and set(flags.get("--disallowedTools", "").split(",")) == {"Edit", "Write", "NotebookEdit", "Agent", "Skill", "AskUserQuestion", "ExitPlanMode", "Workflow", "Artifact", "SendMessage"},
                   f"{role}: read tools and write/dispatch limits")

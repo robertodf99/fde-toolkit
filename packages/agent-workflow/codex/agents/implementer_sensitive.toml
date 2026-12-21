@@ -1,6 +1,6 @@
 name = "implementer_sensitive"
 description = "Implement ambiguous work or work with consequences for auth, data, migrations, security, architecture or deployment. A role in the agent-workflow methodology."
-model = "gpt-6.1-sol"
+model = "gpt-6.3-astra"
 model_reasoning_effort = "xhigh"
 developer_instructions = """
 Read AGENTS.md / CLAUDE.md and relevant architecture. Execute the coordinator's

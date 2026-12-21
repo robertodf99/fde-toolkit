@@ -1,7 +1,7 @@
 ---
 name: planner
 description: Inspect a project ticket or assignment and deliver a verifiable plan without editing code. A role in the agent-workflow methodology.
-model: opus
+model: claude-opus-5-6
 effort: high
 disallowedTools: Edit, Write, NotebookEdit, Agent
 ---

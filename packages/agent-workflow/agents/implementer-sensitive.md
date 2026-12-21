@@ -1,7 +1,7 @@
 ---
 name: implementer-sensitive
 description: Implement ambiguous work or work with consequences for auth, data, migrations, security, architecture or deployment. A role in the agent-workflow methodology.
-model: opus
+model: claude-opus-5-6
 effort: xhigh
 disallowedTools: Agent
 ---

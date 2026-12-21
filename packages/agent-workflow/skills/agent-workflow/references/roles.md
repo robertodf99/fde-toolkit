@@ -9,13 +9,15 @@ Do not change global configuration to force it.
 
 | Role | Native Claude | Native Codex (effort) | Herdr (CLI, model) |
 |---|---|---|---|
-| planner | opus, high | gpt-6.1-sol, high | Claude opus, dontAsk |
-| implementer-simple | sonnet, high | gpt-6-luna, high | Codex gpt-6-luna, high |
-| implementer | opus, high | gpt-6.1-sol, high | Codex gpt-6.1-sol, high |
-| implementer-sensitive | opus, xhigh | gpt-6.1-sol, xhigh | Codex gpt-6.1-sol, xhigh |
-| reviewer | opus, high | gpt-6.1-sol, high | Claude opus, dontAsk |
+| planner | claude-opus-5-6, high | gpt-6.3-astra, high | Claude claude-opus-5-6, high, dontAsk |
+| implementer-simple | claude-opus-5-6, medium | gpt-6.3-astra, medium | Codex gpt-6.3-astra, medium |
+| implementer | claude-opus-5-6, high | gpt-6.3-astra, high | Codex gpt-6.3-astra, high |
+| implementer-sensitive | claude-opus-5-6, xhigh | gpt-6.3-astra, xhigh | Codex gpt-6.3-astra, xhigh |
+| reviewer | claude-opus-5-6, xhigh | gpt-6.3-astra, xhigh | Claude claude-opus-5-6, xhigh, dontAsk |
 
-Planner and reviewer use Opus in all Claude dispatches.
+Every role uses the most capable model of its runtime; effort scales with the
+work: medium for mechanical changes, high for planning and normal work, xhigh
+for sensitive work and the review gate.
 Public names use hyphens; Codex TOML files/names use
 `implementer_simple` and `implementer_sensitive` for local compatibility.
 All three formats keep the same body, checked by `tests/check-roles.sh`.

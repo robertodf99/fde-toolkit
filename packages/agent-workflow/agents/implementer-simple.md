@@ -1,8 +1,8 @@
 ---
 name: implementer-simple
 description: Implement mechanical changes with clear scope and low project impact. A role in the agent-workflow methodology.
-model: sonnet
-effort: high
+model: claude-opus-5-6
+effort: medium
 disallowedTools: Agent
 ---
 
