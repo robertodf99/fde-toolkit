@@ -16,12 +16,12 @@ Herdr defaults; native dispatch uses the ones in [roles.md](skills/agent-workflo
 flowchart TD
     U(["You: request or ticket"]) --> C["<b>Coordinator</b> · your session<br/>reads the brief and repo rules, triages"]
 
-    C -->|"N3 · sensitive, open design<br/>or several tasks"| P["<b>planner</b><br/>Claude Opus · read-only"]
+    C -->|"N3 · sensitive, open design<br/>or several tasks"| P["<b>planner</b><br/>Claude Opus 5.6, high · read-only"]
     P --> A{"You approve<br/>the plan"}
     A --> I
-    C -->|"N1 · N2"| I["<b>Implementer</b> · Codex<br/>simple: gpt-6-luna, high<br/>standard: gpt-6.1-sol, high<br/>sensitive: gpt-6.1-sol, xhigh"]
+    C -->|"N1 · N2"| I["<b>Implementer</b> · Codex<br/>gpt-6.3-astra<br/>simple: medium<br/>standard: high<br/>sensitive: xhigh"]
 
-    I -->|"N2 · N3"| R["<b>reviewer</b><br/>Claude Opus · fresh context, read-only"]
+    I -->|"N2 · N3"| R["<b>reviewer</b><br/>Claude Opus 5.6, xhigh · fresh context, read-only"]
     R -.->|"findings · same implementer,<br/>max 2 repair rounds"| I
     R -.->|"still open after 2 rounds"| E(["Escalated to you"])
 

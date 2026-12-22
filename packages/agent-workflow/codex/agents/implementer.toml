@@ -1,6 +1,6 @@
 name = "implementer"
 description = "Implement understood project features and bugs with validation per criterion. A role in the agent-workflow methodology."
-model = "gpt-6.1-sol"
+model = "gpt-6.3-astra"
 model_reasoning_effort = "high"
 developer_instructions = """
 Read AGENTS.md / CLAUDE.md and relevant documents. Execute only the coordinator's

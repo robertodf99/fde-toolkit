@@ -1,7 +1,7 @@
 ---
 name: implementer
 description: Implement understood project features and bugs with validation per criterion. A role in the agent-workflow methodology.
-model: opus
+model: claude-opus-5-6
 effort: high
 disallowedTools: Agent
 ---

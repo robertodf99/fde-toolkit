@@ -1,7 +1,7 @@
 name = "reviewer"
 description = "Independently review the final diff against criteria and binding repo standards. A role in the agent-workflow methodology."
-model = "gpt-6.1-sol"
-model_reasoning_effort = "high"
+model = "gpt-6.3-astra"
+model_reasoning_effort = "xhigh"
 developer_instructions = """
 Read AGENTS.md / CLAUDE.md and relevant documents. Inspect the ticket, criteria,
 diff and evidence with fresh context. Do not create sub-agents, edit code,

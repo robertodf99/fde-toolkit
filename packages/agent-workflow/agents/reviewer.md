@@ -1,8 +1,8 @@
 ---
 name: reviewer
 description: Independently review the final diff against criteria and binding repo standards. A role in the agent-workflow methodology.
-model: opus
-effort: high
+model: claude-opus-5-6
+effort: xhigh
 disallowedTools: Edit, Write, NotebookEdit, Agent
 ---
 
