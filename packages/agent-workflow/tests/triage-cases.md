@@ -13,3 +13,10 @@ replace equivalent practices. No agents were launched for this test.
 | Move a block or change a text in the UI, exact location given | N0: one small tweak with no behavior to discuss | Coordinator inline | None | Screenshot and diff |
 | Database migration with already approved design and one task | N3: migrations are sensitive | Planner + implementer-sensitive + fresh reviewer | test-driven-development for the behavior change | Invariants and migration test on synthetic data; no production |
 | Feature with ambiguous requirements that breaks down into several tasks | N3: missing criteria and open design | Planner + implementer + fresh reviewer | brainstorming, writing-plans, test-driven-development | Reviewable design and plan, approval before writing, tests per criterion |
+
+## Side-task cases
+
+- Plain [command](../skills/side-task/SKILL.md) invoked → always spin off; arguments are the request, or use the latest non-current-task request when omitted.
+- `from <tab> <request>` in a fresh tab → resolve ID or exact `where` among non-role terminals, ask on zero/many matches, read mapped Claude/Codex transcripts read-only (tail first), answer here without messaging/modifying the busy session or creating a tab/handoff; mapping failure → ask for pasted context or plain command in the busy session.
+- Role worker → never spin off; record the request in the role report.
+- Command not invoked → normal behaviour.

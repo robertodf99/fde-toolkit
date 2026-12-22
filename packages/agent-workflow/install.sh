@@ -52,7 +52,8 @@ selected = (args.only,) if args.only else ("claude", "codex", "hc")
 mappings = []
 for runtime in selected:
     if runtime in ("claude", "codex"):
-        mappings.append((runtime, root / "skills/agent-workflow", home / f".{runtime}/skills/agent-workflow"))
+        for skill in ("agent-workflow", "side-task"):
+            mappings.append((runtime, root / "skills" / skill, home / f".{runtime}/skills" / skill))
     folder, destination, pattern = {
         "claude": ("agents", ".claude/agents", "*.md"),
         "codex": ("codex/agents", ".config/agent-workflow/.codex/agents", "*.toml"),
