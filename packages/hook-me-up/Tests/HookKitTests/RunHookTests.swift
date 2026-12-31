@@ -153,8 +153,8 @@ private func run(
 // MARK: Tests
 
 @Suite(.serialized) struct RunHookTests {
-    @Test(arguments: [(HookClient.claude, HookMode.notify), (.claude, .finished), (.codex, .finished)])
-    func quietNotificationsSendNothing(client: HookClient, mode: HookMode) throws {
+    @Test(arguments: [(HookClient.claude, HookMode.notify), (.codex, .finished)])
+    func quietClaudeWaitingAndCodexStopSendNothing(client: HookClient, mode: HookMode) throws {
         let temp = try ShortTempDir()
         let agent = try FakeAgent(path: temp.socket)
         let json = mode == .notify ? notification : stop
@@ -561,13 +561,12 @@ private func run(
                 runHook(mode: .notify, stdin: Data(notification.utf8), socketPath: temp.socket, environment: env) == nil
             )
         }
-        usleep(150_000)
-        #expect(agent.received.value.isEmpty)
+        #expect(waitUntil { agent.received.value == Array(repeating: .clear(sessionID: "f1"), count: 3) })
         // An interactive session (entrypoint "cli") still sends them.
         let cli = ["CLAUDE_CODE_ENTRYPOINT": "cli"]
         _ = runHook(mode: .finished, stdin: Data(stop.utf8), socketPath: temp.socket, environment: cli)
         _ = runHook(mode: .notify, stdin: Data(notification.utf8), socketPath: temp.socket, environment: cli)
-        #expect(waitUntil { agent.received.value.count == 2 })
+        #expect(waitUntil { agent.received.value.count == 5 })
     }
 
     @Test func notifyAndFinishedIgnoreOtherEvents() throws {

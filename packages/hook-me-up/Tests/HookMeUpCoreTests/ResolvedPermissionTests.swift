@@ -127,6 +127,70 @@ private func permission(
         #expect(!core.store.entries.contains { $0.id == next.id })
     }
 
+    @Test(arguments: [false, true])
+    func onlyTimedOutSubagentsRetainTheirMatchAfterDisconnect(subagent: Bool) {
+        var core = AgentCore()
+        let tool = ToolCall(name: "Bash", agentID: subagent ? "worker" : nil)
+        let request = permission(tool: tool)
+        _ = core.receive(.request(request), from: 1, now: now)
+        _ = core.receive(.timedOut(id: request.id), from: 1, now: now)
+        _ = core.connectionClosed(1, now: now)
+        let completion = WireMessage.resolved(sessionID: "s1", tool: tool, input: command)
+        #expect(core.receive(completion, from: 2, now: now).isEmpty)
+        #expect(core.store.entries.map(\.id) == (subagent ? [] : [request.id]))
+    }
+
+    @Test(arguments: ["replace", "open", "clear", "finished", "paused"])
+    func removedTimeoutCannotConsumeNextIdenticalCompletion(removal: String) {
+        var core = AgentCore()
+        let tool = ToolCall(name: "Bash", agentID: "worker")
+        let first = permission(tool: tool)
+        _ = core.receive(.request(first), from: 1, now: now)
+        _ = core.receive(.timedOut(id: first.id), from: 1, now: now)
+        _ = core.connectionClosed(1, now: now)
+        switch removal {
+        case "open": _ = core.resolve(id: first.id, .openInTerminal, now: now)
+        case "clear": _ = core.receive(.clear(sessionID: "s1"), from: 2, now: now)
+        case "finished", "paused":
+            if removal == "paused" { core.pause(until: now + 60) }
+            let note = NotifyEnvelope(
+                sessionID: "s1", project: first.project, kind: .finished, message: "", terminal: first.terminal)
+            _ = core.receive(.notify(note), from: 2, now: now)
+            #expect(core.store.entries.map(\.kind) == (removal == "paused" ? [] : [.finished]))
+            core.resume()
+        default: break
+        }
+        let next = permission(tool: tool)
+        _ = core.receive(.request(next), from: 3, now: now)
+        #expect(!core.store.entries.contains { $0.id == first.id })
+        let completion = WireMessage.resolved(sessionID: "s1", tool: tool, input: command)
+        #expect(
+            core.receive(completion, from: 4, now: now) == [
+                .send(3, .response(ResponseEnvelope(id: next.id, outcome: .paused))), .close(3),
+            ])
+    }
+
+    @Test func otherAgentsDoNotReplaceATimedOutSubagentNotice() {
+        var core = AgentCore()
+        let tool = ToolCall(name: "Bash", agentID: "worker")
+        let first = permission(tool: tool)
+        _ = core.receive(.request(first), from: 1, now: now)
+        _ = core.receive(.timedOut(id: first.id), from: 1, now: now)
+        _ = core.connectionClosed(1, now: now)
+        let main = permission()
+        let other = permission(tool: ToolCall(name: "Bash", agentID: "other"))
+        _ = core.receive(.request(main), from: 2, now: now)
+        _ = core.receive(.request(other), from: 3, now: now)
+        let waiting = NotifyEnvelope(
+            sessionID: "s1", project: main.project, kind: .waiting, message: "", terminal: main.terminal)
+        _ = core.receive(.notify(waiting), from: 4, now: now)
+        #expect(core.store.entries.map(\.state) == [.timedOut, .pending, .pending, .pending])
+        _ = core.receive(.clear(sessionID: "s1", keepSubagents: true), from: 5, now: now)
+        #expect(core.store.entries.map(\.id) == [first.id, other.id])
+        _ = core.receive(.resolved(sessionID: "s1", tool: tool, input: command), from: 6, now: now)
+        #expect(core.store.entries.map(\.id) == [other.id])
+    }
+
     @Test func completionsDoNotInterruptQuestionsOrPlans() throws {
         let questions: JSONValue = .object([
             "questions": .array([

@@ -13,24 +13,28 @@ private let prompt = #"""
 
 @Suite struct BackgroundWorkTests {
     /// Capture the hook's actual wire message, then drive the core with it.
-    private func message(_ mode: HookMode, _ json: String, client: HookClient = .claude) throws -> WireMessage {
+    private func message(
+        _ mode: HookMode, _ json: String, client: HookClient = .claude, environment: [String: String] = [:]
+    ) throws -> WireMessage {
         let temp = try ShortTempDir()
         let agent = try FakeAgent(path: temp.socket, reply: respond(.paused))
         let output = runHook(
-            mode: mode, stdin: Data(json.utf8), socketPath: temp.socket, client: client, environment: [:],
+            mode: mode, stdin: Data(json.utf8), socketPath: temp.socket, client: client, environment: environment,
             watchProcess: nil)
         #expect(output == nil)
         try #require(waitUntil { agent.received.value.count == 1 })
         return try #require(agent.received.value.first)
     }
 
-    private func permission(agent: String? = nil, client: HookClient = .claude) throws -> RequestEnvelope {
+    private func permission(
+        agent: String? = nil, client: HookClient = .claude, environment: [String: String] = [:]
+    ) throws -> RequestEnvelope {
         let id = agent.map { #","agent_id":"\#($0)""# } ?? ""
         let json = #"""
             {"session_id":"s","cwd":"/tmp","hook_event_name":"PermissionRequest","tool_name":"Bash",
              "tool_input":{"command":"echo test"}\#(id)}
             """#
-        let request = try message(.permission(timeout: 30), json, client: client)
+        let request = try message(.permission(timeout: 30), json, client: client, environment: environment)
         guard case .request(let envelope) = request else { throw TestError.missingRequest }
         return envelope
     }
@@ -179,8 +183,37 @@ private let prompt = #"""
         #expect(core.store.entries.isEmpty)
     }
 
+    @Test(arguments: [["HOOK_ME_UP_QUIET": "1"], ["CLAUDE_CODE_ENTRYPOINT": "sdk-cli"]], [false, true])
+    func silentStopClearsExternallyDeniedSubagent(environment: [String: String], timedOut: Bool) throws {
+        var core = AgentCore()
+        let now = Date()
+        let worker = try permission(agent: "worker", environment: environment)
+        _ = core.receive(.request(worker), from: 1, now: now)
+        // Denying in the terminal produces no completion event.
+        let clear = try message(.clear, prompt, environment: environment)
+        #expect(core.receive(clear, from: 2, now: now).isEmpty)
+        #expect(core.store.entries.map(\.id) == [worker.id])
+        if timedOut {
+            _ = core.receive(.timedOut(id: worker.id), from: 1, now: now + 590)
+            _ = core.connectionClosed(1, now: now + 590)
+            #expect(core.store.entries.map(\.state) == [.timedOut])
+        }
+        let json = #"{"session_id":"s","cwd":"/tmp","hook_event_name":"Stop","background_tasks":[]}"#
+        let stop = try message(.finished, json, environment: environment)
+        #expect(stop == .clear(sessionID: "s"))
+        let effects = core.receive(stop, from: 3, now: now + 591)
+        #expect(
+            effects
+                == (timedOut
+                    ? []
+                    : [
+                        .send(1, .response(ResponseEnvelope(id: worker.id, outcome: .paused))), .close(1),
+                    ]))
+        #expect(core.store.entries.isEmpty)
+    }
+
     @Test(arguments: [["HOOK_ME_UP_QUIET": "1"], ["CLAUDE_CODE_ENTRYPOINT": "sdk-cli"]])
-    func quietAndHeadlessSkipEvenBackgroundStops(environment: [String: String]) throws {
+    func quietAndHeadlessSkipBackgroundStops(environment: [String: String]) throws {
         let temp = try ShortTempDir()
         let agent = try FakeAgent(path: temp.socket)
         #expect(

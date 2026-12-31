@@ -132,13 +132,21 @@ A request connection that closes first also removes its live entry.
 - `SessionEnd` clears everything in that session. Codex cleanup is unchanged.
   The new wire fields are optional. Older agents ignore them and older hooks omit
   them, retaining session-wide cleanup.
-- Quiet and headless Claude hooks send no Stop message at all. Clear and completion
-  events still reach the agent. A paused agent still releases hooks on progress but
-  posts no heads-ups. A waiting notification releases nothing.
+- Quiet and headless Claude sessions send nothing on Stop while background tasks
+  remain. Otherwise Stop sends a plain `clear` for the whole session without posting
+  Finished. Quiet Codex Stops still send nothing. A paused agent releases hooks and
+  clears subagent notices when work ends without posting a heads-up. A waiting
+  notification releases nothing.
 
 A subagent permission denied elsewhere can remain pending until a Stop reports no
-background work, the hook times out (about 590 s) or the session ends. A timed-out
-request is only a heads-up and cannot be answered through the app.
+background work, the hook times out (about 590 s) or the session ends. Until answered,
+cleared or timed out, it hides the same subagent's next request.
+
+A timed-out request is only a heads-up. After disconnect, only subagent notices
+retain their completion match, so a late `PostToolUse` can remove the notice.
+New entries replace only the same agent's heads-ups within a session. Finished
+replaces all of them. Opening, replacing or clearing a timed-out notice discards
+its match so it cannot consume a later identical request's completion.
 
 `hook-me-up-setup doctor` and `hook-me-up-setup notifications` send a `statusQuery` on
 the same socket (same client, UID check and framing). The agent answers with one

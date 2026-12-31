@@ -21,7 +21,10 @@ timeout, mixed permissions/questions/plans and cleanup without posting queued re
 which requests and completion matches survive Claude Stop and UserPromptSubmit.
 They cover shell and subagent tasks, absent, malformed and empty task lists, ignored
 crons, timeout, SessionEnd, pause, quiet and headless runs, and unchanged Codex
-behavior. `WireFieldTests` check older hooks and agents in both directions.
+behavior. Quiet and headless Claude Stops send nothing with background work and a
+plain clear without it, including after a subagent permission times out.
+`WireFieldTests` check older hooks and agents in both directions. Controller tests
+also exercise older subagent requests identified only by their origin tag.
 
 `ResolvedHookTests` exercise real permission hooks and the socket-backed controller:
 PostToolUse and PostToolUseFailure remove the first notification, let its hook exit
@@ -31,7 +34,9 @@ still appears and its completion retires it with no hook output.
 `ResolvedPermissionTests` cover oldest-first structural matching, session/agent/tool
 isolation, shared and conflicting ids, late completion after notification approval,
 denial followed by another identical request, session cleanup, and unchanged
-multi-question/plan flows. `RunHookTests` check lazy process lookup for permissions
+multi-question/plan flows. They verify that other agents leave timed-out subagent
+notices intact, a late completion retires them and discarded notices cannot consume
+later matches. `RunHookTests` check lazy process lookup for permissions
 only; socket tests check unmatched completion speed and no notification authorization
 or output. Controller tests check that completion connections log only actual
 releases. Installer and inspection tests include both completion hooks, idempotence,
@@ -258,7 +263,7 @@ Each queued hook's timeout runs from arrival; a request timing out while queued 
 
 | # | Check | Expected |
 |---|---|---|
-| 11 | The coordinator finishes a turn with no background tasks (`Stop`) | "project · Finished" with a one-line gist, Tink sound, no buttons; clicking it opens the session; replaced by that session's next entry; removed when you type a new prompt or the session ends. Headless runs (`claude -p`) send nothing. |
+| 11 | The coordinator finishes a turn with no background tasks (`Stop`) | "project · Finished" with a one-line gist, Tink sound, no buttons; clicking it opens the session; replaced by the coordinator's next entry or cleared by a new prompt or session end. Quiet and headless Claude runs clear the session silently. |
 | 11b | Run two background subagents, then repeat with a long-running shell task | No Finished while any task remains, even if a subagent wakes the coordinator. Expect Finished on the first Stop with an empty task list. |
 | 12 | MCP form (`elicitation_dialog`) | "project · Waiting for your reply" with the Tink sound; removed by the next prompt. |
 | 13 | Several projects at once, including two repositories with the same folder name and a worktree of one of them | Notifications grouped per repository (one stack each in Notification Center); the worktree joins its repository's stack; same-named repositories are not mixed. |

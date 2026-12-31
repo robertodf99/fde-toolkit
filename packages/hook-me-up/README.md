@@ -143,8 +143,9 @@ versions that omit the task list still notify at the end of each turn.
 
 Set `HOOK_ME_UP_QUIET=1` in a session's environment to suppress Finished and Waiting
 notifications for Claude Code and Codex. Permission prompts and notification cleanup
-still work. The Agent Workflow Herdr role templates set this for workers; the coordinator
-stays outside quiet mode and delivers the final summary once the whole task is done.
+still work. Quiet and headless Claude Code sessions silently clear pending requests
+and notices when a turn ends with no background tasks. The Agent Workflow Herdr role
+templates set quiet mode for workers so the coordinator delivers the final summary.
 
 - **Clicking a notification opens its session**: Terminal and iTerm2 select the exact
   tab. Ghostty (1.3 or later) focuses the terminal whose working directory is the folder
@@ -189,7 +190,10 @@ stays outside quiet mode and delivers the final summary once the whole task is d
   notification goes away once the tool finishes and the next queued request appears.
   A denial there sends no completion event. For the coordinator, the next prompt
   or turn end clears the request. For a subagent, it can stay until background work
-  ends, the request times out (about 590 s) or the session ends.
+  ends, the request times out (about 590 s) or the session ends. While pending,
+  it hides that same subagent's next request until answered, cleared or timed out.
+  Other agents' requests and notices leave its timed-out notice in place. A matching
+  tool completion, a new request from that subagent or session cleanup removes it.
 - Answering needs an unlocked Mac, so nothing can be approved from the lock screen.
 - Notifications are grouped per repository, play Glass when input is needed or
   Tink for Finished and Waiting for your reply (once per entry), and

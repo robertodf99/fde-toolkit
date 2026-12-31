@@ -89,7 +89,7 @@ public struct AgentCore: Sendable {
             if envelope.client != .codex, agentID != nil || summary.origin == .subagent {
                 entry.agent = .subagent(agentID)
             }
-            store.add(entry)
+            add(entry)
             requests[envelope.id] = (connection, envelope)
             requestOnConnection[connection] = envelope.id
             if kind == .permission, envelope.client != .codex, let tool = envelope.toolCall {
@@ -108,10 +108,14 @@ public struct AgentCore: Sendable {
                 ? releaseLiveRequests(of: note.sessionID, keepSubagents: backgroundWork) : []
             guard !store.isPaused(now: now), notificationsAllowed, note.kind == .waiting || note.kind == .finished
             else {
+                // A paused agent posts no Finished entry to replace subagent timeouts.
+                if note.kind == .finished && !backgroundWork {
+                    store.clear(sessionID: note.sessionID) { $0 != .main }
+                }
                 return released
             }
             if backgroundWork {
-                store.clear(sessionID: note.sessionID, keepSubagents: true)
+                store.clear(sessionID: note.sessionID) { $0 == .main }
                 return released
             }
             let title = note.kind == .finished ? "Finished" : "Waiting for your reply"
@@ -121,12 +125,12 @@ public struct AgentCore: Sendable {
                     kind: note.kind, title: title, description: note.message, tags: [],
                     origin: nil),
                 project: note.project, terminal: note.terminal, sessionFolder: note.sessionFolder, client: note.client)
-            store.add(entry)
+            add(entry)
             return released
 
         case .clear(let sessionID, let keepSubagents):
             let released = releaseLiveRequests(of: sessionID, keepSubagents: keepSubagents == true)
-            store.clear(sessionID: sessionID, keepSubagents: keepSubagents == true)
+            store.clear(sessionID: sessionID) { keepSubagents != true || $0 == .main }
             return released
 
         case .resolved(let sessionID, let tool, let input):
@@ -165,12 +169,12 @@ public struct AgentCore: Sendable {
 
     /// The peer closed `connection` (hook exited or was killed).
     public mutating func connectionClosed(_ connection: ConnectionID, now: Date) -> [Effect] {
-        guard let id = requestOnConnection.removeValue(forKey: connection) else { return [] }
-        requests[id] = nil
-        awaitingTools.removeAll { $0.id == id }
-        forgetQuestions(id)
-        if store.entries.first(where: { $0.id == id })?.state == .timedOut { return [] }
-        store.remove(id: id)
+        guard let id = requestOnConnection[connection] else { return [] }
+        let entry = store.entries.first { $0.id == id }
+        let timedOut = entry?.state == .timedOut
+        // A late completion can still retire a subagent's timed-out notice.
+        _ = takeRequest(id, awaitingCompletion: timedOut && entry?.agent != .main)
+        if !timedOut { store.remove(id: id) }
         return []
     }
 
@@ -265,12 +269,18 @@ public struct AgentCore: Sendable {
         store.resume()
     }
 
+    private mutating func add(_ entry: PendingStore.Entry) {
+        let replaced = store.add(entry)
+        if !replaced.isEmpty { awaitingTools.removeAll { replaced.contains($0.id) } }
+    }
+
     private mutating func takeRequest(_ id: UUID, awaitingCompletion: Bool = false) -> (
         connection: ConnectionID, envelope: RequestEnvelope
     )? {
+        // Opening a timed-out notice must forget the match even after disconnect.
+        if !awaitingCompletion { awaitingTools.removeAll { $0.id == id } }
         guard let request = requests.removeValue(forKey: id) else { return nil }
         requestOnConnection[request.connection] = nil
-        if !awaitingCompletion { awaitingTools.removeAll { $0.id == id } }
         forgetQuestions(id)
         return request
     }

@@ -144,7 +144,7 @@ private struct Harness {
 
 @MainActor
 @Suite struct AgentControllerTests {
-    @Test func eachAgentHasItsOwnQueueWithinASession() async {
+    @Test(arguments: [false, true]) func eachAgentHasItsOwnQueueWithinASession(legacy: Bool) async {
         let h = Harness()
         func worker(_ id: String) -> RequestEnvelope {
             var r = request()
@@ -153,10 +153,11 @@ private struct Harness {
             return r
         }
         var first = worker("one")
-        first.oversizedAgentID = "one"
+        first.oversizedAgentID = legacy ? nil : "one"
         first.toolCall = nil
         first.input = .null
-        let queued = worker("one")
+        var queued = worker("one")
+        if legacy { queued.toolCall = nil }
         let main = request()
         let other = worker("two")
         let (connection, _) = await h.send(.request(first))

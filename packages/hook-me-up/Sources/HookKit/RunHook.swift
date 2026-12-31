@@ -41,12 +41,18 @@ public func runHook(
             socketPath: socketPath,
             client: client)
     case .finished:
-        guard environment["HOOK_ME_UP_QUIET"] != "1", input.hookEventName == "Stop", !headless else { return nil }
+        guard input.hookEventName == "Stop" else { return nil }
+        let backgroundWork = client == .claude && input.raw["background_tasks"]?.arrayValue?.isEmpty == false
+        if environment["HOOK_ME_UP_QUIET"] == "1" || headless {
+            if client == .claude && !backgroundWork {
+                fireAndForget(.clear(sessionID: input.sessionID), socketPath: socketPath)
+            }
+            return nil
+        }
         if client == .codex, CodexTranscript.suppressesFinished(transcriptPath: input.transcriptPath) { return nil }
         notify(
             input, kind: .finished, sessionFolder: folder, herdrTerminal: herdrTerminal, t3ThreadID: t3ThreadID,
-            socketPath: socketPath, client: client,
-            backgroundWork: client == .claude && input.raw["background_tasks"]?.arrayValue?.isEmpty == false)
+            socketPath: socketPath, client: client, backgroundWork: backgroundWork)
     case .clear:
         let keepSubagents = client == .claude && input.hookEventName == "UserPromptSubmit"
         fireAndForget(

@@ -1,7 +1,7 @@
 import Foundation
 
 /// The entries the agent shows (one native notification each) and the rules around
-/// them: order, replacement per session, timing out and pause. A value type with
+/// them: order, replacement per agent and session, timing out and pause. A value type with
 /// explicit times, so it is fully testable.
 public struct PendingStore: Sendable {
     /// One request or heads-up shown to the user.
@@ -60,8 +60,8 @@ public struct PendingStore: Sendable {
         /// with that connection closing, or when the agent releases them (the session moved
         /// on, notifications turned off).
         var isBlocking: Bool { kind == .permission || kind == .question || kind == .plan }
-        /// Still tied to a live hook. A timed-out entry is only a heads-up: its hook is
-        /// gone, so it goes away with the session's waiting/finished entries.
+        /// Only a live hook can accept a decision. A timed-out entry is a heads-up
+        /// that can outlast the main agent's turn when it belongs to a subagent.
         package var isLive: Bool { isBlocking && state != .timedOut }
     }
 
@@ -72,15 +72,24 @@ public struct PendingStore: Sendable {
     /// Creates an empty store.
     public init() {}
 
-    /// Appends `entry` (existing entries never move). The session's earlier waiting,
-    /// finished and timed-out entries are replaced by it.
-    mutating func add(_ entry: Entry) {
-        entries.removeAll { $0.id != entry.id && $0.sessionID == entry.sessionID && !$0.isLive }
+    /// Replace this agent's heads-ups, or the whole session's for Finished.
+    /// Return displaced ids so the core can discard their completion matches.
+    @discardableResult
+    mutating func add(_ entry: Entry) -> Set<UUID> {
+        var replaced: Set<UUID> = []
+        entries.removeAll { old in
+            guard old.id != entry.id, old.sessionID == entry.sessionID, !old.isLive,
+                entry.kind == .finished || old.agent == entry.agent
+            else { return false }
+            replaced.insert(old.id)
+            return true
+        }
         if let index = entries.firstIndex(where: { $0.id == entry.id }) {
             entries[index] = entry
         } else {
             entries.append(entry)
         }
+        return replaced
     }
 
     /// Removes the entry with `id`, if any.
@@ -88,12 +97,10 @@ public struct PendingStore: Sendable {
         entries.removeAll { $0.id == id }
     }
 
-    /// The session moved on (new prompt, session end): drop its waiting/finished and
-    /// timed-out entries. Live permission/question/plan entries are not cleared here:
-    /// `AgentCore` first answers their hooks (`.paused`) and removes them, so a request
-    /// never disappears while its hook still waits for an answer.
-    mutating func clear(sessionID: String, keepSubagents: Bool = false) {
-        entries.removeAll { $0.sessionID == sessionID && !$0.isLive && (!keepSubagents || $0.agent == .main) }
+    /// Drop heads-ups for the selected agents in this session. `AgentCore` first
+    /// releases the corresponding live hooks with `.paused` and removes their entries.
+    mutating func clear(sessionID: String, matching matches: (Entry.Agent) -> Bool = { _ in true }) {
+        entries.removeAll { $0.sessionID == sessionID && !$0.isLive && matches($0.agent) }
     }
 
     /// The hook gave up: the entry stays as a heads-up but can no longer be decided.
