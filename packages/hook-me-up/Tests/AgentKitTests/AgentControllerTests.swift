@@ -144,6 +144,37 @@ private struct Harness {
 
 @MainActor
 @Suite struct AgentControllerTests {
+    @Test func eachAgentHasItsOwnQueueWithinASession() async {
+        let h = Harness()
+        func worker(_ id: String) -> RequestEnvelope {
+            var r = request()
+            r.summary.origin = .subagent
+            r.toolCall = ToolCall(name: "Bash", agentID: id)
+            return r
+        }
+        var first = worker("one")
+        first.oversizedAgentID = "one"
+        first.toolCall = nil
+        first.input = .null
+        let queued = worker("one")
+        let main = request()
+        let other = worker("two")
+        let (connection, _) = await h.send(.request(first))
+        _ = await h.send(
+            .notify(
+                NotifyEnvelope(
+                    sessionID: "s1", project: acme, kind: .finished, message: "", terminal: hint, backgroundWork: true))
+        )
+        _ = await h.send(.clear(sessionID: "s1", keepSubagents: true))
+        #expect(h.presenter.removed.isEmpty)
+        #expect(!connection.isClosed)
+        for r in [queued, main, other] { _ = await h.send(.request(r)) }
+        #expect(h.presenter.posted.map(\.identifier) == [first, main, other].map { $0.id.uuidString })
+        await h.respond(.action("approve"), to: first.id)
+        #expect(connection.sent == [decided(first.id, .approve)])
+        #expect(Set(h.presenter.visible.keys) == Set([queued, main, other].map { $0.id.uuidString }))
+    }
+
     @Test func simultaneousPermissionsArePostedInArrivalOrderAsEachIsAnswered() async {
         let h = Harness()
         let requests = [request(), request(), request()]

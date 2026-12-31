@@ -12,10 +12,9 @@ public typealias ConnectionID = Int
 /// - a request connection closing before a decision removes its entry (the hook was
 ///   interrupted, or its process is gone), except a timed-out entry, which stays as a
 ///   heads-up until the session moves on;
-/// - the session moving on (its Stop hook's `finished`, or `clear` from a new prompt or
-///   the session's end) releases its requests still waiting with `.paused` and removes
-///   them: Claude Code does not stop the hook when the request is answered in the
-///   terminal dialog, so without this it would wait until it times out;
+/// - session progress releases stale requests with `.paused`. Claude Code leaves the
+///   hook waiting after a terminal answer. A new Claude prompt or a Stop with background
+///   work only signals progress for the main agent;
 /// - fire-and-forget connections (notify, clear, resolved) never remove anything when
 ///   they close; their messages release requests on session progress or tool completion;
 /// - while paused, requests get `.paused` at once and notifications are dropped; so does a
@@ -45,7 +44,7 @@ public struct AgentCore: Sendable {
     private var requestOnConnection: [ConnectionID: UUID] = [:]
 
     // Retain approved calls until their completion, so a late PostToolUse
-    // cannot consume the next identical permission. Clear/Finished discard the history.
+    // cannot consume the next identical permission. Discard history only for agents that moved on.
     private struct AwaitingTool: Sendable {
         var id: UUID
         var sessionID: String
@@ -83,9 +82,13 @@ public struct AgentCore: Sendable {
                 [.permission, .question, .plan].contains(envelope.summary.kind) ? envelope.summary.kind : .permission
             var summary = envelope.summary
             summary.kind = kind
-            let entry = PendingStore.Entry(
+            var entry = PendingStore.Entry(
                 id: envelope.id, sessionID: envelope.sessionID, kind: kind, summary: summary, project: envelope.project,
                 terminal: envelope.terminal, sessionFolder: envelope.sessionFolder, client: envelope.client)
+            let agentID = envelope.toolCall?.agentID ?? envelope.oversizedAgentID
+            if envelope.client != .codex, agentID != nil || summary.origin == .subagent {
+                entry.agent = .subagent(agentID)
+            }
             store.add(entry)
             requests[envelope.id] = (connection, envelope)
             requestOnConnection[connection] = envelope.id
@@ -99,9 +102,16 @@ public struct AgentCore: Sendable {
 
         case .notify(let note):
             // Released even while paused or without notifications: only the heads-up is dropped.
-            let released = note.kind == .finished ? releaseLiveRequests(of: note.sessionID) : []
+            let backgroundWork = note.kind == .finished && note.client != .codex && note.backgroundWork == true
+            let released =
+                note.kind == .finished
+                ? releaseLiveRequests(of: note.sessionID, keepSubagents: backgroundWork) : []
             guard !store.isPaused(now: now), notificationsAllowed, note.kind == .waiting || note.kind == .finished
             else {
+                return released
+            }
+            if backgroundWork {
+                store.clear(sessionID: note.sessionID, keepSubagents: true)
                 return released
             }
             let title = note.kind == .finished ? "Finished" : "Waiting for your reply"
@@ -114,9 +124,9 @@ public struct AgentCore: Sendable {
             store.add(entry)
             return released
 
-        case .clear(let sessionID):
-            let released = releaseLiveRequests(of: sessionID)
-            store.clear(sessionID: sessionID)
+        case .clear(let sessionID, let keepSubagents):
+            let released = releaseLiveRequests(of: sessionID, keepSubagents: keepSubagents == true)
+            store.clear(sessionID: sessionID, keepSubagents: keepSubagents == true)
             return released
 
         case .resolved(let sessionID, let tool, let input):
@@ -220,9 +230,12 @@ public struct AgentCore: Sendable {
     /// The session moved on, so its requests still waiting were answered in the terminal
     /// (or are no longer asked): each hook gets `.paused` and prints nothing, and the
     /// entries go. Timed-out entries are left to the store (their hook already gave up).
-    private mutating func releaseLiveRequests(of sessionID: String) -> [Effect] {
-        let effects = release(store.entries.filter { $0.sessionID == sessionID && $0.isLive })
-        awaitingTools.removeAll { $0.sessionID == sessionID }
+    private mutating func releaseLiveRequests(of sessionID: String, keepSubagents: Bool) -> [Effect] {
+        let effects = release(
+            store.entries.filter {
+                $0.sessionID == sessionID && $0.isLive && (!keepSubagents || $0.agent == .main)
+            })
+        awaitingTools.removeAll { $0.sessionID == sessionID && (!keepSubagents || $0.tool.agentID == nil) }
         return effects
     }
 

@@ -7,13 +7,10 @@ import Foundation
 public enum WireMessage: Codable, Equatable, Sendable {
     /// Hook → agent: a request that waits for a decision.
     case request(RequestEnvelope)
-    /// Hook → agent: a heads-up (waiting, finished). `finished` (the Stop hook) also
-    /// releases the session's requests still waiting, with `.paused`: they were answered
-    /// in the terminal, and Claude Code does not stop their hooks.
+    /// Hook → agent: a heads-up or a Claude Stop with background work still running.
     case notify(NotifyEnvelope)
-    /// Hook → agent: the session moved on (new prompt, session end); drop its heads-ups
-    /// and release its requests still waiting, with `.paused`.
-    case clear(sessionID: String)
+    /// Hook → agent: clear the session, keeping subagent requests on a new Claude prompt.
+    case clear(sessionID: String, keepSubagents: Bool? = nil)
     /// Claude hook → agent: retire the oldest matching permission without a decision.
     case resolved(sessionID: String, tool: ToolCall, input: JSONValue)
     /// Hook → agent: the hook gave up waiting for request `id`.

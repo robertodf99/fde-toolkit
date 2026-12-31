@@ -16,11 +16,13 @@ public struct NotifyEnvelope: Codable, Equatable, Sendable {
     public var sessionFolder: String?
     /// Optional source label; absent for Claude and older hooks.
     public var client: HookClient?
+    /// True for a Claude Stop while background tasks are still running.
+    public var backgroundWork: Bool?
 
     /// Creates a heads-up.
     public init(
         sessionID: String, project: ProjectInfo, kind: EntryKind, message: String, terminal: TerminalHint,
-        sessionFolder: String? = nil, client: HookClient? = nil
+        sessionFolder: String? = nil, client: HookClient? = nil, backgroundWork: Bool? = nil
     ) {
         self.sessionID = sessionID
         self.project = project
@@ -29,5 +31,6 @@ public struct NotifyEnvelope: Codable, Equatable, Sendable {
         self.terminal = terminal
         self.sessionFolder = sessionFolder
         self.client = client
+        self.backgroundWork = backgroundWork
     }
 }

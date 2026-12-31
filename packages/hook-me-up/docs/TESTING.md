@@ -13,10 +13,15 @@ make signing-check # ad-hoc and identity signing, in a temporary folder
 make editor-extension-check  # the editor extension's JavaScript with a stand-in for VS Code (needs node)
 ```
 
-`AgentControllerTests` cover per-session request queues: arrival order, sound on
-promotion after an answer, close or timeout, mixed permissions/questions/plans,
-independent sessions, unaffected heads-ups, and release of the whole queue on
-Clear or Finished without posting the pending notifications.
+`AgentControllerTests` cover independent queues for each agent and session, including
+oversized permissions, arrival order, promotion with sound after an answer, close or
+timeout, mixed permissions/questions/plans and cleanup without posting queued requests.
+
+`BackgroundWorkTests` pass synthetic hook events through a private socket to check
+which requests and completion matches survive Claude Stop and UserPromptSubmit.
+They cover shell and subagent tasks, absent, malformed and empty task lists, ignored
+crons, timeout, SessionEnd, pause, quiet and headless runs, and unchanged Codex
+behavior. `WireFieldTests` check older hooks and agents in both directions.
 
 `ResolvedHookTests` exercise real permission hooks and the socket-backed controller:
 PostToolUse and PostToolUseFailure remove the first notification, let its hook exit
@@ -241,10 +246,11 @@ version emits live.
 | 6 | Two questions, the second multi-select | "Question 1 of 2" → answer → "Question 2 of 2" appears (no second sound) with numbered options → Reply… "1, 3" → Claude reports both answers (multi-select joined with ", "). Reply "9" first → the question comes back with "⚠︎ Reply with option numbers, e.g. 1, 3" and nothing is sent. |
 | 6b | Three questions: answer the first two (including a multi-select), then click the third notification; repeat with no answers | After two answers, the terminal comes forward and Claude receives a deny message listing those answers and asking only the third question again in the terminal. With no answers, the hook prints nothing and the original terminal dialog appears. |
 | 7 | Plan mode (`ExitPlanMode`): Approve plan; another time Request changes… with text; once with empty text | "project · Plan to approve" with Glass on the first post, body = plan title and first lines. Approve → Claude leaves plan mode and proceeds. Request changes → Claude stays in plan mode and revises with your text. Empty text → the notification comes back, nothing sent. |
-| 8 | Answer in the terminal while the notification shows | The notification disappears when the session finishes its turn (or with the next prompt); it does not become "Timed out" (when the turn ends within ~590 s of the request; a longer turn shows "Timed out" until the turn ends or, while paused, until the next prompt); no second decision. The log says `released 1 waiting request`. Claude Code leaves the answered hook waiting: queued notifications wait for its ~590 s timeout while the terminal shows the next dialogs; turn completion or a new prompt releases the whole queue. Known limitation: a background subagent's request shares its parent's session id, so it is withdrawn the same way if the main turn ends or a new prompt is sent before it is answered; it is then answered in the terminal (nothing is decided). |
+| 8 | Answer a main-agent permission in the terminal | Tool completion removes the notification and promotes the next request. If denied, the next Stop or prompt releases the hook unless it already timed out. No second decision is sent. |
+| 8b | Leave a background subagent permission pending while the coordinator stops, another task completes and a new prompt arrives | The request stays visible and answerable alongside the main agent's and another subagent's requests. Approve it in the terminal and check that tool completion removes it. Repeat with a terminal denial and expect cleanup when background work ends, the hook times out or the session ends. |
 | 9 | Clear the notification (Notification Center → Clear) without answering | Nothing is decided; the terminal dialog still works. |
-| 10 | Wait 10 minutes on a request nobody answers | At ~590 s it becomes "project · Timed out" (silent, "Answer in the terminal: …"); the terminal dialog still works; it goes away with the session's next prompt. |
-| 10b | Parallel tool calls in one session, with both Banners and Alerts; a second session at the same time | One request notification per session at a time; answering each notification shows the next with sound, while the second session notifies independently. |
+| 10 | Wait 10 minutes on a main-agent request nobody answers | At ~590 s it becomes "project · Timed out" (silent, "Answer in the terminal: …"); the terminal dialog still works; it goes away with the session's next prompt. |
+| 10b | Parallel tool calls in one session, with both Banners and Alerts; a second session at the same time | One request per agent in each session. Answering a notification shows the next from that agent with sound. Other agents and sessions notify independently. |
 
 Each queued hook's timeout runs from arrival; a request timing out while queued appears only as a silent "Timed out" heads-up.
 
@@ -252,7 +258,8 @@ Each queued hook's timeout runs from arrival; a request timing out while queued 
 
 | # | Check | Expected |
 |---|---|---|
-| 11 | A session finishes a turn (`Stop`) | "project · Finished" with a one-line gist, Tink sound, no buttons; clicking it opens the session; replaced by that session's next entry; removed when you type a new prompt or the session ends. Headless runs (`claude -p`) send nothing. |
+| 11 | The coordinator finishes a turn with no background tasks (`Stop`) | "project · Finished" with a one-line gist, Tink sound, no buttons; clicking it opens the session; replaced by that session's next entry; removed when you type a new prompt or the session ends. Headless runs (`claude -p`) send nothing. |
+| 11b | Run two background subagents, then repeat with a long-running shell task | No Finished while any task remains, even if a subagent wakes the coordinator. Expect Finished on the first Stop with an empty task list. |
 | 12 | MCP form (`elicitation_dialog`) | "project · Waiting for your reply" with the Tink sound; removed by the next prompt. |
 | 13 | Several projects at once, including two repositories with the same folder name and a worktree of one of them | Notifications grouped per repository (one stack each in Notification Center); the worktree joins its repository's stack; same-named repositories are not mixed. |
 

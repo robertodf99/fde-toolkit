@@ -45,10 +45,12 @@ public func runHook(
         if client == .codex, CodexTranscript.suppressesFinished(transcriptPath: input.transcriptPath) { return nil }
         notify(
             input, kind: .finished, sessionFolder: folder, herdrTerminal: herdrTerminal, t3ThreadID: t3ThreadID,
-            socketPath: socketPath,
-            client: client)
+            socketPath: socketPath, client: client,
+            backgroundWork: client == .claude && input.raw["background_tasks"]?.arrayValue?.isEmpty == false)
     case .clear:
-        fireAndForget(.clear(sessionID: input.sessionID), socketPath: socketPath)
+        let keepSubagents = client == .claude && input.hookEventName == "UserPromptSubmit"
+        fireAndForget(
+            .clear(sessionID: input.sessionID, keepSubagents: keepSubagents ? true : nil), socketPath: socketPath)
     }
     return nil
 }
@@ -92,6 +94,7 @@ private func requestDecision(
         // Too big for one frame (e.g. a huge Write): send it without the raw input, which
         // cannot be matched without it; the summary still describes the request.
         envelope.input = .null
+        envelope.oversizedAgentID = envelope.toolCall?.agentID
         envelope.toolCall = nil  // Missing raw input cannot safely match a completion.
         guard (try? connection.send(.request(envelope))) != nil else { return nil }
     } catch {
@@ -119,7 +122,7 @@ private func requestDecision(
 private func notify(
     _ input: HookInput, kind: EntryKind, sessionFolder: String, herdrTerminal: String?, t3ThreadID: String?,
     socketPath: URL,
-    client: HookClient
+    client: HookClient, backgroundWork: Bool = false
 ) {
     let project = ProjectInfo.resolve(cwd: URL(fileURLWithPath: input.cwd), fileSystem: LocalFileSystem())
     let summary = Summarizer.summarize(input, project: project, home: HookMeUpPaths.homeDirectory.path)
@@ -130,7 +133,7 @@ private func notify(
                 message: summary.description,
                 terminal: terminalHint(herdrTerminal: herdrTerminal, t3ThreadID: t3ThreadID),
                 sessionFolder: sessionFolder,
-                client: client == .codex ? .codex : nil)),
+                client: client == .codex ? .codex : nil, backgroundWork: backgroundWork ? true : nil)),
         socketPath: socketPath)
 }
 

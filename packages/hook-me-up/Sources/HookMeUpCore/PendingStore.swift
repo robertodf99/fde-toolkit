@@ -14,6 +14,13 @@ public struct PendingStore: Sendable {
             case timedOut
         }
 
+        // Older oversized requests identify a subagent only by its origin tag.
+        package enum Agent: Hashable, Sendable {
+            case main
+            case subagent(String?)
+        }
+
+        package var agent: Agent = .main
         /// The request id (or a fresh id for waiting/finished heads-ups).
         public var id: UUID
         /// The Claude Code session the entry belongs to.
@@ -55,7 +62,7 @@ public struct PendingStore: Sendable {
         var isBlocking: Bool { kind == .permission || kind == .question || kind == .plan }
         /// Still tied to a live hook. A timed-out entry is only a heads-up: its hook is
         /// gone, so it goes away with the session's waiting/finished entries.
-        var isLive: Bool { isBlocking && state != .timedOut }
+        package var isLive: Bool { isBlocking && state != .timedOut }
     }
 
     /// All entries in arrival order.
@@ -85,8 +92,8 @@ public struct PendingStore: Sendable {
     /// timed-out entries. Live permission/question/plan entries are not cleared here:
     /// `AgentCore` first answers their hooks (`.paused`) and removes them, so a request
     /// never disappears while its hook still waits for an answer.
-    mutating func clear(sessionID: String) {
-        entries.removeAll { $0.sessionID == sessionID && !$0.isLive }
+    mutating func clear(sessionID: String, keepSubagents: Bool = false) {
+        entries.removeAll { $0.sessionID == sessionID && !$0.isLive && (!keepSubagents || $0.agent == .main) }
     }
 
     /// The hook gave up: the entry stays as a heads-up but can no longer be decided.

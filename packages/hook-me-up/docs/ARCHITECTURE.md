@@ -33,7 +33,9 @@ target with the same name plus `Tests`.
    `request` with a fresh id, then waits (at most the handler timeout minus 10 s).
 3. The agent reads the frame, checks notification permission, and `AgentCore` adds an
    entry. `NativeNotification` turns the entry into a `NotificationSpec` (title, body,
-   category, buttons); the agent posts what changed through `NotificationPresenting`.
+   category, buttons). `AgentController` posts changes through `NotificationPresenting`.
+   It shows the oldest live request per session and agent, plus heads-ups. The main
+   agent has no agent id. Each Claude subagent gets its own queue within that session.
 4. The user taps a button, replies or clicks. The response becomes a
    `NotificationOutcome`: a decision, an answer to the current question (several
    questions are asked one at a time), a hint, or Open session. `AgentCore` sends one
@@ -106,26 +108,37 @@ notification retain their match until completion so a late event cannot retire a
 subsequent identical request; session cleanup discards that history. A terminal
 handoff drops its match immediately because the terminal may deny the request and
 emit no completion; it must not consume a later identical request's completion.
-Oversized requests sent without raw input cannot match safely and retain the fallback
-cleanup.
+Oversized requests omit both raw input and `toolCall`, so they cannot match safely.
+They carry `oversizedAgentID` for queueing and cleanup. Older requests with only the
+subagent origin tag share a separate queue for unidentified subagents. Codex requests
+always use the main queue.
 
 Claude's [hook reference](https://code.claude.com/docs/en/hooks#posttoolusefailure)
 excludes permission denials before execution from completion events. `PermissionDenied`
 only covers automatic-classifier denials, not a user denying a permission dialog.
-Those requests retain the fallback: on `Stop`
-(`notify` finished), `UserPromptSubmit` or `SessionEnd` (`clear`), the agent answers
-each of that session's requests still waiting with `.paused` (the hook prints nothing),
-closes the connection and removes the entry and its notification. No second decision
-is ever sent, and no "Timed out" heads-up follows when the turn ends within ~590 s of
-the request (a longer turn shows one until the turn ends or, while paused, until the
-next prompt). This happens even while paused; `waiting` releases nothing. A request
-connection that closes first (the hook is interrupted or its session process exits)
-also removes its entry.
+When no completion arrives, session progress releases stale hooks with `.paused`,
+closes their connections and removes their entries without a second decision.
+A request connection that closes first also removes its live entry.
 
-Known limitation: a request from a background subagent shares its parent's session id.
-If the main turn ends or a new prompt is sent while that request is still unanswered,
-its notification is withdrawn and it has to be answered in the terminal (fail-open:
-nothing is decided).
+- Claude `Stop` sends `notify` with kind `finished`. Any non-empty `background_tasks`
+  array sets `backgroundWork`, including a lone shell task. The agent releases only
+  the main agent's live requests and posts no Finished entry. An empty, missing or
+  non-array value releases the whole session and posts Finished as usual.
+  `session_crons` has no effect.
+- Claude `UserPromptSubmit` sends `clear` with `keepSubagents`, including when a
+  task notification wakes the coordinator. It clears main requests and heads-ups
+  while preserving live and timed-out subagent requests. Both this prompt and a
+  background Stop preserve subagent completion history and discard main history.
+- `SessionEnd` clears everything in that session. Codex cleanup is unchanged.
+  The new wire fields are optional. Older agents ignore them and older hooks omit
+  them, retaining session-wide cleanup.
+- Quiet and headless Claude hooks send no Stop message at all. Clear and completion
+  events still reach the agent. A paused agent still releases hooks on progress but
+  posts no heads-ups. A waiting notification releases nothing.
+
+A subagent permission denied elsewhere can remain pending until a Stop reports no
+background work, the hook times out (about 590 s) or the session ends. A timed-out
+request is only a heads-up and cannot be answered through the app.
 
 `hook-me-up-setup doctor` and `hook-me-up-setup notifications` send a `statusQuery` on
 the same socket (same client, UID check and framing). The agent answers with one

@@ -26,6 +26,34 @@ private func header(_ length: UInt32) -> Data {
         #expect(Set(summaryObject.keys) == ["kind", "title", "description", "tags", "origin"])
     }
 
+    @Test func progressFieldsAreOptionalForBothPeers() throws {
+        struct OldNote: Codable, Equatable {
+            var sessionID: String
+            var project: ProjectInfo
+            var kind: EntryKind
+            var message: String
+            var terminal: TerminalHint
+        }
+        enum OldMessage: Codable, Equatable {
+            case notify(OldNote)
+            case clear(sessionID: String)
+        }
+        let oldStop = OldMessage.notify(
+            OldNote(sessionID: "s", project: project, kind: .finished, message: "", terminal: terminal))
+        let oldPrompt = OldMessage.clear(sessionID: "s")
+        let encoder = JSONEncoder()
+        let decoder = JSONDecoder()
+        var note = NotifyEnvelope(sessionID: "s", project: project, kind: .finished, message: "", terminal: terminal)
+        #expect(try decoder.decode(WireMessage.self, from: encoder.encode(oldStop)) == .notify(note))
+        #expect(try decoder.decode(WireMessage.self, from: encoder.encode(oldPrompt)) == .clear(sessionID: "s"))
+
+        note.backgroundWork = true
+        let stop = WireMessage.notify(note)
+        let prompt = WireMessage.clear(sessionID: "s", keepSubagents: true)
+        #expect(try decoder.decode(OldMessage.self, from: encoder.encode(stop)) == oldStop)
+        #expect(try decoder.decode(OldMessage.self, from: encoder.encode(prompt)) == oldPrompt)
+    }
+
     /// The session folder is optional on the wire: messages from a hook without it still
     /// decode, and an agent that does not know it ignores it.
     @Test func sessionFolderIsOptionalOnTheWire() throws {

@@ -134,7 +134,12 @@ syntax; they are text checks, not a full TOML parser or a query of effective pol
 | asks a question with up to four options | `project · Question` | One action per option, then Reply… for your own answer |
 | asks a question with more options, or a multi-select one | `project · Question`, the options numbered in the body | Reply…: type `2`, `1, 3`, or an option's label |
 | wants a plan approved | `project · Plan to approve`, with the first lines of the plan | Approve plan, Request changes… (your text goes back to Claude) |
-| finishes a turn, or waits for a reply | `project · Finished` / `Waiting for your reply` | none |
+| finishes with no background tasks, or waits for a reply | `project · Finished` / `Waiting for your reply` | none |
+
+**Finished** means the Claude Code coordinator has ended its turn and Claude reports
+no background tasks. A subagent, a background dev server or any other long-running
+task holds Finished back until a later turn ends without background work. Older
+versions that omit the task list still notify at the end of each turn.
 
 Set `HOOK_ME_UP_QUIET=1` in a session's environment to suppress Finished and Waiting
 notifications for Claude Code and Codex. Permission prompts and notification cleanup
@@ -177,18 +182,18 @@ stays outside quiet mode and delivers the final summary once the whole task is d
   you hover the notification, so the most likely answer comes first.
 - Several questions arrive one at a time; Claude gets all the answers after the last.
   A reply that can't be understood brings the question back with a hint.
-- Requests within a session queue in arrival order, showing one permission,
-  question or plan notification at a time; different sessions can notify in parallel.
-  When you answer a permission in the terminal or in a host such as T3 Code, its
-  notification goes away once the tool finishes, and the next queued request appears.
-  A denial has no tool-completion event: its notification clears on the ~590 s timeout,
-  turn end, next prompt or session end. Questions and plans keep their existing flow.
+- Each agent in a session has its own queue. You see the oldest permission, question
+  or plan from each, so a waiting subagent doesn't block the coordinator or another
+  subagent. A new prompt leaves subagent requests answerable.
+- When you approve a permission in the terminal or a host such as T3 Code, its
+  notification goes away once the tool finishes and the next queued request appears.
+  A denial there sends no completion event. For the coordinator, the next prompt
+  or turn end clears the request. For a subagent, it can stay until background work
+  ends, the request times out (about 590 s) or the session ends.
 - Answering needs an unlocked Mac, so nothing can be approved from the lock screen.
 - Notifications are grouped per repository, play Glass when input is needed or
   Tink for Finished and Waiting for your reply (once per entry), and
-  disappear when the request is answered here, cancelled, or the session moves on. A
-  permission answered elsewhere goes away when its tool completes. Without a matching
-  completion event, it clears on timeout or when the session moves on.
+  disappear when the request is answered here, cancelled or cleared.
 - At launch, the app copies macOS's Glass and Tink into `~/Library/Sounds` as
   `HookMeUp-Glass.aiff` and `HookMeUp-Tink.aiff`, leaving existing files alone.
   If a copy is unavailable, the notification uses the default sound instead.

@@ -27,6 +27,8 @@ public struct RequestEnvelope: Codable, Equatable, Sendable {
 
     /// Optional Claude metadata for matching PostToolUse / PostToolUseFailure.
     public var toolCall: ToolCall?
+    /// Claude agent id when the request was too large to include toolCall.
+    public var oversizedAgentID: String?
 
     /// Creates a request.
     public init(
