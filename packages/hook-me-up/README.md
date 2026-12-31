@@ -189,11 +189,12 @@ templates set quiet mode for workers so the coordinator delivers the final summa
 - When you approve a permission in the terminal or a host such as T3 Code, its
   notification goes away once the tool finishes and the next queued request appears.
   A denial there sends no completion event. For the coordinator, the next prompt
-  or turn end clears the request. For a subagent, it can stay until background work
-  ends, the request times out (about 590 s) or the session ends. While pending,
-  it hides that same subagent's next request until answered, cleared or timed out.
-  Other agents' requests and notices leave its timed-out notice in place. A matching
-  tool completion, a new request from that subagent or session cleanup removes it.
+  or turn end clears the request. Interrupting Claude at a permission prompt skips
+  the Stop hook. A subagent request denied elsewhere or interrupted at the prompt
+  can stay until the next Stop with no background work, timeout (about 590 s) or
+  session end. While pending, it hides that same subagent's next request.
+  With a permanent background task, a timed-out subagent notice stays until you
+  click it, the tool completes, that subagent replaces it or the session ends.
 - Answering needs an unlocked Mac, so nothing can be approved from the lock screen.
 - Notifications are grouped per repository, play Glass when input is needed or
   Tink for Finished and Waiting for your reply (once per entry), and

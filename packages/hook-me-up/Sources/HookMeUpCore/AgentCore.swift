@@ -134,8 +134,7 @@ public struct AgentCore: Sendable {
             return released
 
         case .resolved(let sessionID, let tool, let input):
-            // Prefer a shared tool_use_id. Otherwise compare the entire input, oldest
-            // first, within the same session and agent. Conflicting ids never match.
+            // A shared tool_use_id wins even for a timed-out notice. Conflicting ids never match.
             let candidates = awaitingTools.indices.filter {
                 let candidate = awaitingTools[$0]
                 return candidate.sessionID == sessionID && candidate.tool.agentID == tool.agentID
@@ -144,11 +143,20 @@ public struct AgentCore: Sendable {
             let exact = tool.toolUseID.flatMap { id in
                 candidates.first { awaitingTools[$0].tool.toolUseID == id }
             }
-            let fallback = candidates.first {
-                let candidate = awaitingTools[$0]
-                return (tool.toolUseID == nil || candidate.tool.toolUseID == nil) && candidate.input == input
+            // Match pending and notification-approved calls in arrival order before timed-out notices.
+            func inputMatch() -> Int? {
+                let timedOut = Set(store.entries.lazy.filter { $0.state == .timedOut }.map(\.id))
+                var oldestTimeout: Int?
+                for index in candidates {
+                    let candidate = awaitingTools[index]
+                    guard tool.toolUseID == nil || candidate.tool.toolUseID == nil, candidate.input == input
+                    else { continue }
+                    if !timedOut.contains(candidate.id) { return index }
+                    if oldestTimeout == nil { oldestTimeout = index }
+                }
+                return oldestTimeout
             }
-            guard let index = exact ?? fallback else { return [] }
+            guard let index = exact ?? inputMatch() else { return [] }
             let matched = awaitingTools.remove(at: index)
             guard let entry = store.entries.first(where: { $0.id == matched.id }) else { return [] }
             return release([entry])

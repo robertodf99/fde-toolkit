@@ -37,6 +37,37 @@ private func permission(
         #expect(core.store.entries.map(\.id) == [second.id])
     }
 
+    @Test(arguments: [false, true])
+    func identicalQueuedCallsMatchBeforeATimedOutSubagentNotice(approveSecond: Bool) {
+        var core = AgentCore()
+        let tool = ToolCall(name: "Bash", agentID: "worker")
+        let first = permission(tool: tool)
+        let second = permission(tool: tool)
+        let third = permission(tool: tool)
+        _ = core.receive(.request(first), from: 1, now: now)
+        // The terminal denial emits no completion. Queue identical calls before timeout
+        // so their arrival does not replace the first call's timed-out notice.
+        _ = core.receive(.request(second), from: 2, now: now)
+        if approveSecond { _ = core.receive(.request(third), from: 3, now: now) }
+        _ = core.receive(.timedOut(id: first.id), from: 1, now: now)
+        _ = core.connectionClosed(1, now: now)
+
+        let completion = WireMessage.resolved(sessionID: "s1", tool: tool, input: command)
+        if approveSecond {
+            #expect(!core.resolve(id: second.id, .approve, now: now).isEmpty)
+            #expect(core.receive(completion, from: 4, now: now).isEmpty)
+            #expect(core.store.entries.map(\.id) == [first.id, third.id])
+        }
+        let target = approveSecond ? third : second
+        let connection = approveSecond ? 3 : 2
+        #expect(
+            core.receive(completion, from: 5, now: now) == [
+                .send(connection, .response(ResponseEnvelope(id: target.id, outcome: .paused))), .close(connection),
+            ])
+        #expect(core.store.entries.map(\.id) == [first.id])
+        #expect(core.store.entries.first?.state == .timedOut)
+    }
+
     @Test func sharedIDWinsOverOlderEqualInputAndAllowsChangedInput() {
         var core = AgentCore()
         let older = permission()

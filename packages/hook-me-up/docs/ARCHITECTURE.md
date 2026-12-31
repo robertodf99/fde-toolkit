@@ -98,11 +98,13 @@ Heads-ups (`notify` for waiting/finished, `clear` when the session moves on) and
 Claude's `resolved` mode are fire-and-forget. When the user answers in the terminal
 or a host UI instead, Claude Code does not stop the waiting permission hook.
 `PostToolUse` and `PostToolUseFailure` run `resolved` (3 s handler timeout, no stdout):
-the agent matches the oldest Claude permission by session, agent id, tool name and
-structural tool-input equality. A shared `tool_use_id` takes precedence; different
-ids never match. PermissionRequest currently omits that id. Unmatched events do
-nothing; questions, plans, Codex and older requests without matching metadata are
-unaffected. Matching releases the original hook with `.paused`, removes its entry
+the agent matches Claude permissions by session, agent id and tool name.
+A shared `tool_use_id` takes precedence. Different ids never match. For structurally
+equal inputs, pending and notification-approved calls match before timed-out
+notices, oldest first within each group. PermissionRequest currently omits that id.
+Unmatched events do nothing. Questions, plans, Codex and older requests without
+matching metadata are unaffected.
+Matching releases the original hook with `.paused`, removes its entry
 and notification and promotes the next queued request. Entries approved in the
 notification retain their match until completion so a late event cannot retire a
 subsequent identical request; session cleanup discards that history. A terminal
@@ -138,9 +140,10 @@ A request connection that closes first also removes its live entry.
   clears subagent notices when work ends without posting a heads-up. A waiting
   notification releases nothing.
 
-A subagent permission denied elsewhere can remain pending until a Stop reports no
-background work, the hook times out (about 590 s) or the session ends. Until answered,
-cleared or timed out, it hides the same subagent's next request.
+Claude skips `Stop` after a user interrupt. A subagent request interrupted at its
+permission prompt or denied elsewhere can remain pending until the next `Stop` with
+no background work, the hook times out (about 590 s) or the session ends. Until
+answered, cleared or timed out, it hides the same subagent's next request.
 
 A timed-out request is only a heads-up. After disconnect, only subagent notices
 retain their completion match, so a late `PostToolUse` can remove the notice.

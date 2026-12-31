@@ -31,8 +31,8 @@ PostToolUse and PostToolUseFailure remove the first notification, let its hook e
 with no output and post the second queued permission, including SDK/quiet sessions.
 After a terminal handoff/denial emits no completion, an identical second request
 still appears and its completion retires it with no hook output.
-`ResolvedPermissionTests` cover oldest-first structural matching, session/agent/tool
-isolation, shared and conflicting ids, late completion after notification approval,
+`ResolvedPermissionTests` cover oldest-first matching with timed-out notices last,
+session/agent/tool isolation, id conflicts, late completion after approval,
 denial followed by another identical request, session cleanup, and unchanged
 multi-question/plan flows. They verify that other agents leave timed-out subagent
 notices intact, a late completion retires them and discarded notices cannot consume
@@ -114,9 +114,11 @@ without opening real apps. Live notification clicks in two different Codex and T
 threads still need manual QA; repeat without `T3CODE_THREAD_ID` for T3's Codex sessions
 to exercise the database fallback, and check logs contain no ids.
 
-`RunHookTests` check that `HOOK_ME_UP_QUIET=1` sends no Finished or Waiting socket
-traffic for either client, while permission requests and cleanup still reach the app.
-Unset and other values preserve the usual notifications.
+`RunHookTests` and `BackgroundWorkTests` check that `HOOK_ME_UP_QUIET=1` suppresses
+Finished and Waiting notifications while permission requests still reach the app.
+Quiet Claude Stop sends a plain `clear` when no background tasks remain and nothing
+while tasks are running. Quiet Codex Stop sends nothing. Unset and other values
+preserve the usual notifications.
 
 `make editor-extension-check` runs `editor-extension/extension.js` under Node with a
 stand-in for the `vscode` module: the request checks (format, age, nonce, pids, file and
