@@ -27,7 +27,8 @@ flowchart TD
     D -->|"N2 · N3"| R["<b>reviewer</b><br/>Claude Opus 5.6, xhigh · fresh context, read-only"]
     D -->|"N0 · N1"| V
     R --> V["<b>Coordinator</b> verifies SHA, diff and evidence<br/>and marks ready when checks and review allow"]
-    V -.->|"findings or CI failures · same implementer,<br/>max 2 repair rounds"| I
+    V -.->|"N0 · coordinator fixes CI failures inline"| D
+    V -.->|"N1–N3 · findings or CI failures<br/>same implementer, max 2 repair rounds"| I
     V -.->|"still open after 2 rounds"| E(["Escalated to you"])
     V -->|"all required checks pass"| PR(["Ready PR · you merge"])
 

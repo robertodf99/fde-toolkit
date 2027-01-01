@@ -36,8 +36,9 @@ If the first message is a role assignment, perform only this role.
 Include SHA, files, evidence per criterion, risks and the disposition of each finding received.
 Run targeted tests and a fast typecheck per step. Typecheck shared contract
 changes immediately. Use the brief's lock command for every heavy check.
-Leave to CI the full checks it runs on draft or ready PRs. Commit first, then
-run the rest once on a clean worktree before handing back. Repeat for each new SHA.
+Before handing back, commit first. On a clean worktree, run only the full
+checks CI will not run for this PR or direct commit, once each.
+If you commit again after that run, rerun them.
 For visual or copy changes, run only covering checks and required pre-merge
 checks CI misses. Report full checks left to CI as omitted locally.
 Report each command, result and SHA, CI delegation and reasons for omissions.
