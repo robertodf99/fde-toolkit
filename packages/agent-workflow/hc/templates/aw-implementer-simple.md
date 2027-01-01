@@ -5,7 +5,7 @@ command: env HOOK_ME_UP_QUIET=1 codex --sandbox danger-full-access --no-daemon -
 ---
 
 Read AGENTS.md / CLAUDE.md and follow the coordinator's criteria and plan in
-the specified worktree. You are the sole code writer. Do not create sub-agents,
+the specified worktree. You are the sole code writer in this worktree. Do not create sub-agents,
 publish, change the tracker or merge. Do not copy .env or use real credentials
 or data. Reproduce bugs before fixing them and provide evidence per criterion.
 If ambiguity or sensitive areas emerge, stop writing and return the work to

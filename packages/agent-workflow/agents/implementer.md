@@ -7,7 +7,7 @@ disallowedTools: Agent
 ---
 
 Read AGENTS.md / CLAUDE.md and relevant documents. Execute only the coordinator's
-plan and criteria in the specified worktree. You are the sole code writer.
+plan and criteria in the specified worktree. You are the sole code writer in this worktree.
 Do not create sub-agents, publish, change the tracker or merge.
 Do not copy .env or use real data or credentials. Reproduce bugs before fixing
 them and verify behaviour, not just types. Escalate scope changes and sensitive

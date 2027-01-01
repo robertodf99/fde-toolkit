@@ -13,8 +13,8 @@ orchestrate agents.
 
 The coordinator is the user's session. The planner (high) and reviewer (xhigh) use **Claude Opus 5.6**; implementers use
 **Codex gpt-6.3-astra**: medium effort for mechanical work, high for normal work and xhigh for
-sensitive work. The canonical dispatch is [Herdr](references/herdr-hc.md): run the roles required by triage
-in order, one per phase, waiting for each result before the next. Native dispatch uses a single runtime as a
+sensitive work. Use [Herdr](references/herdr-hc.md) for the roles required by triage. Within each part,
+wait for each role's result before starting the next phase. Native dispatch uses a single runtime as a
 non-interactive fallback: `claude -p`, `codex exec` or unattended mode ("Herdr does not apply"). In an
 interactive session, Herdr missing or unresponsive = report a blocker, with no automatic fallback.
 
@@ -35,8 +35,8 @@ the user and existing approvals.
 
 ## Coordinator triage
 
-Read the brief and repo instructions first. Classify by observable criteria, not line count or tracker
-estimates:
+Read the brief and repo instructions first. Turn rough requests into a [brief](references/briefs.md).
+Classify by observable criteria, regardless of line count or tracker estimates.
 
 | Level | Condition | Execution |
 |---|---|---|
@@ -74,10 +74,10 @@ always this methodology's reviewer role. **Never executing-plans**: the coordina
 
 ## Execution limits
 
-Only one implementer writes; keep their session for feedback and later requests in the same PR, unless a
-new level needs another role. At most two repair rounds per request, persisted on resume. Each review uses
-fresh context and a stable diff; never while code changes. Do not replace the implementer or reset rounds
-to bypass the limit. When exhausted, escalate outstanding findings with evidence and an individual disposition.
+Only one implementer writes per worktree. Keep their session for feedback and later requests in the same PR
+unless a new level needs another role. Allow at most two repair rounds per request or [parallel part](references/parallel.md).
+Resuming or changing implementers never resets the count. Review only stable diffs with fresh context.
+At the limit, escalate each open finding with evidence and a disposition.
 
 Roles do not create agents, publish, change the tracker or merge. The coordinator must not initiate merge,
 deploy, release or closure either. Do not select tickets or queues automatically. Do not invent approvals: a

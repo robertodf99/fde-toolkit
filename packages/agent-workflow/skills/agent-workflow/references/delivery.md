@@ -2,8 +2,8 @@
 
 Use the authorised worktree and repo base. If one must be created, confirm the
 base from the project's instructions, not another profile. Avoid collisions with
-parallel work; only the implementer writes. Do not copy .env, secrets, credentials
-or real data. Any scope expansion goes back to the coordinator.
+parallel work. Only the assigned implementer writes in each worktree. Do not copy
+.env, secrets, credentials or real data. Any scope expansion goes back to the coordinator.
 
 ## Deliverable language
 
