@@ -60,8 +60,9 @@ The agent installs it as described in [INSTALL.md, step 2](../../INSTALL.md).
 
 ## Parallel work
 
-Use a separate coordinator session for each request. Within a request, one
-coordinator can give each [independent part](skills/agent-workflow/references/parallel.md)
+For separate requests, the coordinator asks you to open a second session.
+Otherwise it handles them serially. For one request with several independent
+parts (N3), one coordinator gives each [part](skills/agent-workflow/references/parallel.md)
 its own [brief](skills/agent-workflow/references/briefs.md), implementer, worktree,
 branch and PR. You merge one PR at a time.
 

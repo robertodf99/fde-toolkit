@@ -74,9 +74,11 @@ always this methodology's reviewer role. **Never executing-plans**: the coordina
 
 ## Execution limits
 
-Only one implementer writes per worktree. Keep their session for feedback and later requests in the same PR
-unless a new level needs another role. Allow at most two repair rounds per request or [parallel part](references/parallel.md).
-Resuming or changing implementers never resets the count. Review only stable diffs with fresh context.
+Apply the [machine limits](references/parallel.md) to every request, even a single task.
+Only one implementer writes per worktree. Use several only for parts that pass the
+[independence check](references/parallel.md#check-independence). Keep each implementer's session for feedback
+and later requests in the same PR unless a new level needs another role. Review stable diffs only, in fresh context.
+Allow at most two repair rounds per request or parallel part, even after resuming or changing implementers.
 At the limit, escalate each open finding with evidence and a disposition.
 
 Roles do not create agents, publish, change the tracker or merge. The coordinator must not initiate merge,
@@ -99,11 +101,9 @@ brief; if absent, roles apply this rule.
 With a ticket, read criteria, relationships and blockers from the tracker via MCP (e.g. Linear) and verify
 project identity. Only the coordinator changes the tracker, on user instructions or an explicit repo rule.
 
-Read [roles.md](references/roles.md) for models, contracts and permissions. In interactive sessions follow
-[Herdr](references/herdr-hc.md) and the optional overrides in `~/.config/agent-workflow/HERDR.md`. Each role
-appears under its parent in the sidebar agent list; inspect it with `terminal.peek` and convert it to a tab
-with `terminal.keep` if requested. If required Herdr is unavailable, report a blocker, with no native
-substitution.
+See [roles.md](references/roles.md) for models, contracts and permissions. Interactive sessions follow
+[Herdr](references/herdr-hc.md) and optional overrides in `~/.config/agent-workflow/HERDR.md`. Find roles
+under their parent in the sidebar. Use `terminal.peek` to inspect and `terminal.keep` for a requested tab.
 
 Native references: [Claude Code](references/claude-code.md) and [Codex](references/codex.md). This
 methodology authorises the models in roles.md for that dispatch. If you cannot delegate, declare the

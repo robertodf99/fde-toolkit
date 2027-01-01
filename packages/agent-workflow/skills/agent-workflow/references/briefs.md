@@ -12,6 +12,8 @@ Skip fields that do not apply.
 - **Context** — Include decisions, links or screenshots the agent cannot find in the repo.
 - **Target** — What measurable result counts as success?
 - **Check and evidence** — Give a pass/fail test and specify what to return.
+  For heavy checks, give implementers and reviewers the exact [lock command](parallel.md#share-machine-capacity)
+  for their platform with the check filled in.
 - **Scope** — Separate required work from optional improvements.
 - **Ownership** — Name the worktree, branch, files and [shared resources](parallel.md) assigned to this part.
 - **Limits** — State exclusions, constraints and when to escalate.

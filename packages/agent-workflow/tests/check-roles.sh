@@ -111,6 +111,17 @@ for name in ("briefs", "parallel"):
     ref = f"references/{name}.md"
     check(f"]({ref})" in skill.read_text() and (skill.parent / ref).is_file(),
           f"SKILL.md links to {ref}")
+limits = " ".join(skill.read_text().lower().split())
+check(bool(re.search(r"machine limits.{0,80}every request", limits)),
+      "SKILL.md applies machine limits to every request")
+check("one implementer writes per worktree" in limits and
+      bool(re.search(r"only for parts.{0,60}independence check", limits)),
+      "SKILL.md requires independence before using multiple implementers")
+briefs = skill.parent / "references/briefs.md"
+field = re.search(r"^- \*\*Check and evidence\*\*.*?(?=\n- |\n\n|\Z)",
+                  briefs.read_text() if briefs.is_file() else "", re.M | re.S)
+check(field and all(term in field[0] for term in ("heavy", "lock command", "implementers", "reviewers")),
+      "briefs pass the heavy-check lock command to implementers and reviewers")
 parallel = skill.parent / "references/parallel.md"
 rules = " ".join(parallel.read_text().lower().split()) if parallel.is_file() else ""
 check(all(term in rules for term in ("disjoint files", "migration", "schema", "design", "contract", "merged", "serial")),
