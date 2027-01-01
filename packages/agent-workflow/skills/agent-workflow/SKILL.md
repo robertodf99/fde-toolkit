@@ -35,8 +35,8 @@ the user and existing approvals.
 
 ## Coordinator triage
 
-Read the brief and repo instructions first. Turn rough requests into a [brief](references/briefs.md).
-Classify by observable criteria, regardless of line count or tracker estimates.
+Read the request and repo instructions first. Classify by observable criteria, regardless of line count or tracker estimates.
+Before dispatch, turn rough requests into a [brief](references/briefs.md). N0 inline edits need no brief.
 
 | Level | Condition | Execution |
 |---|---|---|
