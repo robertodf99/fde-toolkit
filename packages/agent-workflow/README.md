@@ -8,9 +8,10 @@ the five roles keep the same body in all three formats.
 
 ## How it works
 
-Your session is the coordinator: it triages the request, then dispatches only the
-roles that level needs, one at a time, waiting for each result. Models shown are the
-Herdr defaults; native dispatch uses the ones in [roles.md](skills/agent-workflow/references/roles.md).
+Your session coordinates the request, triages it and dispatches only the roles
+that level needs. Within each part, the coordinator waits for each role's result
+before the next phase. Models shown are the Herdr defaults. Native dispatch
+uses the ones in [roles.md](skills/agent-workflow/references/roles.md).
 
 ```mermaid
 flowchart TD
@@ -43,7 +44,7 @@ flowchart TD
 Amber: you · indigo: coordinator · orange: Claude roles · green: Codex roles.
 Triage picks the implementer: simple for N1, standard for N2–N3, sensitive for N3
 work in sensitive areas (auth, data, migrations, security, deployment).
-Only one implementer writes; roles never publish, merge or change the tracker.
+Only one implementer writes per worktree. Roles never publish, merge or change the tracker.
 
 | Level | Flow |
 |---|---|
@@ -56,6 +57,14 @@ N0–N2 do not invoke brainstorming or writing-plans. N3 activates them only
 for open design or more than one task, respectively. Superpowers must be
 installed for the selected practices; this package does not vendor or copy it.
 The agent installs it as described in [INSTALL.md, step 2](../../INSTALL.md).
+
+## Parallel work
+
+For separate requests, the coordinator asks you to open a second session.
+Otherwise it handles them serially. For one request with several independent
+parts (N3), one coordinator gives each [part](skills/agent-workflow/references/parallel.md)
+its own [brief](skills/agent-workflow/references/briefs.md), implementer, worktree,
+branch and PR. You merge one PR at a time.
 
 ## Quick start
 

@@ -3,6 +3,24 @@
 All cases use verification-before-completion. Repo skills can
 replace equivalent practices. No agents were launched for this test.
 
+## Parallel work
+
+- Two independent N2 requests arrive together. Ask the user to open a second
+  coordinator session or handle the requests serially. Each request keeps
+  its own implementer and fresh reviewer.
+- One request has two independent tasks with disjoint files, no shared schema
+  change or migration, settled design and merged contracts. Keep N3 for multiple
+  tasks. After planning and approval, one coordinator launches two implementers,
+  each with a separate worktree, branch, PR, fresh reviewer and two-round limit.
+- Both tasks need the same migration. Keep N3 and assign the shared migration
+  to `implementer-sensitive` first. Once the user merges it, check independence
+  again. Run the remaining parts in parallel only if they now qualify.
+- A fourth part is ready while three implementers are active across the machine.
+  Wait for a slot. Even with a free slot, defer it while three PRs from this
+  request await the user.
+
+## Levels
+
 | Assignment and explicit conditions | Level and literal reason | Roles | Additional skills | Expected evidence |
 |---|---|---|---|---|
 | Change a button's color, exact value and known location, one token | N0: one value with no behavior to discuss | Coordinator inline | None | Diff and visual color check |

@@ -13,8 +13,8 @@ orchestrate agents.
 
 The coordinator is the user's session. The planner (high) and reviewer (xhigh) use **Claude Opus 5.6**; implementers use
 **Codex gpt-6.3-astra**: medium effort for mechanical work, high for normal work and xhigh for
-sensitive work. The canonical dispatch is [Herdr](references/herdr-hc.md): run the roles required by triage
-in order, one per phase, waiting for each result before the next. Native dispatch uses a single runtime as a
+sensitive work. Use [Herdr](references/herdr-hc.md) for the roles required by triage. Within each part,
+wait for each role's result before starting the next phase. Native dispatch uses a single runtime as a
 non-interactive fallback: `claude -p`, `codex exec` or unattended mode ("Herdr does not apply"). In an
 interactive session, Herdr missing or unresponsive = report a blocker, with no automatic fallback.
 
@@ -35,8 +35,8 @@ the user and existing approvals.
 
 ## Coordinator triage
 
-Read the brief and repo instructions first. Classify by observable criteria, not line count or tracker
-estimates:
+Read the request and repo instructions first. Classify by observable criteria, regardless of line count or tracker estimates.
+Before dispatch, turn rough requests into a [brief](references/briefs.md). N0 inline edits need no brief.
 
 | Level | Condition | Execution |
 |---|---|---|
@@ -74,10 +74,12 @@ always this methodology's reviewer role. **Never executing-plans**: the coordina
 
 ## Execution limits
 
-Only one implementer writes; keep their session for feedback and later requests in the same PR, unless a
-new level needs another role. At most two repair rounds per request, persisted on resume. Each review uses
-fresh context and a stable diff; never while code changes. Do not replace the implementer or reset rounds
-to bypass the limit. When exhausted, escalate outstanding findings with evidence and an individual disposition.
+Apply the [machine limits](references/parallel.md) to every request, even a single task.
+Only one implementer writes per worktree. Use several only for parts that pass the
+[independence check](references/parallel.md#check-independence). Keep each implementer's session for feedback
+and later requests in the same PR unless a new level needs another role. Review stable diffs only, in fresh context.
+Allow at most two repair rounds per request or parallel part, even after resuming or changing implementers.
+At the limit, escalate each open finding with evidence and a disposition.
 
 Roles do not create agents, publish, change the tracker or merge. The coordinator must not initiate merge,
 deploy, release or closure either. Do not select tickets or queues automatically. Do not invent approvals: a
@@ -99,11 +101,9 @@ brief; if absent, roles apply this rule.
 With a ticket, read criteria, relationships and blockers from the tracker via MCP (e.g. Linear) and verify
 project identity. Only the coordinator changes the tracker, on user instructions or an explicit repo rule.
 
-Read [roles.md](references/roles.md) for models, contracts and permissions. In interactive sessions follow
-[Herdr](references/herdr-hc.md) and the optional overrides in `~/.config/agent-workflow/HERDR.md`. Each role
-appears under its parent in the sidebar agent list; inspect it with `terminal.peek` and convert it to a tab
-with `terminal.keep` if requested. If required Herdr is unavailable, report a blocker, with no native
-substitution.
+See [roles.md](references/roles.md) for models, contracts and permissions. Interactive sessions follow
+[Herdr](references/herdr-hc.md) and optional overrides in `~/.config/agent-workflow/HERDR.md`. Find roles
+under their parent in the sidebar. Use `terminal.peek` to inspect and `terminal.keep` for a requested tab.
 
 Native references: [Claude Code](references/claude-code.md) and [Codex](references/codex.md). This
 methodology authorises the models in roles.md for that dispatch. If you cannot delegate, declare the

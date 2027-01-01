@@ -33,10 +33,10 @@ methodology's `reviewer` role.
   define criteria and present a reviewable design. Do not reopen an approved design.
 - Writing-plans: at N3 with several tasks, order dependencies, scope and validation
   per criterion in an artifact. The coordinator writes an N1/N2 brief.
-- Execution (extracted from subagent-driven-development): give the sole implementer
-  a self-contained brief with scope, criteria, interfaces, worktree and validation;
-  keep their session and review their evidence before advancing.
-  Tasks order the work, rather than creating additional implementers.
+- Execution (extracted from subagent-driven-development): give each implementer
+  a self-contained [brief](briefs.md) with scope, criteria, interfaces, worktree and validation.
+  Keep their session and review their evidence before advancing.
+  Order dependent tasks and split only [independent parts](parallel.md) across implementers.
 - Review (extracted from requesting-code-review): give this methodology's reviewer
   the base, final SHA, criteria, stable diff and evidence with clean context.
   The report explains consequences and evidence.

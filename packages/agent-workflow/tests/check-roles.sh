@@ -46,6 +46,8 @@ for role in roles:
         check(all(tab_argv) and len(tab_argv) == len(shlex.split(command)),
               f"{role}: single-space argv split without quoted arguments")
         if role.startswith("implementer"):
+            check("sole code writer in this worktree" in " ".join(native.split()),
+                  f"{role}: one writer per worktree")
             check("--sandbox danger-full-access" in command and "--no-daemon" in command
                   and '-c approval_policy="never"' in command,
                   f"{role}: git permissions, no daemon or invisible approvals")
@@ -105,6 +107,27 @@ check('Run `hc wait "$t"` until the role\'s Question turn ends before sending th
 check('A role idle after a Question is not delivery: do not record it as delivered or run '
       '`hc kill` / `hc rm` on it.' in coordinator_relay,
       "idle Question roles are not delivered or cleaned up")
+for name in ("briefs", "parallel"):
+    ref = f"references/{name}.md"
+    check(f"]({ref})" in skill.read_text() and (skill.parent / ref).is_file(),
+          f"SKILL.md links to {ref}")
+limits = " ".join(skill.read_text().lower().split())
+check(bool(re.search(r"machine limits.{0,80}every request", limits)),
+      "SKILL.md applies machine limits to every request")
+check("one implementer writes per worktree" in limits and
+      bool(re.search(r"only for parts.{0,60}independence check", limits)),
+      "SKILL.md requires independence before using multiple implementers")
+briefs = skill.parent / "references/briefs.md"
+field = re.search(r"^- \*\*Check and evidence\*\*.*?(?=\n- |\n\n|\Z)",
+                  briefs.read_text() if briefs.is_file() else "", re.M | re.S)
+check(field and all(term in field[0] for term in ("heavy", "lock command", "implementers", "reviewers")),
+      "briefs pass the heavy-check lock command to implementers and reviewers")
+parallel = skill.parent / "references/parallel.md"
+rules = " ".join(parallel.read_text().lower().split()) if parallel.is_file() else ""
+check(all(term in rules for term in ("disjoint files", "migration", "schema", "design", "contract", "merged", "serial")),
+      "parallel work requires independence or falls back to serial execution")
+check(all(term in rules for term in ("3 implementers", "1 heavy check", "heavy.lock", "3 prs")),
+      "parallel work limits implementers, heavy checks and pending PRs")
 paths = [skill, root / "skills/agent-workflow/references/delivery.md"] + [
     root / folder / name for role in roles for folder, name in (
         ("agents", role + ".md"),
