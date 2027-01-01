@@ -63,8 +63,9 @@ command because nested locks can deadlock. For compound commands, replace
 While 3 PRs from this request await the user, hold off starting another part.
 The user merges one PR at a time. After each merge, the next part's existing implementer
 merges the updated base into their branch without rebasing or force pushing. They regenerate
-any migration last to avoid numbering conflicts, then run the full checks once
-or leave them to CI if it covers them all on draft PRs. This update uses no repair round.
+any migration last to avoid numbering conflicts, then follow the
+[delivery rules](delivery.md#minimum-evidence) for local and CI checks.
+The update uses no repair round. Fixes for failures it reveals count as a repair round.
 If the diff changed, the coordinator requests a fresh review before the next merge.
 
 After a part merges, retire its implementer before removing its worktree.

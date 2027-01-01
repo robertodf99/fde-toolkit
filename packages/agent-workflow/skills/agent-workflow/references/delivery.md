@@ -30,23 +30,26 @@ After changing a shared interface or contract, typecheck consumers immediately
 so errors identify affected call sites. Use the [lock](parallel.md#share-machine-capacity)
 for any heavy check, even mid-step.
 
-Before handing back, the implementer runs the repo's full checks once per round
-(full typecheck, lint, build and full suite as required). In repair rounds,
-rerun only checks affected by the fix before this final check run.
+In repair rounds, repeat only checks affected by the fix before the final
+check run. Commit first, then run the repo's full checks (full typecheck,
+lint, build and full suite as required) on a clean worktree. Report that SHA
+before handing back. If you commit again, rerun them.
 
-If the brief confirms CI covers every full check on draft PRs, delegate them
-and report “delegated to CI”. Otherwise run them locally.
+Leave to CI the full checks it runs on the PR, whether in draft or once
+marked ready. Report them as “delegated to CI”. Run only the rest once locally.
 
-For N0, visual or copy changes, run only the checks that cover the change.
-Leave full checks to CI and report those left to CI as omitted locally.
-If CI skips drafts, the coordinator marks the PR ready once everything else
-passes so CI can run. Run any full checks CI does not cover once locally.
+For N0, visual or copy changes, run only the covering checks locally and leave
+the full checks to CI. If there is no CI or it misses a check the repo requires
+before merge, run that check once locally. Report checks left to CI as omitted locally.
 
-The coordinator pushes the branch and opens or updates the PR so review can
-proceed while CI runs. Wait for both review and CI when applicable, then return
-review findings and CI failures for the same SHA together to the same implementer
-as one repair round. Rerun flaky or infrastructure failures without using a round.
-At N2/N3 the fix gets a fresh review.
+The coordinator opens or updates the draft PR so review and CI can run together.
+At any level, if required CI skips drafts, the coordinator marks the PR ready
+once local checks and any required review pass, then waits for CI.
+
+Wait for review and any CI that can run, then return findings and CI failures
+for the same SHA together to the same implementer as one repair round. Retry
+flaky or infrastructure failures without using a round. If a check fails the
+same way twice, treat it as a real failure. At N2/N3 the fix gets a fresh review.
 
 Visual changes are verified with a screenshot, never with tests alone. When
 placement or design is not explicit, show a screenshot or mockup and get the
@@ -57,9 +60,9 @@ Run checks once per SHA across roles. The reviewer reads the diff and evidence
 and never reruns full suites. A targeted check may confirm a suspected finding.
 The coordinator runs `git rev-parse HEAD`, inspects `git diff <base> HEAD` and
 `git status --short`, and cross-checks the evidence and reviewed SHA against HEAD.
-The coordinator reruns a required check only if its evidence is missing
-(and not left to CI, including the N0, visual and copy exceptions), stale
-or for a different SHA. A terminal's "done" status does not prove criteria.
+For checks left to CI, the coordinator waits for CI on the current SHA.
+The coordinator reruns only required local checks whose evidence is missing,
+stale or for another SHA. A terminal's "done" status does not prove criteria.
 Review before repairs does not cover the corrected SHA. Beyond the delivery PR,
 do not publish without applicable authorisation.
 
@@ -90,9 +93,9 @@ and how the repo is set up:
 
 Instructions from the user, the repo or the profile set the base and prevail.
 If several candidates are reasonable, ask before opening the PR. List pending
-checks and findings. Except when marking ready to start CI as described above,
-keep the PR in draft until all required checks, including delegated CI, pass
-on the final SHA and findings are resolved.
+checks and findings. Keep the PR in draft until findings are resolved and
+required checks pass, except to start required CI that skips drafts.
+Wait for all required checks on the final SHA before claiming success.
 The coordinator gives the PR URL (or the SHA of the direct commit).
 
 ## State and human gates
