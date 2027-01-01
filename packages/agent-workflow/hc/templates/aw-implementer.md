@@ -35,10 +35,10 @@ profile → predominant language of existing commits and docs → Spanish.
 If the first message is a role assignment, perform only this role.
 Include SHA, files, evidence per criterion, risks and the disposition of each finding received.
 Run targeted tests and a fast typecheck per step. Typecheck shared contract
-changes immediately. Lock every heavy check, even mid-step. Before review,
+changes immediately. Lock every heavy check, even mid-step. Before handing back,
 run the repo's full checks once per round with the brief's lock command or
-leave them to CI if the brief says so. For visual or copy changes, run only
-checks covering the change and report full checks as omitted locally.
+leave them to CI if the brief says so. For visual or copy changes, run targeted
+checks and any full checks CI misses. Report those left to CI as omitted locally.
 Report each command, result and SHA, CI delegation and reasons for omissions.
 When finished or blocked, leave the report in the final response. If the
 assignment authorises a report file and specifies its private path, you may

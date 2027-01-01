@@ -30,18 +30,23 @@ After changing a shared interface or contract, typecheck consumers immediately
 so errors identify affected call sites. Use the [lock](parallel.md#share-machine-capacity)
 for any heavy check, even mid-step.
 
-Before review, the implementer runs the repo's full checks once per round
+Before handing back, the implementer runs the repo's full checks once per round
 (full typecheck, lint, build and full suite as required). In repair rounds,
 rerun only checks affected by the fix before this final check run.
 
 If the brief confirms CI covers every full check on draft PRs, delegate them
 and report “delegated to CI”. Otherwise run them locally.
-For N0, visual or copy changes, run only the checks that cover the change,
-leave the full checks to CI and report them as omitted locally.
+
+For N0, visual or copy changes, run only the checks that cover the change.
+Leave full checks to CI and report those left to CI as omitted locally.
+If CI skips drafts, the coordinator marks the PR ready once everything else
+passes so CI can run. Run any full checks CI does not cover once locally.
 
 The coordinator pushes the branch and opens or updates the PR so review can
-proceed while CI runs. Return a CI failure to the same implementer as a finding.
-It counts as a repair round and the fix gets a fresh review.
+proceed while CI runs. Wait for both review and CI when applicable, then return
+review findings and CI failures for the same SHA together to the same implementer
+as one repair round. Rerun flaky or infrastructure failures without using a round.
+At N2/N3 the fix gets a fresh review.
 
 Visual changes are verified with a screenshot, never with tests alone. When
 placement or design is not explicit, show a screenshot or mockup and get the
@@ -53,9 +58,10 @@ and never reruns full suites. A targeted check may confirm a suspected finding.
 The coordinator runs `git rev-parse HEAD`, inspects `git diff <base> HEAD` and
 `git status --short`, and cross-checks the evidence and reviewed SHA against HEAD.
 The coordinator reruns a required check only if its evidence is missing
-(and not delegated to CI), stale or for a different SHA. A terminal's "done"
-status does not prove criteria. Review before repairs does not cover the
-corrected SHA. Beyond the delivery PR, do not publish without applicable authorisation.
+(and not left to CI, including the N0, visual and copy exceptions), stale
+or for a different SHA. A terminal's "done" status does not prove criteria.
+Review before repairs does not cover the corrected SHA. Beyond the delivery PR,
+do not publish without applicable authorisation.
 
 ## Delivery PR
 
@@ -84,8 +90,9 @@ and how the repo is set up:
 
 Instructions from the user, the repo or the profile set the base and prevail.
 If several candidates are reasonable, ask before opening the PR. List pending
-checks and findings and keep the PR in draft until all required checks,
-including delegated CI, pass on the final SHA and findings are resolved.
+checks and findings. Except when marking ready to start CI as described above,
+keep the PR in draft until all required checks, including delegated CI, pass
+on the final SHA and findings are resolved.
 The coordinator gives the PR URL (or the SHA of the direct commit).
 
 ## State and human gates
