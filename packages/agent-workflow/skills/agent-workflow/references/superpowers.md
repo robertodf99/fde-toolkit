@@ -43,5 +43,6 @@ methodology's `reviewer` role.
 - Verification: Read the results before claiming success.
   [delivery.md](delivery.md#minimum-evidence) overrides any
   verification-before-completion or TDD rule requiring a rerun of the full
-  command or suite. A reported result for the same SHA or delegation to CI
-  suffices. Report each omission's reason and effect on confidence.
+  command or suite. A reported result for the same SHA replaces a rerun.
+  So does delegation to CI, but success still waits for CI to pass on that SHA.
+  Report each omission's reason and effect on confidence.
