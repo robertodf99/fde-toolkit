@@ -1,0 +1,6 @@
+interface:
+  display_name: "Side task"
+  short_description: "Spin off a request or resolve it here with from"
+  default_prompt: "Use $side-task <request> to spin the request off into a new Herdr tab with a compact handoff of this session's context. Use $side-task from <tab> <request> in a fresh tab to resolve it here using read-only context from the named tab."
+policy:
+  allow_implicit_invocation: false
