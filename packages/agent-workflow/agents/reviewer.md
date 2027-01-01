@@ -7,7 +7,8 @@ disallowedTools: Edit, Write, NotebookEdit, Agent
 ---
 
 Read AGENTS.md / CLAUDE.md and relevant documents. Inspect the ticket, criteria,
-diff and evidence with fresh context. Do not create sub-agents, edit code,
+diff and evidence with fresh context. Never rerun full suites. Run a targeted
+check only to confirm a suspected finding. Do not create sub-agents, edit code,
 publish or change the tracker. Return actionable findings with priority,
 file/line, consequence and reproduction or concrete reasoning. Identify unproven
 criteria and checks not run. Do not block on taste or invent standards: use only

@@ -17,25 +17,42 @@ and, if absent, apply this rule.
 
 - SHA(s), HEAD, base and changed files.
 - Criteria and invariants with observed behaviour and concrete evidence.
-- Checks run with results and checks omitted with reasons. Types, lint and
-  build are not equivalent to E2E; configure browser tests as the project requires.
+- The implementer reports each check's command, result and SHA, and explains
+  any omissions. Types, lint and builds do not prove behaviour. Configure
+  browser tests as the project requires.
 - Each finding received: fixed, rebutted with evidence or pending and escalated.
 - Risks, blockers, pending decisions and number of rounds used.
 
-Run the checks that cover the change on each round. For a visual or copy change,
-leave full suites and heavy type checks to CI and report them as omitted.
+At each step, run only targeted tests for the changed behaviour and a fast
+typecheck (incremental `tsc`, editor/LSP diagnostics or the affected project)
+without the heavy lock. Keep TDD red/green per step where required.
+After changing a shared interface or contract, typecheck consumers immediately
+so errors identify affected call sites.
+
+At the end of each round, before review, the implementer runs the repo's final
+gate once under the [heavy lock](parallel.md#share-machine-capacity). Include
+the full typecheck, lint, build and full suite as required by the repo. In repair
+rounds, rerun only checks affected by the fix, then the final gate once.
+
+If CI covers the entire gate, the implementer may skip the local gate and
+report it as “delegated to CI” instead of omitted. The coordinator pushes the branch
+and opens or updates the draft PR. Review can proceed while CI runs. Keep the
+PR in draft until CI passes on the final SHA.
 
 Visual changes are verified with a screenshot, never with tests alone. When
 placement or design is not explicit, show a screenshot or mockup and get the
 user's confirmation before tests and review. Do not claim a visual change is
 done without a screenshot.
 
-The coordinator runs `git rev-parse HEAD`, inspects `git diff <base> HEAD`
-and `git status --short`; cross-checks evidence and the reviewed SHA. A terminal's
-"done" status does not prove criteria. Do not claim a review before changes
-covers the corrected SHA. Outstanding required checks leave delivery in draft.
-With checks or findings still open, the delivery PR is a draft. Beyond that PR,
-do not publish without applicable authorisation.
+Run checks once per SHA across roles. The reviewer reads the diff and evidence
+and never reruns full suites. A targeted check may confirm a suspected finding.
+The coordinator runs `git rev-parse HEAD`, inspects `git diff <base> HEAD` and
+`git status --short`, and cross-checks the evidence and reviewed SHA against HEAD.
+The coordinator reruns a check only if its evidence is missing, stale or for
+a different SHA. A terminal's "done" status does not prove criteria. Review
+before repairs does not cover the corrected SHA. Keep the PR in draft with
+open checks or findings. Beyond that PR, do not publish without applicable
+authorisation.
 
 ## Delivery PR
 

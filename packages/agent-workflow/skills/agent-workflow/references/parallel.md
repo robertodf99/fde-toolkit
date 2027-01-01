@@ -45,8 +45,9 @@ prompt to ask the user to merge the next PR or specify when to resume.
 
 Start with 3 implementers and 1 heavy check at a time across the whole machine.
 An idle implementer frees a slot and takes one again when you send them work.
-Tune these limits to available memory. Queue full typechecks, builds, full test
-suites and end-to-end tests under the same lock. Never skip a required check to save resources.
+Tune these limits to available memory. Lock only the local [final gate](delivery.md#minimum-evidence),
+including any required end-to-end suite. Per-step checks run without the lock.
+Never skip a required check to save resources.
 
 First run `mkdir -p "$HOME/.local/share/agent-workflow"`. Lock only the outermost
 command because nested locks can deadlock. For compound commands, replace
