@@ -14,7 +14,9 @@ Skip fields that do not apply.
 - **Check and evidence** — Give a pass/fail test and specify what to return.
   Pass on the fast and full check commands if the repo lists them in `AGENTS.md`.
   Give implementers the exact platform [lock command](parallel.md#share-machine-capacity)
-  with the heavy final gate filled in. Give reviewers the same command for reference only.
+  for heavy checks. State whether CI covers every full check on PRs, including drafts.
+  If so, delegate them to CI. If coverage is partial or CI skips drafts, run
+  them locally. Apply the [N0, visual and copy exceptions](delivery.md#minimum-evidence).
 - **Scope** — Separate required work from optional improvements.
 - **Ownership** — Name the worktree, branch, files and [shared resources](parallel.md) assigned to this part.
 - **Limits** — State exclusions, constraints and when to escalate.

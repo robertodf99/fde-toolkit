@@ -118,7 +118,7 @@ Follow [SKILL.md](../SKILL.md#default-assignment) for coordinator questions, wai
 2. Send findings back to the same implementer for that worktree. Give each
    reviewer the base, plan, SHA and stable diff in fresh context. Follow triage,
    preserve approvals and track repair rounds separately for each [parallel part](parallel.md).
-3. Independently verify SHA, diff against the base, worktree status and checks.
+3. Independently verify SHA, diff against the base, worktree status and check evidence.
    Record IDs, requested/confirmed models, SHAs, reports and pending items in
    private state. A terminal status does not verify the result.
 4. After recording your planner's or reviewer's report, run `hc kill "$t"`

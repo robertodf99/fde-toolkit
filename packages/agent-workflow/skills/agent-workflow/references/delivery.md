@@ -23,21 +23,25 @@ and, if absent, apply this rule.
 - Each finding received: fixed, rebutted with evidence or pending and escalated.
 - Risks, blockers, pending decisions and number of rounds used.
 
-At each step, run only targeted tests for the changed behaviour and a fast
-typecheck (incremental `tsc`, editor/LSP diagnostics or the affected project)
-without the heavy lock. Keep TDD red/green per step where required.
+At each step run only targeted tests for the changed behaviour and
+a fast typecheck (incremental `tsc`, editor/LSP diagnostics or the affected
+project). Keep TDD red/green per step where required.
 After changing a shared interface or contract, typecheck consumers immediately
-so errors identify affected call sites.
+so errors identify affected call sites. Use the [lock](parallel.md#share-machine-capacity)
+for any heavy check, even mid-step.
 
-At the end of each round, before review, the implementer runs the repo's final
-gate once under the [heavy lock](parallel.md#share-machine-capacity). Include
-the full typecheck, lint, build and full suite as required by the repo. In repair
-rounds, rerun only checks affected by the fix, then the final gate once.
+Before review, the implementer runs the repo's full checks once per round
+(full typecheck, lint, build and full suite as required). In repair rounds,
+rerun only checks affected by the fix before this final check run.
 
-If CI covers the entire gate, the implementer may skip the local gate and
-report it as “delegated to CI” instead of omitted. The coordinator pushes the branch
-and opens or updates the draft PR. Review can proceed while CI runs. Keep the
-PR in draft until CI passes on the final SHA.
+If the brief confirms CI covers every full check on draft PRs, delegate them
+and report “delegated to CI”. Otherwise run them locally.
+For N0, visual or copy changes, run only the checks that cover the change,
+leave the full checks to CI and report them as omitted locally.
+
+The coordinator pushes the branch and opens or updates the PR so review can
+proceed while CI runs. Return a CI failure to the same implementer as a finding.
+It counts as a repair round and the fix gets a fresh review.
 
 Visual changes are verified with a screenshot, never with tests alone. When
 placement or design is not explicit, show a screenshot or mockup and get the
@@ -48,11 +52,10 @@ Run checks once per SHA across roles. The reviewer reads the diff and evidence
 and never reruns full suites. A targeted check may confirm a suspected finding.
 The coordinator runs `git rev-parse HEAD`, inspects `git diff <base> HEAD` and
 `git status --short`, and cross-checks the evidence and reviewed SHA against HEAD.
-The coordinator reruns a check only if its evidence is missing, stale or for
-a different SHA. A terminal's "done" status does not prove criteria. Review
-before repairs does not cover the corrected SHA. Keep the PR in draft with
-open checks or findings. Beyond that PR, do not publish without applicable
-authorisation.
+The coordinator reruns a required check only if its evidence is missing
+(and not delegated to CI), stale or for a different SHA. A terminal's "done"
+status does not prove criteria. Review before repairs does not cover the
+corrected SHA. Beyond the delivery PR, do not publish without applicable authorisation.
 
 ## Delivery PR
 
@@ -80,9 +83,10 @@ and how the repo is set up:
 3. `main` (or the production branch), if there is no development branch.
 
 Instructions from the user, the repo or the profile set the base and prevail.
-If several candidates are reasonable, ask before opening the PR. With required
-checks pending or open findings, the PR is a draft and lists them. In the
-delivery, the coordinator gives the PR URL (or the SHA of the direct commit).
+If several candidates are reasonable, ask before opening the PR. List pending
+checks and findings and keep the PR in draft until all required checks,
+including delegated CI, pass on the final SHA and findings are resolved.
+The coordinator gives the PR URL (or the SHA of the direct commit).
 
 ## State and human gates
 

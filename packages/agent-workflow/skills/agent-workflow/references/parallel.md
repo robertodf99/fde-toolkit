@@ -45,8 +45,9 @@ prompt to ask the user to merge the next PR or specify when to resume.
 
 Start with 3 implementers and 1 heavy check at a time across the whole machine.
 An idle implementer frees a slot and takes one again when you send them work.
-Tune these limits to available memory. Lock only the local [final gate](delivery.md#minimum-evidence),
-including any required end-to-end suite. Per-step checks run without the lock.
+Tune these limits to available memory. Per-step checks should be light enough
+to run without the lock. Any full typecheck, build, full suite or E2E run takes
+it, normally only in the [final check run](delivery.md#minimum-evidence).
 Never skip a required check to save resources.
 
 First run `mkdir -p "$HOME/.local/share/agent-workflow"`. Lock only the outermost
@@ -62,7 +63,8 @@ command because nested locks can deadlock. For compound commands, replace
 While 3 PRs from this request await the user, hold off starting another part.
 The user merges one PR at a time. After each merge, the next part's existing implementer
 merges the updated base into their branch without rebasing or force pushing. They regenerate
-any migration last to avoid numbering conflicts, then rerun checks. This update uses no repair round.
+any migration last to avoid numbering conflicts, then run the full checks once
+or leave them to CI if it covers them all on draft PRs. This update uses no repair round.
 If the diff changed, the coordinator requests a fresh review before the next merge.
 
 After a part merges, retire its implementer before removing its worktree.

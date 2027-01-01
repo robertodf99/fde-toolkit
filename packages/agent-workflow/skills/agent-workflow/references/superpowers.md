@@ -40,8 +40,7 @@ methodology's `reviewer` role.
 - Review (extracted from requesting-code-review): give this methodology's reviewer
   the base, final SHA, criteria, stable diff and evidence with clean context.
   The report explains consequences and evidence.
-- Verification: follow [delivery.md](delivery.md#minimum-evidence). The implementer
-  runs targeted tests and a fast typecheck per step, then one final gate per
-  round locally or in CI. Reuse results across roles after verifying the SHA.
-  Read the results before claiming success.
-  Report every omitted check with its reason and effect on confidence.
+- Verification: [delivery.md](delivery.md#minimum-evidence) overrides any
+  verification-before-completion or TDD rule requiring a rerun of the full
+  command or suite. A reported result for the same SHA or delegation to CI
+  suffices. Report each omission's reason and effect on confidence.
