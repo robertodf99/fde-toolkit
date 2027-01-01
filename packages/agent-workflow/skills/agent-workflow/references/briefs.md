@@ -12,6 +12,7 @@ Skip fields that do not apply.
 - **Context** — Include decisions, links or screenshots the agent cannot find in the repo.
 - **Target** — What measurable result counts as success?
 - **Check and evidence** — Give a pass/fail test and specify what to return.
+  Say whether delivery is a PR or a direct commit.
   Pass on the fast and full check commands if the repo lists them in `AGENTS.md`.
   Give implementers the exact platform [lock command](parallel.md#share-machine-capacity)
   for heavy checks. Say which full checks CI runs on this PR, in draft or once

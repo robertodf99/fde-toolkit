@@ -32,7 +32,7 @@ for any heavy check, even mid-step.
 
 Before each handoff, commit first, then run the full checks CI will not run
 (for a direct commit, all required checks) once on a clean worktree.
-Include the full typecheck, lint, build and full suite as required.
+Full checks are the typecheck, lint, build and full suite the repo requires.
 Report that SHA. If you commit again after that run, rerun them.
 During repairs, repeat only affected checks until handoff.
 
