@@ -31,13 +31,14 @@ so errors identify affected call sites. Use the [lock](parallel.md#share-machine
 for any heavy check, even mid-step.
 
 Before each handoff, commit first, then run the full checks CI will not run
-(full typecheck, lint, build and full suite as required) once on a clean worktree.
+(for a direct commit, all required checks) once on a clean worktree.
+Include the full typecheck, lint, build and full suite as required.
 Report that SHA. If you commit again after that run, rerun them.
 During repairs, repeat only affected checks until handoff.
 
-Report checks left to CI as “delegated to CI”. For N0, visual or copy changes,
-report them as omitted locally and run only covering checks plus required
-pre-merge checks CI misses.
+Report checks left to CI as “delegated to CI”. For N0, visual or copy changes
+except direct commits, report them as omitted locally and run only covering
+checks plus required pre-merge checks CI misses.
 
 Visual changes require a screenshot. If placement or design is unspecified,
 get user confirmation on a screenshot or mockup before tests and review.
@@ -50,8 +51,8 @@ The coordinator reruns only required local checks with missing, stale or
 mismatched evidence. A terminal's "done" status does not prove criteria.
 
 A delegated check counts only once it passes on the current SHA. If CI will
-not run a required check for this PR or direct commit (check base branch and
-path filters), run it once locally before delivery.
+not run a required check for this PR (check base branch and path filters),
+run it once locally before delivery.
 
 Wait for any required review and available CI. At N0 the coordinator fixes
 CI failures inline. At N1–N3 return findings and CI failures for the same SHA
@@ -73,7 +74,7 @@ Further publication requires authorisation.
 
 Since nothing gates a direct push, delegate no checks for direct commits,
 run required checks locally and finish required review before pushing,
-then confirm CI on the pushed SHA and report any failure to the user.
+then confirm any CI that runs on the pushed SHA and report any failure to the user.
 
 Follow repo branch conventions. Otherwise use `<type>/<short-description>`
 with `feat/`, `fix/`, `chore/` (maintenance or recurring work), `docs/`,
