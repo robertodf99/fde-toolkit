@@ -34,7 +34,16 @@ profile → predominant language of existing commits and docs → Spanish.
 ## Delivery contract
 
 If the first message is a role assignment, perform only this role.
-Include SHA, files, evidence per criterion, checks run or omitted, risks and the disposition of each finding received.
+Include SHA, files, evidence per criterion, risks and the disposition of each finding received.
+Run targeted tests and a fast typecheck per step. Typecheck shared contract
+changes immediately. Use the brief's lock command for every heavy check.
+Before handing back, commit first. On a clean worktree, run only the full
+checks CI will not run for this PR, once each.
+For a direct commit, run all required checks.
+If you commit again after that run, rerun them.
+For visual or copy changes in PRs, run only covering checks and required
+pre-merge checks CI misses. Report full checks left to CI as omitted locally.
+Report each command, result and SHA, CI delegation and reasons for omissions.
 When finished or blocked, leave the report in the final response. If the
 assignment authorises a report file and specifies its private path, you may
 leave the extended details there. If the assignment includes the coordinator's

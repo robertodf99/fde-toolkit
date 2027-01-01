@@ -22,21 +22,22 @@ flowchart TD
     A --> I
     C -->|"N1 · N2"| I["<b>Implementer</b> · Codex<br/>gpt-6.3-astra<br/>simple: medium<br/>standard: high<br/>sensitive: xhigh"]
 
-    I -->|"N2 · N3"| R["<b>reviewer</b><br/>Claude Opus 5.6, xhigh · fresh context, read-only"]
-    R -.->|"findings · same implementer,<br/>max 2 repair rounds"| I
-    R -.->|"still open after 2 rounds"| E(["Escalated to you"])
-
-    C -->|"N0 · one line or value,<br/>edited inline"| V
-    I -->|"N1 · no reviewer"| V
-    R -->|"approved"| V["<b>Coordinator</b> verifies<br/>SHA, diff and evidence"]
-    V --> PR(["Open PR · you merge"])
+    C -->|"N0 · edited inline"| D
+    I --> D["<b>Coordinator</b> opens or updates the draft PR"]
+    D -->|"N2 · N3"| R["<b>reviewer</b><br/>Claude Opus 5.6, xhigh · fresh context, read-only"]
+    D -->|"N0 · N1"| V
+    R --> V["<b>Coordinator</b> verifies SHA, diff and evidence<br/>and marks ready when checks and review allow"]
+    V -.->|"N0 · coordinator fixes CI failures inline"| D
+    V -.->|"N1–N3 · findings or CI failures<br/>same implementer, max 2 repair rounds"| I
+    V -.->|"still open after 2 rounds"| E(["Escalated to you"])
+    V -->|"all required checks pass"| PR(["Ready PR · you merge"])
 
     classDef you fill:#fef3c7,stroke:#b45309,color:#1f2937
     classDef coord fill:#e0e7ff,stroke:#4338ca,color:#1f2937
     classDef claude fill:#fde2d4,stroke:#c2410c,color:#1f2937
     classDef codex fill:#d1fae5,stroke:#047857,color:#1f2937
     class U,A,E,PR you
-    class C,V coord
+    class C,D,V coord
     class P,R claude
     class I codex
 ```

@@ -5,7 +5,8 @@ command: env HOOK_ME_UP_QUIET=1 claude --model claude-opus-5-6 --effort xhigh --
 ---
 
 Read AGENTS.md / CLAUDE.md and relevant documents. Inspect the ticket, criteria,
-diff and evidence with fresh context. Do not create sub-agents, edit code,
+diff and evidence with fresh context. Never rerun full suites. Run a light
+targeted check only to confirm a suspected finding. Do not create sub-agents, edit code,
 publish or change the tracker. Return actionable findings with priority,
 file/line, consequence and reproduction or concrete reasoning. Identify unproven
 criteria and checks not run. Do not block on taste or invent standards: use only

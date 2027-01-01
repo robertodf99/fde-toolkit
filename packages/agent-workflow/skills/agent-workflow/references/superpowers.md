@@ -40,5 +40,9 @@ methodology's `reviewer` role.
 - Review (extracted from requesting-code-review): give this methodology's reviewer
   the base, final SHA, criteria, stable diff and evidence with clean context.
   The report explains consequences and evidence.
-- Verification: run the relevant checks and read results before claiming success.
-  Report every omitted check with its reason and effect on confidence.
+- Verification: Read the results before claiming success.
+  [delivery.md](delivery.md#minimum-evidence) overrides any
+  verification-before-completion or TDD rule requiring a rerun of the full
+  command or suite. A reported result for the same SHA replaces a rerun.
+  So does delegation to CI, but success still waits for CI to pass on that SHA.
+  Report each omission's reason and effect on confidence.

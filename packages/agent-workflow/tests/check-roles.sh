@@ -181,8 +181,9 @@ check("one implementer writes per worktree" in limits and
 briefs = skill.parent / "references/briefs.md"
 field = re.search(r"^- \*\*Check and evidence\*\*.*?(?=\n- |\n\n|\Z)",
                   briefs.read_text() if briefs.is_file() else "", re.M | re.S)
-check(field and all(term in field[0] for term in ("heavy", "lock command", "implementers", "reviewers")),
-      "briefs pass the heavy-check lock command to implementers and reviewers")
+check(field and all(term in field[0] for term in ("heavy", "lock command", "implementers"))
+      and "reviewer" not in field[0].lower(),
+      "briefs give the heavy-check lock command only to implementers")
 parallel = skill.parent / "references/parallel.md"
 rules = " ".join(parallel.read_text().lower().split()) if parallel.is_file() else ""
 check(all(term in rules for term in ("disjoint files", "migration", "schema", "design", "contract", "merged", "serial")),

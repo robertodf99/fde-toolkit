@@ -12,8 +12,13 @@ Skip fields that do not apply.
 - **Context** — Include decisions, links or screenshots the agent cannot find in the repo.
 - **Target** — What measurable result counts as success?
 - **Check and evidence** — Give a pass/fail test and specify what to return.
-  For heavy checks, give implementers and reviewers the exact [lock command](parallel.md#share-machine-capacity)
-  for their platform with the check filled in.
+  Say whether delivery is a PR or a direct commit.
+  Pass on the fast and full check commands if the repo lists them in `AGENTS.md`.
+  Give implementers the exact platform [lock command](parallel.md#share-machine-capacity)
+  for heavy checks. Say which full checks CI runs on this PR, in draft or once
+  ready. Tell implementers to run the rest once locally. For [N0, visual or copy
+  changes](delivery.md#minimum-evidence), specify covering checks plus any
+  required pre-merge checks CI misses.
 - **Scope** — Separate required work from optional improvements.
 - **Ownership** — Name the worktree, branch, files and [shared resources](parallel.md) assigned to this part.
 - **Limits** — State exclusions, constraints and when to escalate.

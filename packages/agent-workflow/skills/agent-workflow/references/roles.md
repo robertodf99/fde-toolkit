@@ -27,7 +27,8 @@ All three formats keep the same body, checked by `tests/check-roles.sh`.
 - Planner: inspection only; current behaviour, reproduction, assigned level
   N0–N3 and reasons, criteria, exclusions, steps, validation and blockers.
 - Implementers: sole writer in the specified worktree; SHA, files, evidence per
-  criterion, checks run/omitted and risks. The sensitive role includes invariants.
+  criterion, each check's command, result and SHA, reasons for omissions and
+  risks. The sensitive role includes invariants.
   Each finding received includes a disposition and evidence.
 - Reviewer: fresh context; final SHA reviewed, verdict, findings with priority,
   file/line, consequence and reproduction or reasoning; unproven criteria and
