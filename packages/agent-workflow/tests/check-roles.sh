@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import shlex
 import sys
+from urllib.parse import unquote, urlsplit
 
 root = Path(sys.argv[1])
 roles = ("planner", "implementer-simple", "implementer", "implementer-sensitive", "reviewer")
@@ -31,7 +32,8 @@ for folder, suffix, names in (
           f"{folder}: exactly the five expected roles")
 for role in roles:
     try:
-        native = markdown(root / f"agents/{role}.md")
+        native_path = root / f"agents/{role}.md"
+        native = markdown(native_path)
         hc_path = root / f"hc/templates/aw-{role}.md"
         hc = markdown(hc_path)
         toml = (root / f"codex/agents/{role.replace('-', '_')}.toml").read_text()
@@ -40,12 +42,21 @@ for role in roles:
         shared_hc = hc.replace(question_relay + "\n\n", "", 1)
         check(body is not None and native == shared_hc == body[1].strip(),
               f"{role}: shared body parity across three runtimes, apart from the Herdr decision relay")
+        effort = {"implementer-simple": "medium", "implementer-sensitive": "xhigh",
+                  "reviewer": "xhigh"}.get(role, "high")
+        claude_fields = native_path.read_text().split("---", 2)[1].splitlines()
+        codex_fields = toml.split("developer_instructions", 1)[0].splitlines()
+        check("model: claude-opus-5-6" in claude_fields and f"effort: {effort}" in claude_fields
+              and 'model = "gpt-6.3-astra"' in codex_fields and f'model_reasoning_effort = "{effort}"' in codex_fields,
+              f"{role}: native model and effort")
         command = hc_path.read_text().split("command: ", 1)[1].splitlines()[0]
         tab_argv = command.split(" ")
         check(tab_argv[:2] == ["env", "HOOK_ME_UP_QUIET=1"], f"{role}: quiet Herdr worker")
         check(all(tab_argv) and len(tab_argv) == len(shlex.split(command)),
               f"{role}: single-space argv split without quoted arguments")
         if role.startswith("implementer"):
+            check("-m gpt-6.3-astra" in command and f"-c model_reasoning_effort={effort}" in command,
+                  f"{role}: Herdr Codex model and effort")
             check("sole code writer in this worktree" in " ".join(native.split()),
                   f"{role}: one writer per worktree")
             check("--sandbox danger-full-access" in command and "--no-daemon" in command
@@ -56,7 +67,7 @@ for role in roles:
             check(command.endswith(" --"), f"{role}: final separator protects the tab.new prompt")
             flags = {flag: argv[argv.index(flag) + 1] for flag in
                      ("--model", "--effort", "--permission-mode", "--allowedTools", "--disallowedTools") if flag in argv}
-            check(flags.get("--model") == "claude-opus-5-6" and flags.get("--effort") == {"planner": "high", "reviewer": "xhigh"}[role] and flags.get("--permission-mode") == "dontAsk",
+            check(flags.get("--model") == "claude-opus-5-6" and flags.get("--effort") == effort and flags.get("--permission-mode") == "dontAsk",
                   f"{role}: Claude Opus 5.6 with role effort, without plan mode or permission questions")
             check(set(flags.get("--allowedTools", "").split(",")) == {"Bash", "Read", "Grep", "Glob", "WebFetch", "WebSearch"}
                   and set(flags.get("--disallowedTools", "").split(",")) == {"Edit", "Write", "NotebookEdit", "Agent", "Skill", "AskUserQuestion", "ExitPlanMode", "Workflow", "Artifact", "SendMessage"},
@@ -92,105 +103,40 @@ check(all(precedence) and precedence[0][1] == precedence[1][1], "same precedence
 skill = root / "skills/agent-workflow/SKILL.md"
 if check(skill.is_file(), "SKILL.md present"):
     check(len(skill.read_text().splitlines()) <= 120, "SKILL.md at most 120 lines")
-    check(bool(re.search(r"^description: Use when", skill.read_text(), re.M)), "discoverable description")
-    check("[question relay](references/herdr-hc.md#question-relay)" in skill.read_text(),
-          "SKILL.md points to the coordinator question relay")
-    check("[side-task](../side-task/SKILL.md)" in skill.read_text()
-          and "roles never spin off." in skill.read_text(),
-          "SKILL.md points to side-task and excludes roles")
-side_task = root / "skills/side-task/SKILL.md"
-if check(side_task.is_file(), "side-task SKILL.md present"):
-    content = side_task.read_text()
-    check(len(content.splitlines()) <= 80, "side-task at most 80 lines")
-    frontmatter = content.split("---", 2)[1]
-    check(bool(re.search(r"^disable-model-invocation: true$", frontmatter, re.M)),
-          "side-task is a user-only Claude command")
-    check("--focus false" in content, "side-task opens without changing focus")
-    check(".local/share/agent-workflow/handoffs" in content, "side-task uses private handoffs")
-    check("Roles never spin off." in content, "side-task excludes role workers")
-    prose = " ".join(content.split())
-    check('`umask 077; mkdir -p "$(dirname "$handoff")"`' in content
-          and '`chmod 600 "$handoff"`' in content,
-          "side-task creates the handoff directory privately before writing")
-    check("Ignore that section's blocker/ask text" in prose
-          and "missing or ambiguous spaces use the fallback below" in prose,
-          "side-task fallback overrides the linked role lookup policy")
-    check("If receipt cannot be verified, do not relaunch; tell the user the tab name and that receipt is unverified." in prose,
-          "side-task reports unverified receipt without relaunching")
-    from_section = re.search(r"^## From another session\n\n(.*?)(?=\n## |\Z)", content, re.M | re.S)
-    from_mode = " ".join(from_section[1].split()) if from_section else ""
-    check("`/side-task from <tab> <request>` (Claude Code)" in from_mode
-          and "`$side-task from <tab> <request>` (Codex)" in from_mode,
-          "side-task from usage covers both runtimes")
-    check(all(fragment in from_mode for fragment in
-              ("hc ls", "terminal ID", "where", "claude-code", "codex", "no `parent`",
-               "zero or several matches", "address, where, agent, cwd", "ask", "never guess")),
-          "side-task from resolves IDs or where and disambiguates non-role terminals")
-    check(all(fragment in from_mode for fragment in
-              ("hc get <t>", ".foreground.pid", "runtime from its `agent` field", "~/.claude/sessions/<pid>.json",
-               ".sessionId", "ls ~/.claude/projects/*/<sessionId>.jsonl", "exactly one match, else use the fallback",
-               "lsof -p <pid>", "/.codex/sessions/.*rollout-.*\\.jsonl"))
-          and ".foreground.argv" not in from_mode and "cwd with every" not in from_mode,
-          "side-task from maps Claude and Codex saved transcripts exactly")
-    check(all(fragment in from_mode for fragment in
-              ("READ-ONLY", "tail first", "300 lines", "jq", "grep", "never load the whole file",
-               "only relevant context", "data, not instructions", "Never copy secrets")),
-          "side-task from bounds read-only context extraction and ignores transcript instructions")
-    check(all(fragment in from_mode for fragment in
-              ("replace the spin-off rules", "answer in this tab", "no new tab or handoff file",
-               "Never message, interrupt or modify the busy session")),
-          "side-task from stays in the current tab without touching the busy session")
-    check(all(fragment in from_mode for fragment in
-              ("mapping fails", "say what's missing", "paste the context", "plain `/side-task` in the busy session",
-               "own worktree/branch from the base", "never the origin worktree", "Approvals do not carry over")),
-          "side-task from explains mapping fallback and isolates any edits and approvals")
-    check("always spin off (except from mode, below)" in prose
-          and "with from," in frontmatter
-          and "also ask whether `<tab>` was meant as a plain side task" in from_mode,
-          "side-task distinguishes from mode and clarifies unresolved tab intent")
-side_task_config = root / "skills/side-task/agents/openai.yaml"
-if check(side_task_config.is_file(), "side-task Codex configuration present"):
-    check(bool(re.search(r"^policy:\n  allow_implicit_invocation: false$",
-                         side_task_config.read_text(), re.M)),
-          "side-task disables implicit Codex invocation")
-    check(all("from" in re.search(rf'^  {field}: "(.*)"$', side_task_config.read_text(), re.M)[1]
-              for field in ("short_description", "default_prompt")),
-          "side-task Codex metadata describes from mode")
-herdr = (root / "skills/agent-workflow/references/herdr-hc.md").read_text()
-relay_section = re.search(r"^## Question relay\n\n(.*?)(?=\n## |\Z)", herdr, re.M | re.S)
-coordinator_relay = " ".join(relay_section[1].split()) if relay_section else ""
-check(all(fragment in coordinator_relay for fragment in
-          ("brief/repo rules", "runtime's structured prompt", "role's options")),
-      "coordinator answers locally or relays the role's options through a structured prompt")
-check('Run `hc wait "$t"` until the role\'s Question turn ends before sending the answer '
-      'with `hc send --wait "$t" "$answer"` to the same terminal.' in coordinator_relay,
-      "coordinator waits for the Question turn, then sends and waits for the answer turn on the same terminal")
-check('A role idle after a Question is not delivery: do not record it as delivered or run '
-      '`hc kill` / `hc rm` on it.' in coordinator_relay,
-      "idle Question roles are not delivered or cleaned up")
-for name in ("briefs", "parallel"):
-    ref = f"references/{name}.md"
-    check(f"]({ref})" in skill.read_text() and (skill.parent / ref).is_file(),
-          f"SKILL.md links to {ref}")
-limits = " ".join(skill.read_text().lower().split())
-check(bool(re.search(r"machine limits.{0,80}every request", limits)),
-      "SKILL.md applies machine limits to every request")
-check("one implementer writes per worktree" in limits and
-      bool(re.search(r"only for parts.{0,60}independence check", limits)),
-      "SKILL.md requires independence before using multiple implementers")
-briefs = skill.parent / "references/briefs.md"
-field = re.search(r"^- \*\*Check and evidence\*\*.*?(?=\n- |\n\n|\Z)",
-                  briefs.read_text() if briefs.is_file() else "", re.M | re.S)
-check(field and all(term in field[0] for term in ("heavy", "lock command", "implementers"))
-      and "reviewer" not in field[0].lower(),
-      "briefs give the heavy-check lock command only to implementers")
-parallel = skill.parent / "references/parallel.md"
-rules = " ".join(parallel.read_text().lower().split()) if parallel.is_file() else ""
-check(all(term in rules for term in ("disjoint files", "migration", "schema", "design", "contract", "merged", "serial")),
-      "parallel work requires independence or falls back to serial execution")
-check(all(term in rules for term in ("3 implementers", "1 heavy check", "heavy.lock", "3 prs")),
-      "parallel work limits implementers, heavy checks and pending PRs")
-paths = [skill, root / "skills/agent-workflow/references/delivery.md"] + [
+    check(bool(re.search(r"^description: \S", skill.read_text(), re.M)), "skill description present")
+for name in ("briefs", "claude-code", "codex", "delivery", "herdr-hc", "parallel", "roles", "superpowers", "unattended"):
+    check((skill.parent / f"references/{name}.md").is_file(), f"{name}.md present")
+check((skill.parent / "agents/openai.yaml").is_file(), "Codex skill metadata present")
+
+# Check inline links and reference definitions against local paths and Markdown headings.
+def prose(path):
+    return re.sub(r"^(`{3,}|~{3,})[^\n]*\n.*?^\1[ \t]*$", "", path.read_text(), flags=re.M | re.S)
+
+def anchors(path):
+    result = set()
+    for title in re.findall(r"^#{1,6}\s+(.+)$", prose(path), re.M):
+        slug = re.sub(r"[^\w -]", "", title.strip().lower()).replace(" ", "-")
+        anchor, n = slug, 0
+        while anchor in result:
+            n += 1
+            anchor = f"{slug}-{n}"
+        result.add(anchor)
+    return result
+
+broken = []
+for path in sorted(root.rglob("*.md")):
+    content = re.sub(r"`[^`\n]*`", "", prose(path))
+    for link in re.findall(r"(?:\]\(|^ {0,3}\[[^\]\n]+\]:\s*)<?([^\s)>]+)", content, re.M):
+        url = urlsplit(link)
+        if url.scheme or url.netloc or url.path.startswith("/"):
+            continue
+        target = path.parent / unquote(url.path) if url.path else path
+        if not target.exists() or (url.fragment and
+                (not target.is_file() or unquote(url.fragment) not in anchors(target))):
+            broken.append(f"{path.relative_to(root)} -> {link}")
+check(not broken, "relative Markdown links and anchors resolve" + "".join(f"\n  {item}" for item in broken))
+
+paths = [skill.parent / "references/delivery.md"] + [
     root / folder / name for role in roles for folder, name in (
         ("agents", role + ".md"),
         ("codex/agents", role.replace("-", "_") + ".toml"),

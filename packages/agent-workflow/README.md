@@ -8,21 +8,23 @@ the five roles keep the same body in all three formats.
 
 ## How it works
 
-Your session coordinates the request, triages it and dispatches only the roles
-that level needs. Within each part, the coordinator waits for each role's result
-before the next phase. Models shown are the Herdr defaults. Native dispatch
-uses the ones in [roles.md](skills/agent-workflow/references/roles.md).
+One coordinator handles every request in your session. It splits independent
+tasks into work items and chooses the level and roles for each. The diagram
+shows the default PR flow for one item with Herdr. See [roles.md](skills/agent-workflow/references/roles.md)
+for native models.
 
 ```mermaid
 flowchart TD
-    U(["You: request or ticket"]) --> C["<b>Coordinator</b> · your session<br/>reads the brief and repo rules, triages"]
+    U(["Your requests and tickets"]) --> C["<b>Coordinator</b> · your session<br/>groups dependent tasks and splits independent work"]
+    C --> T{"Triage each work item"}
 
-    C -->|"N3 · sensitive, open design<br/>or several tasks"| P["<b>planner</b><br/>Claude Opus 5.6, high · read-only"]
+    T -->|"N3 · plan required"| P["<b>planner</b><br/>Claude Opus 5.6, high · read-only"]
     P --> A{"You approve<br/>the plan"}
-    A --> I
-    C -->|"N1 · N2"| I["<b>Implementer</b> · Codex<br/>gpt-6.3-astra<br/>simple: medium<br/>standard: high<br/>sensitive: xhigh"]
+    A -->|"Approved"| I
+    A -->|"Changes requested"| P
+    T -->|"N1 · N2"| I["<b>Implementer</b> · Codex<br/>gpt-6.3-astra<br/>simple: medium<br/>standard: high<br/>sensitive: xhigh"]
 
-    C -->|"N0 · edited inline"| D
+    T -->|"N0 · edited inline"| D
     I --> D["<b>Coordinator</b> opens or updates the draft PR"]
     D -->|"N2 · N3"| R["<b>reviewer</b><br/>Claude Opus 5.6, xhigh · fresh context, read-only"]
     D -->|"N0 · N1"| V
@@ -37,35 +39,36 @@ flowchart TD
     classDef claude fill:#fde2d4,stroke:#c2410c,color:#1f2937
     classDef codex fill:#d1fae5,stroke:#047857,color:#1f2937
     class U,A,E,PR you
-    class C,D,V coord
+    class C,T,D,V coord
     class P,R claude
     class I codex
 ```
 
-Amber: you · indigo: coordinator · orange: Claude roles · green: Codex roles.
-Triage picks the implementer: simple for N1, standard for N2–N3, sensitive for N3
-work in sensitive areas (auth, data, migrations, security, deployment).
-Only one implementer writes per worktree. Roles never publish, merge or change the tracker.
+Amber marks your decisions, indigo the coordinator, orange Claude and green Codex.
+Each worktree has one writer. Roles never publish, merge or change the tracker.
 
-| Level | Flow |
-|---|---|
-| N0 | Coordinator inline |
-| N1 | Implementer-simple; the coordinator reviews and verifies |
-| N2 | Implementer and independent reviewer |
-| N3 | Planner, implementer or implementer-sensitive and reviewer |
+| Level | When it applies | Who works on it |
+|---|---|---|
+| N0 | One line or value with no behaviour to discuss | Coordinator inline |
+| N1 | Known local change with a concrete check | Simple implementer, coordinator verifies |
+| N2 | Understood behaviour or clear bug | Implementer and fresh reviewer |
+| N3 | Sensitive area, open design, missing criteria, one task across modules, dependent tasks or explicit planner request | Planner, your approval, standard or sensitive implementer and fresh reviewer |
 
-N0–N2 do not invoke brainstorming or writing-plans. N3 activates them only
-for open design or more than one task, respectively. Superpowers must be
-installed for the selected practices; this package does not vendor or copy it.
-The agent installs it as described in [INSTALL.md, step 2](../../INSTALL.md).
+Install Superpowers via [INSTALL.md, step 2](../../INSTALL.md).
+[Triage](skills/agent-workflow/SKILL.md#coordinator-triage) determines
+[which practices apply](skills/agent-workflow/references/superpowers.md).
 
 ## Parallel work
 
-For separate requests, the coordinator asks you to open a second session.
-Otherwise it handles them serially. For one request with several independent
-parts (N3), one coordinator gives each [part](skills/agent-workflow/references/parallel.md)
-its own [brief](skills/agent-workflow/references/briefs.md), implementer, worktree,
-branch and PR. You merge one PR at a time.
+Send new requests in the same session, even while work is running. The coordinator
+[schedules work](skills/agent-workflow/references/parallel.md) automatically and
+reports progress in one line, such as “2 running, 1 queued”. Two independent
+bug fixes can both stay N2, each with its own branch, worktree, PR and review.
+A pending decision on one item leaves the others free to proceed.
+
+Dependent tasks in one request share an implementer and PR. When separate requests
+overlap, the second PR targets the first branch so work continues before you merge.
+You get one summary with PR links and merge order.
 
 ## Quick start
 
@@ -73,19 +76,6 @@ Follow [INSTALL.md](../../INSTALL.md) to set up the packages, dependencies,
 permissions and precedence from a terminal, and check the environment with one command.
 Then, in any project, ask “use the Agent Workflow methodology” or invoke
 `$agent-workflow`. Installation and restoration details follow below.
-
-## Side tasks
-
-Run `/side-task <request>` in Claude Code or `$side-task <request>` in Codex to
-move a request to its own session. In plain mode, the
-[command](skills/side-task/SKILL.md) opens a new Herdr tab with a compact private
-handoff, then returns to the current task.
-Without arguments, it uses the user's most recent request that is not the current task.
-Without Herdr, it writes the handoff and provides a command for a new terminal.
-Role workers never spin off; requests without the command follow normal behaviour.
-In a fresh tab, run `/side-task from <tab> <request>` (Claude Code) or
-`$side-task from <tab> <request>` (Codex) to resolve it there using read-only
-context from the named tab, without contacting the busy session.
 
 ## Local installation
 
@@ -106,14 +96,15 @@ bash packages/agent-workflow/install.sh --yes --uninstall
 `--only claude|codex|hc` limits installation and removal. Without `--yes` it creates
 or changes no files. With `--yes` it creates these symlinks:
 
-- Claude: `~/.claude/skills/{agent-workflow,side-task}` and five `~/.claude/agents/*.md`.
-- Codex: `~/.codex/skills/{agent-workflow,side-task}` and five TOMLs in
+- Claude: `~/.claude/skills/agent-workflow` and five `~/.claude/agents/*.md`.
+- Codex: `~/.codex/skills/agent-workflow` and five TOMLs in
   `~/.config/agent-workflow/.codex/agents/` (does not change global config).
 - Herdr: five `~/.config/herdr-core/templates/aw-*.md`.
 
 Originals stay in `~/.local/share/agent-workflow/backups/`; the main manifest
 is at `~/.local/share/agent-workflow/install-manifest.json`.
-Repeating installation is idempotent; removal restores originals.
+Repeating installation is idempotent. Upgrades remove owned links for retired
+skills and restore their originals. Uninstall also restores originals.
 Legacy role backups are kept, not restored; the installer reports their paths.
 Destinations no longer owned by the installer are preserved and reported. If a backup
 is missing, it warns and removes the owned link; unresolved records are kept.
@@ -175,7 +166,7 @@ bash packages/agent-workflow/tests/test-install.sh
 ```
 
 Installer tests use only a temporary HOME. The role check
-verifies parity, Herdr models and flags, and generic privacy in this package
+verifies parity, models, Herdr flags, relative Markdown links and anchors, and privacy in this package
 (including the [unattended contract](skills/agent-workflow/references/unattended.md))
 and in the root AGENTS.md / CLAUDE.md, INSTALL.md and setup checker. If
 `~/.config/agent-workflow/private-terms.txt` exists, it adds its terms (one string per
