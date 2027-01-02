@@ -52,8 +52,7 @@ selected = (args.only,) if args.only else ("claude", "codex", "hc")
 mappings = []
 for runtime in selected:
     if runtime in ("claude", "codex"):
-        for skill in ("agent-workflow", "side-task"):
-            mappings.append((runtime, root / "skills" / skill, home / f".{runtime}/skills" / skill))
+        mappings.append((runtime, root / "skills/agent-workflow", home / f".{runtime}/skills/agent-workflow"))
     folder, destination, pattern = {
         "claude": ("agents", ".claude/agents", "*.md"),
         "codex": ("codex/agents", ".config/agent-workflow/.codex/agents", "*.toml"),
@@ -83,10 +82,13 @@ print("APPLY" if args.yes else "DRY-RUN: nothing is written (use --yes).")
 backup_dir = state_dir / "backups" / (datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S") + "-" + uuid.uuid4().hex[:8])
 actions, errors = [], []
 for destination, entry in entries.items():
-    if entry["runtime"] not in selected:
+    runtime = entry["runtime"]
+    if runtime not in selected:
         continue
-    legacy = legacy_paths.get(destination) == entry["runtime"]
-    if args.uninstall or legacy:
+    legacy = legacy_paths.get(destination) == runtime
+    # Retired skills use normal uninstall so their originals are restored.
+    retired = runtime in ("claude", "codex") and destination == str(home / f".{runtime}/skills/side-task")
+    if args.uninstall or legacy or retired:
         path = Path(destination)
         backup = Path(entry["backup"]) if entry.get("backup") else None
         intact = entry.get("pending") and backup and not exists(backup) and exists(path) and not owned(path, entry)

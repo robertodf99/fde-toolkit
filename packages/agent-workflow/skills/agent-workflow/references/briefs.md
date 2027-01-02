@@ -1,47 +1,21 @@
 # Writing a brief
 
-The coordinator turns even a rough or dictated request into a brief. Preserve
-the user's intent and quote requirements exactly. Ask only about gaps that
-would change the result. Writing a brief adds no approval step at N0–N2.
+Make the brief self-contained. Quote requirements exactly, including dictated requests.
+Clarify only gaps that change the outcome. A brief adds no approval gate.
 
-## Template
+- Give the goal, reason, measurable criteria, exclusions and escalation limits.
+- Include role, project instructions, [language](delivery.md#deliverable-language),
+  context unavailable in the repo, decisions, interfaces and approved plan.
+- Specify slug, absolute worktree, branch, base, writable files and
+  [shared resources](parallel.md#share-machine-capacity).
+- Give pass/fail tests, repo fast and full commands, CI coverage for draft and ready PRs,
+  and local checks per [delivery](delivery.md#minimum-evidence). Give only implementers
+  the exact platform [lock command](parallel.md#share-machine-capacity).
+- Specify PR or direct commit, evidence and report format. Include a private report
+  path only when authorised.
 
-Skip fields that do not apply.
+For example, “Optimise the list” becomes a check with 1,000 synthetic rows.
+Open the list and report requests and rows returned. Pass if one request returns the first 25 rows.
 
-- **Goal and reason** — What should change and why?
-- **Context** — Include decisions, links or screenshots the agent cannot find in the repo.
-- **Target** — What measurable result counts as success?
-- **Check and evidence** — Give a pass/fail test and specify what to return.
-  Say whether delivery is a PR or a direct commit.
-  Pass on the fast and full check commands if the repo lists them in `AGENTS.md`.
-  Give implementers the exact platform [lock command](parallel.md#share-machine-capacity)
-  for heavy checks. Say which full checks CI runs on this PR, in draft or once
-  ready. Tell implementers to run the rest once locally. For [N0, visual or copy
-  changes](delivery.md#minimum-evidence), specify covering checks plus any
-  required pre-merge checks CI misses.
-- **Scope** — Separate required work from optional improvements.
-- **Ownership** — Name the worktree, branch, files and [shared resources](parallel.md) assigned to this part.
-- **Limits** — State exclusions, constraints and when to escalate.
-- **Delivery** — Specify the [report format](delivery.md#minimum-evidence) and where to leave it.
-
-Read it as someone joining with no prior context. Could they start from the
-brief alone? Include any missing decisions or instructions before dispatch.
-
-## Example
-
-**Before** — “Optimise the list.”
-
-**After** — “Optimise the list.” With 1,000 synthetic rows, opening the list
-should fetch only the first 25. Run the pagination test and return the request
-count and row count. Pass if one request returns 25 rows.
-
-## Keep rules useful
-
-Use calm wording and explain why each rule matters. Avoid shouting or threats.
-Enforce rules that have no exceptions with a hook, lint rule, type or CI check.
-
-The second time the same correction comes up, propose a lint rule, type, test
-or CI check. Use documentation as a last resort. Keep the proposal separate
-from unrelated work.
-
-Sources — [Swarms](https://www.paradigm.xyz/writing/swarms), [Claude Code best practices](https://code.claude.com/docs/en/best-practices) and [pstack](https://github.com/cursor/plugins/tree/main/pstack).
+On a repeated correction propose a separate lint rule, type, test or CI check.
+Prefer automatic enforcement for unconditional rules.

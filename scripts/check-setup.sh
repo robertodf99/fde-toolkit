@@ -45,8 +45,8 @@ skill = home / '.codex/skills/agent-workflow'
 target = skill.resolve()
 checkout = target.parents[3] if len(target.parents) > 3 else target
 package = checkout / 'packages/agent-workflow'
-links = [(home / ('.' + runtime) / 'skills' / name, package / 'skills' / name)
-         for runtime in ('claude', 'codex') for name in ('agent-workflow', 'side-task')]
+links = [(home / f'.{runtime}/skills/agent-workflow', package / 'skills/agent-workflow')
+         for runtime in ('claude', 'codex')]
 for destination, source, files in (
     ('.claude/agents', 'agents', [r + '.md' for r in roles]),
     ('.config/agent-workflow/.codex/agents', 'codex/agents', [r.replace('-', '_') + '.toml' for r in roles]),
@@ -56,7 +56,7 @@ for destination, source, files in (
 temporary = ('/tmp/', '/private/tmp/', '/var/tmp/', '/private/var/tmp/', '/var/folders/', '/private/var/folders/')
 stable = (checkout / '.git').is_dir() and not str(checkout).startswith(temporary)
 linked = stable and all(link.is_symlink() and source.exists() and link.resolve() == source.resolve() for link, source in links)
-report(linked, 'Agent Workflow links (19, same stable checkout)', 'Run the Agent Workflow installer from a stable clone, not /tmp or a worktree')
+report(linked, f'Agent Workflow links ({len(links)}, same stable checkout)', 'Run the Agent Workflow installer from a stable clone, not /tmp or a worktree')
 
 result = read_command('herdr-core', 'templates', '--json')
 try:

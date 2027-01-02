@@ -31,7 +31,6 @@ with tempfile.TemporaryDirectory(prefix="aw-test-") as temporary:
     state = home / ".local/share/agent-workflow/install-manifest.json"
     skill = home / ".claude/skills/agent-workflow"
     codex = home / ".codex/skills/agent-workflow"
-    side_tasks = [home / f".{runtime}/skills/side-task" for runtime in ("claude", "codex")]
     agent = home / ".claude/agents/implementer.md"
     assert "DRY-RUN" in run() and snapshot() == []
     skill.mkdir(parents=True)
@@ -42,17 +41,14 @@ with tempfile.TemporaryDirectory(prefix="aw-test-") as temporary:
     run("--only", "claude")
     assert snapshot() == before
     run("--yes", "--only", "claude")
-    assert len(json.loads(state.read_text())["entries"]) == 7 and not codex.exists()
+    assert len(json.loads(state.read_text())["entries"]) == 6 and not codex.exists()
     assert skill.resolve() == root / "skills/agent-workflow"
-    assert side_tasks[0].resolve() == root / "skills/side-task"
-    assert not os.path.lexists(side_tasks[1])
     assert not list((state.parent / "backups").rglob("manifest.json")), "There must be only one main manifest"
     before, manifest = snapshot(), state.read_text()
     run("--yes", "--only", "claude")
     assert snapshot() == before and state.read_text() == manifest
     run("--yes")
-    assert len(json.loads(state.read_text())["entries"]) == 19
-    assert all(path.is_symlink() and path.resolve() == root / "skills/side-task" for path in side_tasks)
+    assert len(json.loads(state.read_text())["entries"]) == 17
     # Simulate the same checkout before the package move, preserving saved originals.
     old_root = root.parent.parent / "methodology/agent-workflow"
     records = json.loads(state.read_text())
@@ -71,9 +67,8 @@ with tempfile.TemporaryDirectory(prefix="aw-test-") as temporary:
     assert os.readlink(codex) == str(old_root / "skills/agent-workflow")
     run("--yes")
     records = json.loads(state.read_text())["entries"]
-    assert len(records) == 19
+    assert len(records) == 17
     assert all(Path(path).is_symlink() and Path(path).exists() for path in records)
-    assert all(path.resolve() == root / "skills/side-task" for path in side_tasks)
     assert {path: entry["backup"] for path, entry in records.items()} == backups
     before, manifest = snapshot(), state.read_text()
     run("--yes")
@@ -115,7 +110,6 @@ with tempfile.TemporaryDirectory(prefix="aw-test-") as temporary:
     assert "WARNING:" in output and "foreign destination" in output
     assert codex.is_symlink() and codex.resolve() == foreign.resolve() and foreign.read_text() == "preserve"
     assert replaced.read_text() == "user file"
-    assert all(not os.path.lexists(path) for path in side_tasks)
     assert (skill / "original.txt").read_text() == "original", "The rest must be uninstalled"
     assert set(json.loads(state.read_text())["entries"]) == {str(codex), str(replaced)}
     for path in (codex, replaced):  # The fixture reverts foreign changes.
@@ -169,21 +163,49 @@ Path.rename, Path.symlink_to = fail_rename, fail_symlink
         run("--yes", "--uninstall")
         assert (skill / "original.txt").read_text() == "original"
         assert json.loads(state.read_text())["entries"] == {}
-    # Side-task originals use the same backup/restore behavior for both runtimes.
-    side_tasks[0].mkdir()
-    (side_tasks[0] / "original.txt").write_text("original side skill")
-    side_tasks[1].symlink_to("missing-side-original")
-    run("--yes")
-    assert all(path.resolve() == root / "skills/side-task" for path in side_tasks)
-    before, manifest = snapshot(), state.read_text()
-    run("--yes")
-    assert snapshot() == before and state.read_text() == manifest
+    # Retired skill links dangle after an upgrade. Only the manifest proves ownership.
+    retired = {runtime: home / f".{runtime}/skills/side-task" for runtime in ("claude", "codex")}
+    target = Path(temporary) / "old checkout/skills/side-task"
+    saved = state.parent / "backups/original-skill"
+    for args in ((), ("--uninstall",)):
+        saved.mkdir()
+        (saved / "original.txt").write_text("original")
+        entries = {}
+        for runtime, path in retired.items():
+            path.symlink_to(target)
+            assert path.is_symlink() and not path.exists()
+            entries[str(path)] = {"runtime": runtime, "target": str(target),
+                                  "backup": str(saved) if runtime == "claude" else None}
+        state.write_text(json.dumps({"version": 1, "entries": entries}))
+        before, manifest = snapshot(), state.read_text()
+        run(*args)
+        assert snapshot() == before and state.read_text() == manifest
+        run("--yes", "--only", "codex", *args)
+        assert not os.path.lexists(retired["codex"]), "Remove the owned dangling link"
+        records = json.loads(state.read_text())["entries"]
+        assert str(retired["codex"]) not in records and str(retired["claude"]) in records
+        assert os.readlink(retired["claude"]) == str(target)
+        run("--yes", *args)
+        original = retired["claude"] / "original.txt"
+        assert original.read_text() == "original" and not saved.exists()
+        records = json.loads(state.read_text())["entries"]
+        assert all(str(path) not in records for path in retired.values())
+        run("--yes", "--uninstall")
+        assert original.read_text() == "original"
+        original.unlink()
+        retired["claude"].rmdir()
+    # Preserve both an untracked link and a user's replacement of a tracked link.
+    entries = {str(retired["codex"]): {"runtime": "codex", "target": str(target), "backup": None}}
+    state.write_text(json.dumps({"version": 1, "entries": entries}))
+    for path in retired.values():
+        path.symlink_to("foreign-target")
+    for args in ((), ("--uninstall",)):
+        assert "foreign destination" in run("--yes", *args)
+        assert all(os.readlink(path) == "foreign-target" for path in retired.values())
+    assert json.loads(state.read_text())["entries"] == entries
+    for path in retired.values():
+        path.unlink()
     run("--yes", "--uninstall")
-    assert (side_tasks[0] / "original.txt").read_text() == "original side skill"
-    assert side_tasks[1].is_symlink() and os.readlink(side_tasks[1]) == "missing-side-original"
-    (side_tasks[0] / "original.txt").unlink()
-    side_tasks[0].rmdir()
-    side_tasks[1].unlink()
     # Upgrade from legacy role names using the installer's ownership manifest.
     legacy_roles = ("planificador", "implementador-simple", "implementador",
                     "implementador-delicado", "revisor")
@@ -241,7 +263,7 @@ Path.rename, Path.symlink_to = fail_rename, fail_symlink
     assert all(backup.read_text() == "old role" for backup in legacy_backups.values())
     assert all(str(legacy_backups[p]) in output for r, p in legacy_paths if r != "claude")
     assert all(p.is_symlink() and p.exists() for _, p in new_paths)
-    assert len(json.loads(state.read_text())["entries"]) == 19
+    assert len(json.loads(state.read_text())["entries"]) == 17
     run("--yes", "--uninstall")
     assert all(not os.path.lexists(p) for _, p in legacy_paths + new_paths)
     assert json.loads(state.read_text())["entries"] == {}
@@ -265,7 +287,7 @@ Path.rename, Path.symlink_to = fail_rename, fail_symlink
                    for backup in legacy_backups.values())
         if not uninstall:
             entries = json.loads(state.read_text())["entries"]
-            assert len(entries) == 19
+            assert len(entries) == 17
             assert all(p.is_symlink() and p.exists() for _, p in new_paths)
             for path in (skill, codex):
                 assert path.resolve() == root / "skills/agent-workflow"
@@ -328,7 +350,7 @@ Path.rename, Path.symlink_to = fail_rename, fail_symlink
     assert original_backup.read_text() == "saved original" and str(original_backup) in output
     assert set(json.loads(state.read_text())["entries"]) == {
         str(tracked_file), str(tracked_link),
-        *(str(p) for _, p in new_paths), str(skill), str(codex), *(str(p) for p in side_tasks)}
+        *(str(p) for _, p in new_paths), str(skill), str(codex)}
     run("--yes", "--uninstall")
     assert all(not os.path.lexists(p) for _, p in new_paths)
     assert tracked_file.read_text() == "user file" and untracked.is_symlink()
@@ -351,6 +373,7 @@ Path.rename, Path.symlink_to = fail_rename, fail_symlink
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text("Other instructions\n" + fixture + "\n")
         result = subprocess.run(["/bin/bash", str(checker)], env=setup_env, text=True, capture_output=True)
+        assert "Agent Workflow links (17," in result.stdout, result.stdout
         reports = [entry for entry in result.stdout.splitlines() if "Precedence in ~/" in entry]
         assert len(reports) == 2, (result.stdout, result.stderr)
         if legacy_line in fixture:
